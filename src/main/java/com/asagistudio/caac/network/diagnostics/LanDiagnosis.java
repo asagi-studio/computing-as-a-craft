@@ -13,9 +13,15 @@ import java.util.*;
 public final class LanDiagnosis {
     /**
      * One NIC on the LAN. {@code device} identifies the device across its NICs, {@code router} marks a router
-     * interface, and {@code dhcpScopes} holds one scope per DHCP application port of the device.
+     * interface, and {@code dhcpScopes} holds one scope per DHCP application port of the device. {@code optionalAddress}
+     * marks a device that works without an address (a generator), so a missing one is no problem.
      */
-    public record Nic(Object device, boolean router, Optional<Ipv4Address> address, List<DhcpScope> dhcpScopes) {}
+    public record Nic(Object device, boolean router, Optional<Ipv4Address> address, List<DhcpScope> dhcpScopes,
+                      boolean optionalAddress) {
+        public Nic(Object device, boolean router, Optional<Ipv4Address> address, List<DhcpScope> dhcpScopes) {
+            this(device, router, address, dhcpScopes, false);
+        }
+    }
     private LanDiagnosis() {}
 
     /** A configured router face on the LAN; {@code forwards} marks a Basic Router. */
@@ -40,7 +46,7 @@ public final class LanDiagnosis {
         subnet.ifPresent(lan -> nics.stream().filter(nic -> !nic.router()).map(Nic::address).flatMap(Optional::stream)
                 .filter(ip -> !lan.allowsHost(ip)).distinct().sorted()
                 .forEach(ip -> problems.add(problem("outside_subnet", ip, lan))));
-        long unaddressed = nics.stream().filter(nic -> !nic.router() && nic.address().isEmpty()).count();
+        long unaddressed = nics.stream().filter(nic -> !nic.router() && !nic.optionalAddress() && nic.address().isEmpty()).count();
         if (unaddressed > 0) problems.add(problem("unaddressed", unaddressed));
         if (routers.size() <= 1) dhcpProblem(nics, subnet, holders.keySet()).ifPresent(problems::add);
         return problems.size() > LanReport.MAX_PROBLEMS ? problems.subList(0, LanReport.MAX_PROBLEMS) : problems;

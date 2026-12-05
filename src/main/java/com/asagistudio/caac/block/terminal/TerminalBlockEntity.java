@@ -30,6 +30,7 @@ public final class TerminalBlockEntity extends NetworkDeviceEntity {
     private int targetPort;
     @Override public int savedApplicationPort() { return targetPort; }
     public TerminalBlockEntity(BlockPos pos, BlockState state) { super(ModBlocks.TERMINAL_ENTITY.get(), pos, state); }
+    @Override public int powerUse() { return com.asagistudio.caac.power.PowerSettings.TERMINAL_USE; }
     @Override public String savedTarget() { return target.map(Ipv4Address::toString).orElse(""); }
 
     /** The PC and application reached at an address and port, with the LAN where that address lives. */

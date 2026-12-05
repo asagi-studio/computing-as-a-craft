@@ -6,6 +6,8 @@ import com.asagistudio.caac.network.address.Ipv4Address;
 import com.asagistudio.caac.network.diagnostics.DeviceReport;
 import com.asagistudio.caac.network.diagnostics.LanReport;
 import com.asagistudio.caac.network.service.Service;
+import com.asagistudio.caac.power.GeneratorCore;
+import com.asagistudio.caac.power.PowerDiagnosis;
 import java.util.*;
 import java.util.stream.Collectors;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -44,7 +46,7 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
         panelHeight = heightFor(shown);
     }
     private int heightFor(int lan) {
-        boolean oneLan = menu.device().map(device -> !device.perFace() && device.routes().isEmpty()
+        boolean oneLan = menu.device().map(device -> !device.perFace() && device.routes().isEmpty() && device.power().isEmpty()
                 && !device.block().equals("block.caac.basic_router")).orElse(false);
         return lan < 0 && oneLan ? SHORT : TALL;
     }
@@ -60,7 +62,8 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
                 .bounds(leftPos + imageWidth - 104, topPos + 3, 44, 14).build());
         }
         List<Row> rows = shown >= 0 ? lanRows(lans.get(shown)) : menu.device().map(this::faceRows).orElse(List.of());
-        addRenderableWidget(new ReportList(leftPos + 8, topPos + 44, imageWidth - 16, panelHeight - 52, font, rows));
+        int listTop = shown < 0 && menu.device().flatMap(DeviceReport::power).isPresent() ? 54 : 44;
+        addRenderableWidget(new ReportList(leftPos + 8, topPos + listTop, imageWidth - 16, panelHeight - listTop - 8, font, rows));
     }
 
     private void show(int lan) {
@@ -104,8 +107,10 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
             rows.add(Row.plain(Component.translatable("caac.diag.no_problems"), GOOD));
         } else {
             rows.add(Row.plain(Component.translatable("caac.diag.problems", Integer.toString(lan.problems().size())), HEADER));
-            for (var problem : lan.problems())
-                rows.add(Row.plain(Component.translatable("caac.diag.problem." + problem.code(), problem.args().toArray()), BAD));
+            for (var problem : lan.problems()) {
+                int color = PowerDiagnosis.CODES.contains(problem.code()) ? WARN : BAD;
+                rows.add(Row.plain(Component.translatable("caac.diag.problem." + problem.code(), problem.args().toArray()), color));
+            }
         }
         rows.add(Row.rule());
         rows.add(Row.plain(Component.translatable("caac.diag.nodes", Integer.toString(lan.nodes().size() + lan.omittedNodes())), HEADER));
@@ -114,13 +119,44 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
         for (var node : lan.nodes()) {
             boolean conflict = node.address().map(ip -> duplicated.get(ip) > 1).orElse(false);
             var heading = Component.translatable("caac.diag.node", address(node.address()), Component.translatable(node.block()));
-            rows.add(new Row(heading, nodeDetail(node), conflict ? BAD : node.address().isEmpty() ? WARN : PLAIN, null));
+            boolean optional = node.power().filter(power -> !power.router()).isPresent();
+            int color = conflict ? BAD : weak(node) || node.address().isEmpty() && !optional ? WARN : PLAIN;
+            rows.add(new Row(heading, nodeDetail(node), color, null));
         }
         if (lan.omittedNodes() > 0)
             rows.add(Row.plain(Component.translatable("caac.diag.omitted", Integer.toString(lan.omittedNodes())), PLAIN));
         return rows;
     }
 
+    /** A router that is stopped or a generator that has nothing to burn. */
+    private static boolean weak(LanReport.Node node) {
+        return node.power().map(power -> power.router() ? !power.on()
+                : power.state() == GeneratorCore.State.NO_FUEL.ordinal()).orElse(false);
+    }
+    /** What a node adds about its power: a router whether it runs and its battery, a generator what it does. */
+    private static Component powerDetail(LanReport.NodePower power) {
+        if (power.router()) return Component.translatable(power.on() ? "caac.diag.node_running" : "caac.diag.node_stopped",
+                Integer.toString(power.percent()));
+        return Component.translatable(switch (GeneratorCore.State.values()[Math.clamp(power.state(), 0, 2)]) {
+            case GENERATING -> "caac.diag.node_generating";
+            case IDLE -> "caac.diag.node_idle";
+            case NO_FUEL -> "caac.diag.node_no_fuel";
+        });
+    }
+    /** The power line under a device's title: a router's state and figures, or a generator's. */
+    private static Component[] devicePower(LanReport.NodePower power) {
+        if (power.router()) {
+            return new Component[]{Component.translatable(power.on() ? "caac.diag.power_running" : "caac.diag.power_stopped"),
+                    Component.translatable("caac.diag.power_detail", Integer.toString(power.supply()), Integer.toString(power.use()),
+                            Integer.toString(power.percent()))};
+        }
+        var state = GeneratorCore.State.values()[Math.clamp(power.state(), 0, 2)];
+        return new Component[]{Component.translatable(switch (state) {
+            case GENERATING -> "caac.diag.generator_generating";
+            case IDLE -> "caac.diag.generator_idle";
+            case NO_FUEL -> "caac.diag.generator_no_fuel";
+        }, Integer.toString(power.supply())), Component.translatable("caac.diag.generator_detail", Integer.toString(power.percent()))};
+    }
     /** Green when the LAN has no problems, amber when it has some. */
     private static int lamp(LanReport lan) { return lan.problems().isEmpty() ? CaacGui.LAMP_ON : CaacGui.LAMP_OFF; }
 
@@ -134,6 +170,7 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
         for (int port = 0; port < node.ports().size(); port++) {
             detail.append(Component.translatable("caac.diag.port", Integer.toString(port), service(node.ports().get(port))));
         }
+        node.power().ifPresent(power -> detail.append(powerDetail(power)));
         return detail;
     }
 
@@ -180,6 +217,16 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
                 var pos = device.pos();
                 g.text(font, Component.translatable("caac.diag.position", Integer.toString(pos.getX()),
                         Integer.toString(pos.getY()), Integer.toString(pos.getZ())), 8, 20, CaacGui.MUTED, false);
+                if (device.power().isPresent()) {
+                    // Power first: a stopped router answers nothing below it, so say why before its NICs.
+                    var power = device.power().get();
+                    var lines = devicePower(power);
+                    boolean good = power.router() ? power.on() : power.state() != GeneratorCore.State.NO_FUEL.ordinal();
+                    CaacGui.lamp(g, 8, 32, good ? CaacGui.LAMP_ON : CaacGui.LAMP_OFF);
+                    g.text(font, lines[0], 17, 31, good ? CaacGui.LAMP_ON_TEXT : CaacGui.LAMP_OFF_TEXT, false);
+                    g.text(font, lines[1], 17, 41, CaacGui.MUTED, false);
+                    return;
+                }
                 g.text(font, Component.translatable(device.perFace() ? "caac.diag.choose_face" : "caac.diag.choose_lan"),
                         8, 31, TEXT, false);
             });
@@ -192,6 +239,15 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
                 Integer.toString(lan.nodes().size() + lan.omittedNodes()));
         var face = menu.device().filter(DeviceReport::perFace)
                 .flatMap(device -> device.faces().stream().filter(f -> f.lan() == shown).findFirst());
+        var routerPower = lan.fiber() ? Optional.<LanReport.NodePower>empty() : lan.nodes().stream().map(LanReport.Node::power)
+                .flatMap(Optional::stream).filter(LanReport.NodePower::router).findFirst();
+        if (routerPower.isPresent()) {
+            // A LAN's power is its router's: what comes in against what the LAN uses.
+            var power = routerPower.get();
+            g.text(font, Component.translatable("caac.diag.lan_power", Integer.toString(power.supply()), Integer.toString(power.use()),
+                    Integer.toString(power.percent())), 17, 31, CaacGui.MUTED, false);
+            return;
+        }
         g.text(font, face.<Component>map(f -> Component.translatable("caac.diag.face_size", faceName(f.face()), size)).orElse(size),
                 17, 31, CaacGui.MUTED, false);
     }

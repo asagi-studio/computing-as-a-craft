@@ -1,6 +1,9 @@
 {
   "variants": {
-    "": {
+    "lit=false": {
+      "model": "caac:block/pc_off"
+    },
+    "lit=true": {
       "model": "caac:block/pc"
     }
   }

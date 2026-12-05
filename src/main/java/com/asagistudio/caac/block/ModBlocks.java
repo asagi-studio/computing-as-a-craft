@@ -7,6 +7,10 @@ import com.asagistudio.caac.block.cable.lan.CableConnections;
 import com.asagistudio.caac.block.computer.pc.*;
 import com.asagistudio.caac.block.terminal.*;
 import com.asagistudio.caac.block.router.*;
+import com.asagistudio.caac.block.generator.GeneratorBlock;
+import com.asagistudio.caac.block.generator.GeneratorBlockEntity;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.IEventBus;
@@ -16,18 +20,30 @@ import java.util.function.Supplier;
 public final class ModBlocks {
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(CaaC.MOD_ID);
     private static final DeferredRegister<BlockEntityType<?>> ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, CaaC.MOD_ID);
-    public static final DeferredBlock<PcBlock> PC = BLOCKS.registerBlock("pc", PcBlock::new, p -> p.strength(2));
-    public static final DeferredBlock<PcBlock> HIGH_SPEC_PC = BLOCKS.registerBlock("high_spec_pc", PcBlock::new, p -> p.strength(2));
-    public static final DeferredBlock<RouterBlock> ROUTER = BLOCKS.registerBlock("simple_router", RouterBlock::new, p -> p.strength(2));
+    /** A device glows faintly while it has power. */
+    private static BlockBehaviour.Properties device(BlockBehaviour.Properties p) {
+        return p.strength(2).lightLevel(ModBlocks::glow);
+    }
+    private static int glow(BlockState state) {
+        return state.hasProperty(NetworkDeviceBlock.LIT) && state.getValue(NetworkDeviceBlock.LIT) ? NetworkDeviceBlock.GLOW : 0;
+    }
+    public static final DeferredBlock<PcBlock> PC = BLOCKS.registerBlock("pc", PcBlock::new, ModBlocks::device);
+    public static final DeferredBlock<PcBlock> HIGH_SPEC_PC = BLOCKS.registerBlock("high_spec_pc", PcBlock::new, ModBlocks::device);
+    public static final DeferredBlock<RouterBlock> ROUTER = BLOCKS.registerBlock("simple_router", RouterBlock::new, ModBlocks::device);
     public static final Supplier<BlockEntityType<RouterBlockEntity>> ROUTER_ENTITY = ENTITIES.register("simple_router", () -> new BlockEntityType<>(RouterBlockEntity::new, ROUTER.get()));
-    public static final DeferredBlock<BasicRouterBlock> BASIC_ROUTER = BLOCKS.registerBlock("basic_router", BasicRouterBlock::new, p -> p.strength(2));
+    public static final DeferredBlock<BasicRouterBlock> BASIC_ROUTER = BLOCKS.registerBlock("basic_router", BasicRouterBlock::new, ModBlocks::device);
     public static final Supplier<BlockEntityType<BasicRouterBlockEntity>> BASIC_ROUTER_ENTITY = ENTITIES.register("basic_router", () -> new BlockEntityType<>(BasicRouterBlockEntity::new, BASIC_ROUTER.get()));
-    public static final DeferredBlock<TerminalBlock> TERMINAL = BLOCKS.registerBlock("terminal_interface", TerminalBlock::new, p -> p.strength(2).noOcclusion());
+    public static final DeferredBlock<TerminalBlock> TERMINAL = BLOCKS.registerBlock("terminal_interface", TerminalBlock::new, p -> device(p).noOcclusion());
     public static final DeferredBlock<LanCableBlock> CABLE = BLOCKS.registerBlock("lan_cable", LanCableBlock::new, p -> p.strength(0.4F).noOcclusion());
     public static final DeferredBlock<FiberCableBlock> FIBER_CABLE = BLOCKS.registerBlock("fiber_cable", FiberCableBlock::new, p -> p.strength(0.4F).noOcclusion());
     public static final Supplier<BlockEntityType<CableConnections>> CABLE_CONNECTIONS = ENTITIES.register("cable_connections", () -> new BlockEntityType<>(CableConnections::new, CABLE.get(), FIBER_CABLE.get()));
     public static final Supplier<BlockEntityType<PcBlockEntity>> PC_ENTITY = ENTITIES.register("pc", () -> new BlockEntityType<>(PcBlockEntity::new, PC.get(), HIGH_SPEC_PC.get()));
     public static final Supplier<BlockEntityType<TerminalBlockEntity>> TERMINAL_ENTITY = ENTITIES.register("terminal_interface", () -> new BlockEntityType<>(TerminalBlockEntity::new, TERMINAL.get()));
+
+    public static final DeferredBlock<GeneratorBlock> GENERATOR = BLOCKS.registerBlock("simple_generator", GeneratorBlock::new,
+            p -> p.strength(3.5F).lightLevel(state -> state.getValue(NetworkDeviceBlock.LIT) ? GeneratorBlock.FIRE_LIGHT : 0));
+    public static final Supplier<BlockEntityType<GeneratorBlockEntity>> GENERATOR_ENTITY = ENTITIES.register("simple_generator",
+            () -> new BlockEntityType<>(GeneratorBlockEntity::new, GENERATOR.get()));
 
     public static void register(IEventBus bus) {
         BLOCKS.register(bus);

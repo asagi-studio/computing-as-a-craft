@@ -7,6 +7,7 @@ import com.asagistudio.caac.network.dhcp.DhcpPool;
 import com.asagistudio.caac.network.service.Service;
 import com.asagistudio.caac.network.service.ServiceHost;
 import com.asagistudio.caac.network.topology.CableNetwork;
+import com.asagistudio.caac.power.LanPower;
 import java.util.*;
 import net.minecraft.core.Direction;
 
@@ -47,6 +48,8 @@ public final class AddressAssignment {
         boolean unaddressed = addresses.values().stream().anyMatch(Optional::isEmpty);
         var offer = DhcpPool.offer(servers, unaddressed, subnet, device.address(face), heldByOthers);
         if (offer.error() != null) return Result.refuse(offer.error());
+        // The server must be running to answer: its LAN's router needs power.
+        if (!LanPower.of(lan).running()) return Result.refuse("dhcp_no_power");
         return new Result(offer.address(), offer.server(), null);
     }
 

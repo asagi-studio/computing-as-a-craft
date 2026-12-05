@@ -37,6 +37,7 @@ public final class RouterGameTest {
         test.setBlock(origin.east(2), ModBlocks.PC.get());
         test.setBlock(origin.west(2), ModBlocks.TERMINAL.get());
         var router = test.getBlockEntity(origin, RouterBlockEntity.class);
+        com.asagistudio.caac.TestPower.charge(router);
         var pc = test.getBlockEntity(origin.east(2), PcBlockEntity.class);
         var terminal = test.getBlockEntity(origin.west(2), TerminalBlockEntity.class);
         var player = com.asagistudio.caac.GameTestPlayers.player(test);

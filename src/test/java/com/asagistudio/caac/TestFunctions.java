@@ -9,6 +9,8 @@ import com.asagistudio.caac.item.tool.TroubleshootingAcceptance;
 import com.asagistudio.caac.network.dhcp.DhcpGameTest;
 import com.asagistudio.caac.network.diagnostics.DiagnosticsGameTest;
 import com.asagistudio.caac.network.routing.RoutingGameTest;
+import com.asagistudio.caac.block.generator.PowerAcceptance;
+import com.asagistudio.caac.power.PowerGameTest;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -28,6 +30,18 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "troubleshooting_workflow"), TroubleshootingAcceptance::run);
             registry.register(Identifier.fromNamespaceAndPath("caac", "basic_routing"), RoutingGameTest::run);
             registry.register(Identifier.fromNamespaceAndPath("caac", "basic_routing_workflow"), BasicRoutingAcceptance::run);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "power_enough"), PowerGameTest::enough);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "power_shortage"), PowerGameTest::shortage);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "power_ride_out"), PowerGameTest::rideOut);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "power_restart"), PowerGameTest::restart);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "power_two_lans"), PowerGameTest::twoLans);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "power_fiber"), PowerGameTest::fiber);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "power_uneven_load"), PowerGameTest::unevenLoad);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "power_conflict_first"), PowerGameTest::conflictFirst);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "power_last_router_stops"), PowerGameTest::lastRouterStops);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "power_loaded_lit"), PowerGameTest::loadedLit);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "power_invalid_host_first"), PowerGameTest::invalidHostFirst);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "power_workflow"), PowerAcceptance::run);
         });
     }
 }

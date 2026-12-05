@@ -22,6 +22,7 @@ public final class TerminalBlock extends NetworkDeviceBlock {
         registerDefaultState(defaultBlockState().setValue(BlockStateProperties.FACING, Direction.NORTH));
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
         builder.add(BlockStateProperties.FACING);
     }
     @Override public BlockState getStateForPlacement(BlockPlaceContext context) {

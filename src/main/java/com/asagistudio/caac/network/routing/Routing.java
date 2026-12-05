@@ -4,6 +4,7 @@ import com.asagistudio.caac.block.router.RouterBlockEntity;
 import com.asagistudio.caac.network.address.Ipv4Address;
 import com.asagistudio.caac.network.topology.CableKind;
 import com.asagistudio.caac.network.topology.CableNetwork;
+import com.asagistudio.caac.power.LanPower;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -14,6 +15,7 @@ import net.minecraft.core.Direction;
  * Finds the LAN that holds a destination address. A host reaches its own LAN directly and other LANs through its
  * LAN's router. A router delivers to its connected subnets; a Basic Router forwards the rest by its static routes to
  * the next Basic Router. The reply must find its way back the same way, or the destination counts as unreachable.
+ * A stopped router forwards nothing, and the devices on its LAN neither send nor answer.
  */
 public final class Routing {
     /** More routers than this on one path means a loop. */
@@ -75,16 +77,22 @@ public final class Routing {
     }
 
     private static Route fromHost(CableNetwork lan, Ipv4Address sender, Ipv4Address destination) {
+        // Mistakes in the LAN's configuration first: they stay to be fixed whether or not the power is back.
         if (lan.owners(sender).size() != 1) return Route.refuse(List.of(), "conflict");
         var gateways = lan.gateways();
-        if (gateways.isEmpty()) return new Route(lan, List.of(), null, List.of());
-        if (gateways.size() != 1) return Route.refuse(List.of(), "multiple_routers");
-        var ingress = gateways.getFirst();
-        if (!ingress.subnet().allowsHost(sender)) return Route.refuse(List.of(), "invalid_host");
-        if (ingress.subnet().contains(destination)) {
-            return ingress.subnet().allowsInterface(destination)
-                    ? new Route(lan, List.of(), null, List.of()) : Route.refuse(List.of(), "invalid_host");
+        if (gateways.size() > 1) return Route.refuse(List.of(), "multiple_routers");
+        if (gateways.size() == 1) {
+            var subnet = gateways.getFirst().subnet();
+            if (!subnet.allowsHost(sender)) return Route.refuse(List.of(), "invalid_host");
+            // The LAN's own network or broadcast address is no host to reach, power or not.
+            if (subnet.contains(destination) && !subnet.allowsInterface(destination)) return Route.refuse(List.of(), "invalid_host");
         }
+        // Then power: nothing on a LAN works while its router is stopped, or when it has none to give it power.
+        var power = LanPower.of(lan);
+        if (!power.running()) return new Route(null, List.of(), power.error(), power.details());
+        if (gateways.isEmpty()) return new Route(lan, List.of(), null, List.of());
+        var ingress = gateways.getFirst();
+        if (ingress.subnet().contains(destination)) return new Route(lan, List.of(), null, List.of());
         if (lan.owners(ingress.address()).size() != 1) return Route.refuse(List.of(), "conflict");
         var hops = new ArrayList<Ipv4Address>();
         hops.add(ingress.address());
@@ -97,6 +105,7 @@ public final class Routing {
         while (true) {
             var here = hops.isEmpty() ? (origin != null ? origin : destination) : hops.getLast();
             if (!visited.add(router) || hops.size() > MAX_HOPS) return Route.refuse(hops, "routing_loop", here, destination);
+            if (!router.running()) return Route.refuse(hops, "router_stopped", here);
             for (Direction face : Direction.values()) {
                 var iface = router.routerInterface(face);
                 if (iface.isEmpty() || !iface.get().subnet().contains(destination) || !router.connected(face)) continue;

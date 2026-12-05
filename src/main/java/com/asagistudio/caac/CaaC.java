@@ -6,6 +6,8 @@ import com.asagistudio.caac.menu.DeviceMenu;
 import com.asagistudio.caac.network.payload.Payloads;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 
 @Mod(CaaC.MOD_ID)
 public final class CaaC {
@@ -16,5 +18,12 @@ public final class CaaC {
         ModItems.register(bus);
         DeviceMenu.register(bus);
         bus.addListener(Payloads::register);
+        bus.addListener(CaaC::capabilities);
+    }
+
+    /** Other mods' pipes put power into routers, on any face. */
+    private static void capabilities(RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(Capabilities.Energy.BLOCK, ModBlocks.ROUTER_ENTITY.get(), (router, side) -> router.energyInput());
+        event.registerBlockEntity(Capabilities.Energy.BLOCK, ModBlocks.BASIC_ROUTER_ENTITY.get(), (router, side) -> router.energyInput());
     }
 }

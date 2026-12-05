@@ -8,6 +8,7 @@ import com.asagistudio.caac.network.routing.RouteTable;
 import com.asagistudio.caac.network.routing.RouterInterface;
 import com.asagistudio.caac.network.routing.StaticRoute;
 import com.asagistudio.caac.network.topology.CableKind;
+import com.asagistudio.caac.power.PowerSettings;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.Map;
@@ -26,7 +27,12 @@ import net.minecraft.world.level.storage.ValueOutput;
  */
 public final class BasicRouterBlockEntity extends RouterBlockEntity {
     private RouteTable routes = RouteTable.EMPTY;
-    public BasicRouterBlockEntity(BlockPos pos, BlockState state) { super(ModBlocks.BASIC_ROUTER_ENTITY.get(), pos, state); }
+    public BasicRouterBlockEntity(BlockPos pos, BlockState state) {
+        super(ModBlocks.BASIC_ROUTER_ENTITY.get(), pos, state, PowerSettings.BASIC_ROUTER_BATTERY, PowerSettings.BASIC_ROUTER_USE);
+    }
+    @Override public int menuKind() { return 2; }
+    /** Only the LAN NIC has devices to power: the WAN side meets other routers, which have their own power. */
+    @Override protected Optional<Direction> poweredFace() { return cabledFace(CableKind.LAN); }
 
     /** Saves since the two-NIC layout name each NIC by its key face; older saves kept an interface per face. */
     private static final int NIC_LAYOUT = 2;

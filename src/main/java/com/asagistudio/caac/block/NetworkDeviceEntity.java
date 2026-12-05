@@ -1,7 +1,7 @@
 package com.asagistudio.caac.block;
 
-import com.asagistudio.caac.block.router.BasicRouterBlockEntity;
-import com.asagistudio.caac.block.router.RouterBlockEntity;
+import com.asagistudio.caac.power.PowerSettings;
+import com.asagistudio.caac.network.topology.CableNetwork;
 import java.util.*;
 import com.asagistudio.caac.menu.DeviceMenu;
 import net.minecraft.world.Container;
@@ -53,6 +53,67 @@ public abstract class NetworkDeviceEntity extends BlockEntity {
         return false;
     }
     public Optional<Ipv4Address> address(Direction face) { return Optional.ofNullable(address); }
+    /**
+     * The address this device holds on {@code lan}, which it is attached to through {@code face}. Most devices hold
+     * their address on every LAN they touch; a generator only on the LAN whose router subnet takes it.
+     */
+    public Optional<Ipv4Address> addressOn(Direction face, CableNetwork lan) { return address(face); }
+    /** The face whose LAN the settings screen describes. */
+    public Direction summaryFace() { return Direction.NORTH; }
+    /** What the device's settings screen is: 0 a host, 1 a Simple Router, 2 a Basic Router, 3 a generator. */
+    public int menuKind() { return 0; }
+
+    /** What the device draws from its LAN's router each tick, in FE. Routers and generators draw nothing here. */
+    public int powerUse() { return 0; }
+    /** Each device looks at its LAN once every {@link PowerSettings#WINDOW} ticks, spread over the window by position. */
+    protected boolean onPowerBeat() {
+        return level.getGameTime() % PowerSettings.WINDOW == Math.floorMod(getBlockPos().hashCode(), PowerSettings.WINDOW);
+    }
+    /**
+     * The running routers that power this device, by position, with when each last said so. A router tells every
+     * device on its LAN once a {@link PowerSettings#WINDOW} from the scan it makes anyway, so a device never scans
+     * its LAN itself. A router that stops says so at once and is dropped then; one that falls silent (broken, or its
+     * cable cut) is dropped after {@link #POWER_GRACE}.
+     */
+    private final Map<BlockPos, Long> poweredBy = new HashMap<>();
+    /** Until when a device that was saved lit stays lit without a word from a router: what the save showed. */
+    private long loadedUntil = Long.MIN_VALUE / 2;
+    private boolean heard;
+    /** How long a router's word lasts: two windows, so one late notice is no flicker. */
+    static final int POWER_GRACE = PowerSettings.WINDOW * 2 + 1;
+
+    /** The router at {@code router} on this device's LAN tells whether it runs. Any running router powers it. */
+    public void powerNotice(BlockPos router, boolean running) {
+        if (level == null || powerUse() <= 0) return;
+        if (running) poweredBy.put(router.immutable(), level.getGameTime());
+        else if (poweredBy.remove(router) != null) {
+            // A router it knew has stopped: from now on only the routers it has heard from count, not the save.
+            loadedUntil = Long.MIN_VALUE / 2;
+        }
+        setLit(powered());
+    }
+    private boolean powered() {
+        long now = level.getGameTime();
+        poweredBy.values().removeIf(at -> now - at > POWER_GRACE);
+        return !poweredBy.isEmpty() || now <= loadedUntil;
+    }
+    /** Runs on the server every tick. A device that uses power lights up while a router on its LAN says it runs. */
+    public void serverTick() {
+        if (powerUse() <= 0) return;
+        if (!heard) {
+            // Just loaded: keep what the save shows until the routers have had a window to speak.
+            heard = true;
+            if (getBlockState().hasProperty(NetworkDeviceBlock.LIT) && getBlockState().getValue(NetworkDeviceBlock.LIT))
+                loadedUntil = level.getGameTime() + POWER_GRACE;
+        }
+        if (onPowerBeat()) setLit(powered());
+    }
+    /** Shows the device on (lamps lit, a faint glow) or off. */
+    public void setLit(boolean on) {
+        var state = getBlockState();
+        if (level == null || !state.hasProperty(NetworkDeviceBlock.LIT) || state.getValue(NetworkDeviceBlock.LIT) == on) return;
+        level.setBlock(getBlockPos(), state.setValue(NetworkDeviceBlock.LIT, on), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+    }
     /** Whether a cable this device plugs into touches {@code face}: a LAN cable, or fiber for a Basic Router. */
     public boolean connected(Direction face) {
         BlockPos adjacent = getBlockPos().relative(face);
@@ -90,7 +151,7 @@ public abstract class NetworkDeviceEntity extends BlockEntity {
         player.openMenu(new SimpleMenuProvider((id, inv, p) -> new DeviceMenu(id, inv, this),
                 getBlockState().getBlock().getName()), buf -> {
             buf.writeVarInt(applicationCards().map(Container::getContainerSize).orElse(0));
-            buf.writeVarInt(this instanceof BasicRouterBlockEntity ? 2 : this instanceof RouterBlockEntity ? 1 : 0);
+            buf.writeVarInt(menuKind());
             buf.writeEnum(face);
             buf.writeUtf(savedTarget());
             buf.writeVarInt(savedApplicationPort());
@@ -99,7 +160,10 @@ public abstract class NetworkDeviceEntity extends BlockEntity {
 
     /** Sets the device's address from a typed address, or from the LAN's DHCP server when none is given. */
     public AddressAssignment.Result assign(ServerPlayer player, Direction face, Optional<Ipv4Address> requested) {
-        var result = AddressAssignment.decide(this, face, requested);
+        return applyAddress(player, AddressAssignment.decide(this, face, requested));
+    }
+    /** Takes the address {@code result} decided, or tells the player why not. */
+    protected AddressAssignment.Result applyAddress(ServerPlayer player, AddressAssignment.Result result) {
         if (result.error() != null) {
             message(player, result.error());
             return result;
