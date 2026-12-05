@@ -7,6 +7,11 @@ import com.asagistudio.caac.network.service.ServiceHost;
 import com.asagistudio.caac.network.address.Ipv4Address;
 import com.asagistudio.caac.network.dhcp.DhcpHost;
 import com.asagistudio.caac.network.dhcp.DhcpScope;
+import com.asagistudio.caac.network.naming.HostName;
+import com.asagistudio.caac.network.naming.NameTable;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.HashMap;
 import com.asagistudio.caac.power.PowerSettings;
 import com.asagistudio.caac.application.CraftMq;
 import com.asagistudio.caac.application.DataTransporter;
@@ -26,6 +31,8 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
     private final SimpleContainer card;
     private final SimpleContainer[] volumes;
     private final DhcpScope[] dhcpScopes;
+    /** Each port's DHCP names, kept like the scope when the card is out. */
+    private final NameTable[] dhcpNames;
     /** Each port's Simple Data Transporter, CraftMQ and Consumer, kept like the storage when the card is out. */
     private final DataTransporter[] transporters;
     private final CraftMq[] queues;
@@ -39,6 +46,8 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
         for (int port = 0; port < slots; port++) volumes[port] = inventory(54);
         dhcpScopes = new DhcpScope[slots];
         Arrays.fill(dhcpScopes, DhcpScope.ALL);
+        dhcpNames = new NameTable[slots];
+        Arrays.fill(dhcpNames, NameTable.EMPTY);
         transporters = new DataTransporter[slots];
         queues = new CraftMq[slots];
         consumers = new QueueConsumer[slots];
@@ -108,6 +117,19 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
         setChanged();
     }
 
+    @Override public NameTable dhcpNames(int port) { return dhcpNames[port]; }
+    @Override public void setDhcpNames(int port, NameTable names) {
+        dhcpNames[port] = names;
+        setChanged();
+    }
+
+    /** One saved name: an address and its label. */
+    private record SavedName(int ip, String label) {}
+    private static final Codec<SavedName> NAME_CODEC = RecordCodecBuilder.create(name -> name.group(
+            Codec.INT.fieldOf("ip").forGetter(SavedName::ip),
+            Codec.STRING.fieldOf("name").forGetter(SavedName::label)).apply(name, SavedName::new));
+    private static String namesKey(int port) { return "dhcp_names_" + port; }
+
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
         ContainerHelper.saveAllItems(out.child("card"), card.getItems());
@@ -117,6 +139,10 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
                 var scope = out.child(dhcpKey(port));
                 scope.putBoolean("offer_by_default", dhcpScopes[port].offerByDefault());
                 scope.putIntArray("exceptions", dhcpScopes[port].exceptions().stream().mapToInt(Ipv4Address::bits).toArray());
+            }
+            if (!dhcpNames[port].labels().isEmpty()) {
+                var names = out.list(namesKey(port), NAME_CODEC);
+                dhcpNames[port].labels().forEach((ip, label) -> names.add(new SavedName(ip.bits(), label)));
             }
             if (!transporters[port].blank()) transporters[port].save(out.child("transporter_" + port));
             if (!queues[port].topic().isEmpty()) queues[port].save(out.child("craftmq_" + port));
@@ -131,10 +157,21 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
             volumes[port].getItems().clear();
             ContainerHelper.loadAllItems(in.childOrEmpty(volumeKey(port)), volumes[port].getItems());
             dhcpScopes[port] = in.child(dhcpKey(port)).map(PcBlockEntity::loadScope).orElse(DhcpScope.ALL);
+            dhcpNames[port] = loadNames(in, namesKey(port));
             transporters[port].load(in.childOrEmpty("transporter_" + port));
             queues[port].load(in.childOrEmpty("craftmq_" + port));
             consumers[port].load(in.childOrEmpty("consumer_" + port));
         }
+    }
+    /** Names that break the rules, or beyond the most a table holds, are left out. */
+    private static NameTable loadNames(ValueInput in, String key) {
+        var labels = new HashMap<Ipv4Address, String>();
+        for (var saved : in.listOrEmpty(key, NAME_CODEC).stream().toList()) {
+            if (labels.size() == NameTable.MAX_NAMES) break;
+            if (HostName.problem(saved.label()).isEmpty() && !labels.containsValue(saved.label()))
+                labels.put(new Ipv4Address(saved.ip()), saved.label());
+        }
+        return new NameTable(labels);
     }
     private static DhcpScope loadScope(ValueInput scope) {
         var exceptions = new HashSet<Ipv4Address>();

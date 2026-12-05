@@ -13,9 +13,9 @@ public record AppEdit(int menu, String action, String ip, int port) implements C
     static final StreamCodec<RegistryFriendlyByteBuf, AppEdit> CODEC = StreamCodec.of((buf, value) -> {
         buf.writeVarInt(value.menu);
         buf.writeUtf(value.action, 8);
-        buf.writeUtf(value.ip, 15);
+        buf.writeUtf(value.ip, AppMenu.FIELD_MAX);
         buf.writeVarInt(value.port);
-    }, buf -> new AppEdit(buf.readVarInt(), buf.readUtf(8), buf.readUtf(15), buf.readVarInt()));
+    }, buf -> new AppEdit(buf.readVarInt(), buf.readUtf(8), buf.readUtf(AppMenu.FIELD_MAX), buf.readVarInt()));
     @Override public Type<AppEdit> type() { return TYPE; }
 
     public void apply(ServerPlayer player) {

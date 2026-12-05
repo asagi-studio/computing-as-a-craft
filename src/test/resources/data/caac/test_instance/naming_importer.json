@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:naming_importer",
+  "max_ticks": 600,
+  "structure": "minecraft:empty"
+}

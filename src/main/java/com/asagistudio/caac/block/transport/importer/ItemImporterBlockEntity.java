@@ -2,7 +2,8 @@ package com.asagistudio.caac.block.transport.importer;
 
 import com.asagistudio.caac.block.ModBlocks;
 import com.asagistudio.caac.block.transport.TransportPlateEntity;
-import com.asagistudio.caac.network.address.Ipv4Address;
+import com.asagistudio.caac.network.naming.Destination;
+import com.asagistudio.caac.network.transfer.Endpoint;
 import com.asagistudio.caac.network.transfer.ItemTransfer;
 import com.asagistudio.caac.network.transfer.TransferStatus;
 import java.util.Optional;
@@ -24,15 +25,15 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
  * it is and the screen says why. It has no application port: a terminal cannot open it, but it answers ping.
  */
 public final class ItemImporterBlockEntity extends TransportPlateEntity {
-    private Optional<Ipv4Address> target = Optional.empty();
-    private int targetPort;
+    private Endpoint target = Endpoint.NONE;
 
     public ItemImporterBlockEntity(BlockPos pos, BlockState state) { super(ModBlocks.IMPORTER_ENTITY.get(), pos, state); }
 
     @Override public int menuKind() { return 4; }
-    @Override public String savedTarget() { return target.map(Ipv4Address::toString).orElse(""); }
-    @Override public int savedApplicationPort() { return targetPort; }
-    public Optional<Ipv4Address> target() { return target; }
+    @Override public String savedTarget() { return target.text(); }
+    @Override public int savedApplicationPort() { return target.port(); }
+    /** Where the items go: an address or a name, and a port. */
+    public Endpoint target() { return target; }
     /** Items sent here (port 0) join the buffer while it has room, and go on like any other. */
     @Override public Optional<com.asagistudio.caac.network.transfer.ItemReceiver> itemReceiver(int port) {
         if (port != 0) return Optional.empty();
@@ -42,22 +43,24 @@ public final class ItemImporterBlockEntity extends TransportPlateEntity {
         });
     }
 
-    /** Sets where the items go. */
-    public void setTarget(ServerPlayer player, Ipv4Address destination, int port) {
+    public void setTarget(ServerPlayer player, com.asagistudio.caac.network.address.Ipv4Address destination, int port) {
+        setTarget(player, new Destination.Address(destination), port);
+    }
+    /** Sets where the items go: an address, or a name looked up each time items move. */
+    public void setTarget(ServerPlayer player, Destination destination, int port) {
         if (port < 0) { message(player, "invalid_port"); return; }
-        target = Optional.of(destination);
-        targetPort = port;
+        target = Endpoint.of(destination, port);
         setChanged();
-        if (player != null) message(player, "transfer.target_set", destination.toString(), Integer.toString(port));
+        if (player != null) message(player, "transfer.target_set", destination.text(), Integer.toString(port));
     }
 
     @Override protected void move() {
-        if (target.isEmpty()) { status(TransferStatus.NO_TARGET); return; }
+        if (!target.set()) { status(TransferStatus.NO_TARGET); return; }
         // Nothing to send, in the buffer or the attached block: the network is not searched at all.
         var slots = attachedSlots();
         if (firstBufferSlot() < 0 && peek(slots).isEmpty()) { status(TransferStatus.IDLE); return; }
         if (!supplied()) return;
-        var to = ItemTransfer.target(this, target, targetPort);
+        var to = ItemTransfer.target(this, target);
         if (to.problem() != null) { status(to.problem(), Optional.ofNullable(to.service())); return; }
         var receiver = to.receiver();
         // A device without applications (a generator, another importer) takes items on port 0 and names no service.
@@ -99,11 +102,10 @@ public final class ItemImporterBlockEntity extends TransportPlateEntity {
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
         out.putString("target", savedTarget());
-        out.putInt("target_port", targetPort);
+        out.putInt("target_port", target.port());
     }
     @Override protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
-        target = Ipv4Address.parse(in.getStringOr("target", ""));
-        targetPort = in.getIntOr("target_port", 0);
+        target = Endpoint.parse(in.getStringOr("target", ""), in.getIntOr("target_port", 0));
     }
 }

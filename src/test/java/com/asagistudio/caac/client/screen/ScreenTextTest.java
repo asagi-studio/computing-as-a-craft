@@ -164,7 +164,45 @@ public final class ScreenTextTest {
     }
 
     @Test
+    public void namesAndWhatTheyStandForFit() {
+        for (var name : LANGS) {
+            var words = lang(name);
+            fits(name, "caac.target_hint", words.get("caac.target_hint"), CaacGui.IP_W - 8);
+            // Under the importer's field (and as a terminal's chat line): what kiln1.local stands for, or why not.
+            for (var e : words.entrySet()) {
+                if (!e.getKey().startsWith("caac.name.") || e.getKey().startsWith("caac.name.problem.")) continue;
+                var text = e.getValue().replaceFirst("%s", "kiln1.local").replace("%s", "192.168.20.254");
+                if (e.getKey().equals("caac.name.dns_unavailable") || e.getKey().equals("caac.name.full")) continue;
+                fits(name, e.getKey(), text, CaacGui.RIGHT - 11);
+            }
+            // The DHCP screen's naming well: the heading, the hint or a refusal on the note line, and the buttons.
+            fits(name, "caac.dhcp.name_of", words.get("caac.dhcp.name_of").replace("%s", "192.168.200.254"), CaacGui.RIGHT - DhcpScreen.NAME_X);
+            fits(name, "caac.dhcp.pick", words.get("caac.dhcp.pick"), CaacGui.RIGHT - DhcpScreen.NAME_X);
+            fits(name, "caac.name.hint", words.get("caac.name.hint").replace("%s", "15"), CaacGui.RIGHT - DhcpScreen.NAME_X);
+            for (var e : words.entrySet())
+                if (e.getKey().startsWith("caac.name.problem.")) fits(name, e.getKey(), e.getValue(), CaacGui.RIGHT - DhcpScreen.NAME_X);
+            fits(name, "caac.name.taken", words.get("caac.name.taken").replaceFirst("%s", "kiln2.local").replace("%s", "192.168.20.254"),
+                    CaacGui.RIGHT - DhcpScreen.NAME_X);
+            fits(name, "caac.set", words.get("caac.set"), DhcpScreen.NAME_BUTTON_W - 6);
+            fits(name, "caac.clear", words.get("caac.clear"), DhcpScreen.NAME_BUTTON_W - 6);
+            // A row of the DHCP list: a short name stays whole beside the status; a longer one is cut before it.
+            for (var status : List.of("caac.dhcp.in_use", "caac.dhcp.self"))
+                fits(name, status + " with kiln1.local", "kiln1.local", DHCP_LIST_RIGHT - width(words.get(status)) - 4 - DhcpScopeList.NAME_X);
+        }
+    }
+    /** Where a DHCP row's text ends: before the scroll bar (6 wide) and 4 pixels of space. */
+    private static final int DHCP_LIST_RIGHT = CaacGui.W - 16 - 6 - 4;
+
+    @Test
     public void partsOfEachScreenDoNotOverlap() {
+        // The DHCP screen: the list above the naming well, the name field, ".local", Set and Clear on one row.
+        assertTrue(DhcpScreen.LIST_BOTTOM < DhcpScreen.WELL_TOP && DhcpScreen.WELL_BOTTOM < DhcpScreen.HEIGHT - 3);
+        assertTrue(DhcpScreen.NAME_X + CaacGui.IP_W < DhcpScreen.SUFFIX_X);
+        assertTrue(DhcpScreen.SUFFIX_X + width(".local") < DhcpScreen.SET_X);
+        assertTrue(DhcpScreen.SET_X + DhcpScreen.NAME_BUTTON_W < DhcpScreen.CLEAR_X);
+        assertTrue(DhcpScreen.CLEAR_X + DhcpScreen.NAME_BUTTON_W == CaacGui.RIGHT);
+        assertTrue(DhcpScreen.NOTE_Y + 9 <= DhcpScreen.WELL_BOTTOM);
+        assertTrue(DhcpScopeList.IP_X + width("192.168.20.254") < DhcpScopeList.NAME_X);
         // A host's address row: the field, Set, Auto IP, inside the panel.
         assertTrue(CaacGui.IP_X + CaacGui.IP_W < CaacGui.SET_X);
         assertTrue(CaacGui.SET_X + CaacGui.SET_W < CaacGui.AUTO_X);

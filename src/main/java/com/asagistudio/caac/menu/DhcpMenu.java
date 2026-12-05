@@ -4,6 +4,9 @@ import com.asagistudio.caac.network.address.Ipv4Address;
 import com.asagistudio.caac.network.address.Ipv4Subnet;
 import com.asagistudio.caac.network.dhcp.DhcpHost;
 import com.asagistudio.caac.network.dhcp.DhcpScope;
+import com.asagistudio.caac.block.NetworkDeviceEntity;
+import com.asagistudio.caac.network.naming.HostName;
+import com.asagistudio.caac.network.naming.NameTable;
 import io.netty.handler.codec.DecoderException;
 import java.util.*;
 import java.util.function.Consumer;
@@ -19,8 +22,9 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The DHCP application as seen through a terminal: which hosts of the router subnet the server may lease.
- * The server side edits the PC's {@link DhcpScope}; the client side keeps a copy for the screen.
+ * The DHCP application as seen through a terminal: which hosts of the router subnet the server may lease, and the
+ * {@code .local} names it gives them. The server side edits the PC's {@link DhcpScope} and {@link NameTable}; the
+ * client side keeps a copy of both for the screen.
  */
 public final class DhcpMenu extends AbstractContainerMenu {
     public enum Edit { TOGGLE, OFFER_ALL, OFFER_NONE }
@@ -33,19 +37,21 @@ public final class DhcpMenu extends AbstractContainerMenu {
 
     private final View view;
     private DhcpScope scope;
+    private NameTable names;
     private final DhcpHost host;
     private final int port;
     private final Predicate<Player> reachable;
     private final Consumer<ServerPlayer> back;
 
     DhcpMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
-        this(id, readView(buf), readScope(buf), null, 0, player -> true, player -> {});
+        this(id, readView(buf), readScope(buf), readNames(buf), null, 0, player -> true, player -> {});
     }
-    private DhcpMenu(int id, View view, DhcpScope scope, DhcpHost host, int port,
+    private DhcpMenu(int id, View view, DhcpScope scope, NameTable names, DhcpHost host, int port,
                      Predicate<Player> reachable, Consumer<ServerPlayer> back) {
         super(DeviceMenu.DHCP.get(), id);
         this.view = view;
         this.scope = scope;
+        this.names = names;
         this.host = host;
         this.port = port;
         this.reachable = reachable;
@@ -59,10 +65,12 @@ public final class DhcpMenu extends AbstractContainerMenu {
     public static OptionalInt open(ServerPlayer player, Component title, View view, DhcpHost host, int port,
                                    Predicate<Player> reachable, Consumer<ServerPlayer> back) {
         var scope = view.subnet().map(host.dhcpScope(port)::within).orElse(DhcpScope.ALL);
+        var names = view.subnet().map(host.dhcpNames(port)::within).orElse(NameTable.EMPTY);
         return player.openMenu(new SimpleMenuProvider((id, inventory, p) ->
-                new DhcpMenu(id, view, scope, host, port, reachable, back), title), buf -> {
+                new DhcpMenu(id, view, scope, names, host, port, reachable, back), title), buf -> {
             writeView(buf, view);
             writeScope(buf, scope);
+            writeNames(buf, names);
         });
     }
 
@@ -86,6 +94,48 @@ public final class DhcpMenu extends AbstractContainerMenu {
         scope = change.apply(scope);
         if (host != null) host.setDhcpScope(port, change.apply(host.dhcpScope(port)));
         return true;
+    }
+
+    /** The names as this side knows them, limited to the hosts of {@link View#subnet()}. */
+    public NameTable names() { return names; }
+
+    /** Why a name was refused: a {@code caac.*} message and its arguments. */
+    public record Refusal(String error, List<String> args) {}
+
+    /**
+     * Gives {@code address} the name typed as {@code typed} ("kiln1", read as {@code kiln1.local}), or clears its
+     * name when {@code typed} is blank. Applies to this menu's copy and, on the server, to the PC.
+     * @return why the name was refused, or empty when it was taken
+     */
+    public Optional<Refusal> rename(Ipv4Address address, String typed) {
+        if (view.subnet().isEmpty() || !view.subnet().get().allowsHost(address)) return Optional.of(new Refusal("invalid_host", List.of()));
+        var subnet = view.subnet().get();
+        var label = HostName.fold(typed);
+        if (label.endsWith("." + HostName.LOCAL)) label = label.substring(0, label.length() - HostName.LOCAL.length() - 1);
+        if (label.isEmpty()) {
+            names = names.clear(address);
+            if (host != null) host.setDhcpNames(port, host.dhcpNames(port).clear(address));
+            return Optional.empty();
+        }
+        var parsed = HostName.local(label);
+        if (!parsed.ok()) return Optional.of(new Refusal(parsed.problem().key(), List.of()));
+        var assigned = names.assign(address, parsed.name(), subnet);
+        if (assigned.ok() && host != null) assigned = host.dhcpNames(port).assign(address, parsed.name(), subnet);
+        if (!assigned.ok()) {
+            return Optional.of(assigned.taken() == null ? new Refusal(assigned.error(), List.of(Integer.toString(NameTable.MAX_NAMES)))
+                    : new Refusal(assigned.error(), List.of(parsed.name().fqdn(), assigned.taken().toString())));
+        }
+        if (host != null) {
+            host.setDhcpNames(port, assigned.table());
+            names = assigned.table().within(subnet);
+        } else {
+            names = assigned.table();
+        }
+        return Optional.empty();
+    }
+    /** Names an address for {@code player}, who is told why when the name is refused. */
+    public void name(ServerPlayer player, Ipv4Address address, String typed) {
+        rename(address, typed).ifPresent(refusal -> NetworkDeviceEntity.message(player, refusal.error(), refusal.args().toArray()));
     }
 
     @Override public boolean clickMenuButton(Player player, int button) {
@@ -123,6 +173,25 @@ public final class DhcpMenu extends AbstractContainerMenu {
     private static DhcpScope readScope(RegistryFriendlyByteBuf buf) {
         boolean offerByDefault = buf.readBoolean();
         return new DhcpScope(offerByDefault, readAddresses(buf, DhcpScope.MAX_EXCEPTIONS));
+    }
+    private static void writeNames(RegistryFriendlyByteBuf buf, NameTable names) {
+        buf.writeVarInt(names.labels().size());
+        names.labels().forEach((ip, label) -> {
+            buf.writeInt(ip.bits());
+            buf.writeUtf(label, HostName.MAX_LABEL);
+        });
+    }
+    private static NameTable readNames(RegistryFriendlyByteBuf buf) {
+        int count = buf.readVarInt();
+        if (count < 0 || count > NameTable.MAX_NAMES) throw new DecoderException("Too many names: " + count);
+        var labels = new HashMap<Ipv4Address, String>();
+        for (int i = 0; i < count; i++) {
+            var ip = new Ipv4Address(buf.readInt());
+            var label = buf.readUtf(HostName.MAX_LABEL);
+            if (HostName.problem(label).isPresent()) throw new DecoderException("Bad name: " + label);
+            labels.put(ip, label);
+        }
+        return new NameTable(labels);
     }
     private static void writeAddresses(RegistryFriendlyByteBuf buf, Set<Ipv4Address> addresses) {
         buf.writeVarInt(addresses.size());

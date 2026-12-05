@@ -60,13 +60,13 @@ public final class DataTransporter {
         if (TransferRule.filterEmptyStops(filterMode, filter.isEmpty())) { status(TransferStatus.FILTER_EMPTY, null); return; }
         if (!pacer.tick(speed.interval())) return;
         if (!from.set() || !to.set()) { status(TransferStatus.NO_TARGET, null); return; }
-        var source = ItemTransfer.find(pc, from.address().get(), from.port());
+        var source = ItemTransfer.find(pc, from);
         if (!source.ok()) { status(source.status(), null); return; }
         if (!(source.host() instanceof PcBlockEntity storagePc) || source.service() != Service.STORAGE) {
             status(TransferStatus.NOT_STORAGE, source.service());
             return;
         }
-        var target = ItemTransfer.target(pc, to.address(), to.port());
+        var target = ItemTransfer.target(pc, to);
         if (target.problem() != null) { status(target.problem(), target.service()); return; }
         var kinds = new ArrayList<ItemResource>();
         for (var stack : filter.getItems()) if (!stack.isEmpty()) kinds.add(ItemResource.of(stack));

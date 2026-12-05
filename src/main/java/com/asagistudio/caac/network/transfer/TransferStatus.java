@@ -36,7 +36,11 @@ public enum TransferStatus {
     /** An exporter has no block to put items into on its back. */
     NO_BLOCK(false),
     /** The block an exporter puts into is full. */
-    BLOCKED(false);
+    BLOCKED(false),
+    /** The destination is a name that the LAN's DHCP server does not know: the items stay. */
+    NAME_NOT_FOUND(false),
+    /** The destination is a name, and the LAN cannot look names up (no DHCP server, two of them...): the items stay. */
+    NAME_UNRESOLVED(false);
 
     private final boolean fine;
     TransferStatus(boolean fine) { this.fine = fine; }
@@ -53,7 +57,9 @@ public enum TransferStatus {
             case "no_card", "invalid_port" -> NO_APP;
             case "router_stopped", "no_router_power" -> NETWORK_DOWN;
             case "not_receiver" -> NOT_RECEIVER;
-            default -> UNREACHABLE;
+            case "name.not_found" -> NAME_NOT_FOUND;
+            case "no_target" -> NO_TARGET;
+            default -> error.startsWith("name.") ? NAME_UNRESOLVED : UNREACHABLE;
         };
     }
 }

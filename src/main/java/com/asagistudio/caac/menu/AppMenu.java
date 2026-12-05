@@ -1,7 +1,8 @@
 package com.asagistudio.caac.menu;
 
 import com.asagistudio.caac.block.NetworkDeviceEntity;
-import com.asagistudio.caac.network.address.Ipv4Address;
+import com.asagistudio.caac.network.naming.Destination;
+import com.asagistudio.caac.network.naming.NameNote;
 import com.asagistudio.caac.network.service.Service;
 import com.asagistudio.caac.network.transfer.Endpoint;
 import com.asagistudio.caac.network.transfer.ItemTransfer;
@@ -81,25 +82,39 @@ public abstract class AppMenu extends AbstractContainerMenu {
     /** A change typed on the screen: {@code action} names the field, {@code ip} and {@code port} its value. */
     public abstract void edit(ServerPlayer player, String action, String ip, int port);
 
-    /** Parses what the player typed, or tells them it is no address. */
-    protected static Optional<Endpoint> endpoint(ServerPlayer player, String ip, int port) {
-        var address = Ipv4Address.parse(ip);
-        if (address.isEmpty() || port < 0) {
-            NetworkDeviceEntity.message(player, address.isEmpty() ? "invalid" : "invalid_port");
+    /** Longest text a destination field takes: a name with its domain, or an address. */
+    public static final int FIELD_MAX = 32;
+
+    /** Parses what the player typed (an address or a name), or tells them why it is neither. */
+    protected static Optional<Endpoint> endpoint(ServerPlayer player, String typed, int port) {
+        var parsed = Destination.parse(typed);
+        if (!parsed.ok()) {
+            NetworkDeviceEntity.message(player, parsed.error(), parsed.details().toArray());
             return Optional.empty();
         }
-        return Optional.of(Endpoint.of(address.get(), port));
+        if (port < 0) {
+            NetworkDeviceEntity.message(player, "invalid_port");
+            return Optional.empty();
+        }
+        return Optional.of(Endpoint.of(parsed.destination(), port));
     }
 
     /**
      * What runs at {@code endpoint} for the screen's field label (application ordinal + 1, or the device a fuel or
      * buffer belongs to as {@link #DEVICE}), 0 when nothing is reached.
      */
-    protected int probe(Endpoint endpoint) {
-        if (pc == null || !endpoint.set()) return 0;
-        var target = ItemTransfer.target(pc, endpoint.address(), endpoint.port());
-        if (target.service() != null) return target.service().ordinal() + 1;
-        return target.receiver() != null ? DEVICE : 0;
+    protected Probe probe(Endpoint endpoint) {
+        if (pc == null || !endpoint.set()) return Probe.NONE;
+        var target = ItemTransfer.target(pc, endpoint);
+        int app = target.service() != null ? target.service().ordinal() + 1 : target.receiver() != null ? DEVICE : 0;
+        return new Probe(app, NameNote.of(endpoint.destination().get(), target.address(), target.nameProblem()));
+    }
+    /** What a field's saved endpoint reaches: the application code, and what its name stands for. */
+    protected record Probe(int app, NameNote note) {
+        static final Probe NONE = new Probe(0, NameNote.NONE);
+        /** The values a menu sends for it: the application code, then the {@link NameNote}'s. */
+        int value(int index) { return index == 0 ? app : note.value(index - 1); }
+        static final int VALUES = 1 + NameNote.VALUES;
     }
     /** A field label code for a device that takes items without an application. */
     public static final int DEVICE = 1000;
@@ -109,13 +124,12 @@ public abstract class AppMenu extends AbstractContainerMenu {
     }
 
     protected static void writeEndpoint(RegistryFriendlyByteBuf buf, Endpoint endpoint) {
-        buf.writeUtf(endpoint.addressText(), 15);
+        buf.writeUtf(endpoint.text(), FIELD_MAX);
         buf.writeVarInt(endpoint.port());
     }
     protected static Endpoint readEndpoint(RegistryFriendlyByteBuf buf) {
-        var address = Ipv4Address.parse(buf.readUtf(15));
-        int port = buf.readVarInt();
-        return address.map(ip -> Endpoint.of(ip, port)).orElse(Endpoint.NONE);
+        var text = buf.readUtf(FIELD_MAX);
+        return Endpoint.parse(text, buf.readVarInt());
     }
     /** The player's inventory, centred under the screen. */
     protected void playerInventory(Inventory inventory, int top) { addStandardInventorySlots(inventory, DeviceMenu.INVENTORY_X, top); }

@@ -17,6 +17,10 @@ import com.asagistudio.caac.network.address.Ipv4Address;
 import com.asagistudio.caac.network.address.Ipv4Subnet;
 import com.asagistudio.caac.network.service.Service;
 import com.asagistudio.caac.network.service.ServiceLocator;
+import com.asagistudio.caac.network.naming.Destination;
+import com.asagistudio.caac.network.naming.LanNames;
+import com.asagistudio.caac.network.naming.NameNote;
+import com.asagistudio.caac.network.topology.CableNetwork;
 import com.asagistudio.caac.network.topology.CableKind;
 import com.asagistudio.caac.network.topology.LanSummary;
 import java.util.Optional;
@@ -75,10 +79,11 @@ public final class DeviceMenu extends AbstractContainerMenu {
     /**
      * The LAN behind a single-address device, refreshed once a second on the server: whether a cable is attached,
      * the router subnet (prefix + 1, then the network address in two halves), the number of devices, and the
-     * application at the terminal's saved destination (ordinal + 1). A Basic Router shows its two NICs instead.
+     * application at the saved destination of a terminal or importer (ordinal + 1), and what that destination's name
+     * stands for. A Basic Router shows its two NICs instead.
      */
     private final ContainerData lanData;
-    private static final int LAN_FIELDS = 6;
+    private static final int LAN_FIELDS = 6 + NameNote.VALUES;
     public boolean lanCabled() { return lanData.get(0) != 0; }
     public Optional<Ipv4Subnet> lanSubnet() {
         int prefix = lanData.get(1) - 1;
@@ -87,6 +92,10 @@ public final class DeviceMenu extends AbstractContainerMenu {
     }
     public int lanDevices() { return lanData.get(4); }
     /** The application at the saved destination, when the terminal can reach it. */
+    /** What the saved destination's name stands for now: none when it is an address. */
+    public NameNote targetNote() {
+        return NameNote.read(lanData.get(6), lanData.get(7), lanData.get(8));
+    }
     public Optional<Service> targetService() {
         int service = lanData.get(5) - 1;
         return service < 0 || service >= Service.values().length ? Optional.empty() : Optional.of(Service.values()[service]);
@@ -228,10 +237,18 @@ public final class DeviceMenu extends AbstractContainerMenu {
             values[2] = network >>> 16;
             values[3] = network & 65535;
             values[4] = Math.min(lan.devices(), Short.MAX_VALUE);
-            values[5] = Ipv4Address.parse(device.savedTarget())
-                    .map(ip -> ServiceLocator.locate(device, Direction.NORTH, ip, device.savedApplicationPort()))
-                    .filter(found -> found.error() == null)
-                    .map(found -> found.service().ordinal() + 1).orElse(0);
+            var note = NameNote.NONE;
+            values[5] = 0;
+            var saved = Destination.parse(device.savedTarget());
+            if (saved.ok()) {
+                var found = ServiceLocator.locate(device, Direction.NORTH, saved.destination(), device.savedApplicationPort());
+                if (found.error() == null) values[5] = found.service().ordinal() + 1;
+                if (saved.destination() instanceof Destination.Name) {
+                    var lookup = LanNames.lookup(CableNetwork.scan(device, Direction.NORTH), saved.destination());
+                    note = lookup.ok() ? NameNote.resolved(lookup.address()) : NameNote.failed(lookup.problem());
+                }
+            }
+            for (int i = 0; i < NameNote.VALUES; i++) values[6 + i] = note.value(i);
         }
         @Override public void set(int index, int value) {}
         @Override public int getCount() { return LAN_FIELDS; }

@@ -2,10 +2,8 @@ package com.asagistudio.caac.network.nic;
 
 import com.asagistudio.caac.block.NetworkDeviceEntity;
 import com.asagistudio.caac.network.address.Ipv4Address;
-import com.asagistudio.caac.network.dhcp.DhcpHost;
 import com.asagistudio.caac.network.dhcp.DhcpPool;
-import com.asagistudio.caac.network.service.Service;
-import com.asagistudio.caac.network.service.ServiceHost;
+import com.asagistudio.caac.network.dhcp.DhcpServers;
 import com.asagistudio.caac.network.topology.CableNetwork;
 import com.asagistudio.caac.power.LanPower;
 import java.util.*;
@@ -32,31 +30,14 @@ public final class AddressAssignment {
             if (heldByOthers.contains(ip)) return Result.refuse("conflict");
             return new Result(ip, null, null);
         }
-        var addresses = new LinkedHashMap<NetworkDeviceEntity, Optional<Ipv4Address>>();
-        for (var port : lan.ports()) {
-            if (port.device() instanceof ServiceHost host && host.runs(Service.DHCP))
-                addresses.merge(port.device(), port.device().address(port.face()), AddressAssignment::lower);
-        }
-        var servers = new ArrayList<DhcpPool.Server>();
-        addresses.forEach((server, address) -> {
-            var host = (ServiceHost) server;
-            for (int port = 0; port < host.servicePorts(); port++) {
-                if (address.isPresent() && host.service(port).orElse(null) == Service.DHCP && server instanceof DhcpHost dhcp)
-                    servers.add(new DhcpPool.Server(address.get(), dhcp.dhcpScope(port)));
-            }
-        });
-        boolean unaddressed = addresses.values().stream().anyMatch(Optional::isEmpty);
+        var found = DhcpServers.on(lan);
+        var servers = found.servers().stream()
+                .map(server -> new DhcpPool.Server(server.address(), server.host().dhcpScope(server.port()))).toList();
+        boolean unaddressed = found.unaddressed();
         var offer = DhcpPool.offer(servers, unaddressed, subnet, device.address(face), heldByOthers);
         if (offer.error() != null) return Result.refuse(offer.error());
         // The server must be running to answer: its LAN's router needs power.
         if (!LanPower.of(lan).running()) return Result.refuse("dhcp_no_power");
         return new Result(offer.address(), offer.server(), null);
-    }
-
-    /** A device listed through several NICs on one LAN answers from its lowest address there. */
-    private static Optional<Ipv4Address> lower(Optional<Ipv4Address> a, Optional<Ipv4Address> b) {
-        if (a.isEmpty()) return b;
-        if (b.isEmpty()) return a;
-        return a.get().compareTo(b.get()) <= 0 ? a : b;
     }
 }

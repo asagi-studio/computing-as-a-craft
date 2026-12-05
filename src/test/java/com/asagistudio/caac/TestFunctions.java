@@ -11,6 +11,8 @@ import com.asagistudio.caac.network.diagnostics.DiagnosticsGameTest;
 import com.asagistudio.caac.network.routing.RoutingGameTest;
 import com.asagistudio.caac.block.generator.PowerAcceptance;
 import com.asagistudio.caac.power.PowerGameTest;
+import com.asagistudio.caac.block.transport.NamingAcceptance;
+import com.asagistudio.caac.block.transport.NamingGameTest;
 import com.asagistudio.caac.block.transport.QueueGameTest;
 import com.asagistudio.caac.block.transport.TransportAcceptance;
 import com.asagistudio.caac.block.transport.TransportGameTest;
@@ -69,6 +71,12 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "power_loaded_lit"), PowerGameTest::loadedLit);
             registry.register(Identifier.fromNamespaceAndPath("caac", "power_invalid_host_first"), PowerGameTest::invalidHostFirst);
             registry.register(Identifier.fromNamespaceAndPath("caac", "power_workflow"), PowerAcceptance::run);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "naming_importer"), NamingGameTest::importerFollowsName);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "naming_pipeline"), NamingGameTest::pipelineByName);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "naming_no_dhcp"), NamingGameTest::noDhcpServer);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "naming_two_dhcp"), NamingGameTest::twoDhcpServers);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "naming_other_lan"), NamingGameTest::otherLanName);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "naming_workflow"), NamingAcceptance::run);
         });
     }
 }
