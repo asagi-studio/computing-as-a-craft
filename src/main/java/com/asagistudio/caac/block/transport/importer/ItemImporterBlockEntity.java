@@ -55,26 +55,28 @@ public final class ItemImporterBlockEntity extends TransportPlateEntity {
         var to = ItemTransfer.target(this, target, targetPort);
         if (to.problem() != null) { status(to.problem(), Optional.ofNullable(to.service())); return; }
         var receiver = to.receiver();
+        // A device without applications (a generator, another importer) takes items on port 0 and names no service.
+        var service = Optional.ofNullable(to.service());
         int slot = firstBufferSlot();
         if (slot >= 0) {
             var item = buffer.getItem(slot);
-            if (!receiver.offer(item)) { status(TransferStatus.FULL, Optional.of(to.service())); return; }
+            if (!receiver.offer(item)) { status(TransferStatus.FULL, service); return; }
             buffer.removeItem(slot, 1);
-            status(TransferStatus.SENDING, Optional.of(to.service()));
+            status(TransferStatus.SENDING, service);
             return;
         }
         var slots = attachedSlots();
         var next = peek(slots);
-        if (next.isEmpty()) { status(TransferStatus.IDLE, Optional.of(to.service())); return; }
+        if (next.isEmpty()) { status(TransferStatus.IDLE, service); return; }
         if (!receiver.keepsData() || receiver.hasRoom(next)) {
             try (var tx = Transaction.openRoot()) {
                 if (slots.extract(ItemResource.of(next), 1, tx) != 1) { status(TransferStatus.IDLE); return; }
                 tx.commit();
             }
             receiver.offer(next);
-            status(TransferStatus.SENDING, Optional.of(to.service()));
+            status(TransferStatus.SENDING, service);
         } else {
-            status(TransferStatus.FULL, Optional.of(to.service()));
+            status(TransferStatus.FULL, service);
         }
     }
     private int firstBufferSlot() {
