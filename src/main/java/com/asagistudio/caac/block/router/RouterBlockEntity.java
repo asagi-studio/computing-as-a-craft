@@ -42,6 +42,8 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
     private int deviceUse;
     private int devices;
     private boolean counted;
+    /** The devices on its LAN that use power, as last counted: the router tells them whether it runs. */
+    private final List<NetworkDeviceEntity> consumers = new ArrayList<>();
     private final EnergyInput energyInput = new EnergyInput();
 
     public RouterBlockEntity(BlockPos pos, BlockState state) {
@@ -75,7 +77,7 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
     public int totalUse() { count(); return ownUse + deviceUse; }
     /** How many devices on its LAN draw power from it. */
     public int poweredDevices() { count(); return devices; }
-    /** The average of what generators offer and pipes deliver, per tick. */
+    /** The average of what generators and pipes delivered into the battery, per tick. */
     public int supply() { return supply.rate(); }
     /** How many generators offered power lately. */
     public int generators() {
@@ -91,13 +93,14 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
     }
 
     /**
-     * A generator on this router's LAN cables offers {@code offered} this tick and hands over {@code amount} of it.
-     * Answers what the battery took.
+     * A generator on this router's LAN cables hands over {@code amount} this tick. Answers what the battery took,
+     * which is what counts as supply: a generator that shares among routers gives one what another has no room for.
      */
-    public int receive(BlockPos generator, int offered, int amount) {
-        supply.add(offered);
+    public int receive(BlockPos generator, int amount) {
         if (level != null) generators.put(generator, level.getGameTime());
-        return battery.accept(amount);
+        int taken = battery.accept(amount);
+        supply.add(taken);
+        return taken;
     }
     /** Takes power from other mods' pipes, on any face. The router never gives power back. */
     public EnergyHandler energyInput() { return energyInput; }
@@ -113,18 +116,25 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
         if (counted || level == null) return;
         counted = true;
         deviceUse = devices = 0;
+        consumers.clear();
         poweredFace().ifPresent(face -> {
             for (var port : CableNetwork.scan(this, face).ports()) {
                 int use = port.device().powerUse();
                 if (use <= 0) continue;
                 deviceUse += use;
                 devices++;
+                consumers.add(port.device());
             }
         });
     }
 
+    /**
+     * Once a window the router counts its LAN again (one scan per LAN) and tells the devices it found whether it
+     * runs; it tells them at once when it stops or runs again.
+     */
     @Override public void serverTick() {
-        if (onPowerBeat()) {
+        boolean beat = onPowerBeat();
+        if (beat) {
             counted = false;
             generators.values().removeIf(at -> level.getGameTime() - at > PowerSettings.WINDOW);
             setChanged();
@@ -134,6 +144,9 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
         supply.tick();
         if (now != was) setChanged();
         setLit(now);
+        if (beat || now != was) {
+            for (var device : consumers) if (!device.isRemoved()) device.powerNotice(now);
+        }
     }
 
     /** Pipes charge the battery; a cancelled transfer takes the charge back out. */

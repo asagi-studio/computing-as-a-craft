@@ -1,10 +1,8 @@
 package com.asagistudio.caac.power;
 
-import com.asagistudio.caac.block.NetworkDeviceEntity;
 import com.asagistudio.caac.block.router.RouterBlockEntity;
 import com.asagistudio.caac.network.topology.CableNetwork;
 import java.util.List;
-import net.minecraft.core.Direction;
 
 /**
  * Whether the devices on a LAN have power. Power comes from the routers on the LAN's cables, configured or not: the
@@ -26,12 +24,5 @@ public final class LanPower {
             if (stopped == null) stopped = router;
         }
         return stopped == null ? new Status("no_router_power", List.of()) : new Status("router_stopped", List.of(stopped.label()));
-    }
-
-    /** The power of the LAN {@code device} is on. A device with no cable has none. */
-    public static Status of(NetworkDeviceEntity device) {
-        Direction face = device.nic(device.summaryFace());
-        if (!device.connected(face)) return new Status("disconnected", List.of());
-        return of(CableNetwork.scan(device, face));
     }
 }

@@ -169,7 +169,7 @@ public final class GeneratorBlockEntity extends NetworkDeviceEntity implements W
         int[] given = PowerSplit.split(available, room);
         int taken = 0;
         for (int i = 0; i < to.size(); i++)
-            taken += to.get(i).receive(getBlockPos(), PowerSplit.offered(available, to.size(), i), given[i]);
+            taken += to.get(i).receive(getBlockPos(), given[i]);
         core.drain(taken);
     }
 

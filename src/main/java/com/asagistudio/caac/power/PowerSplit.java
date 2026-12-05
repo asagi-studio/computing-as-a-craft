@@ -32,10 +32,4 @@ public final class PowerSplit {
         }
         return given;
     }
-
-    /** The equal share each of {@code receivers} is offered: what the routers' screens count as their supply. */
-    public static int offered(int available, int receivers, int index) {
-        if (receivers <= 0) return 0;
-        return available / receivers + (index < available % receivers ? 1 : 0);
-    }
 }

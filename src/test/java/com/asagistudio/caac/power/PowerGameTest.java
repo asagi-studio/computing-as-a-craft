@@ -1,6 +1,10 @@
 package com.asagistudio.caac.power;
 
+import com.asagistudio.caac.GameTestPlayers;
 import com.asagistudio.caac.block.ModBlocks;
+import com.asagistudio.caac.block.terminal.TerminalBlockEntity;
+import com.asagistudio.caac.network.address.Ipv4Address;
+import com.asagistudio.caac.network.payload.ConfigAction;
 import com.asagistudio.caac.block.NetworkDeviceBlock;
 import com.asagistudio.caac.block.generator.GeneratorBlockEntity;
 import com.asagistudio.caac.block.router.BasicRouterBlockEntity;
@@ -174,6 +178,71 @@ public final class PowerGameTest {
                             "The generator passes power, not data: the routers are on separate LANs");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * One generator between a full router, which only has room for its own 2 FE/t, and a router whose LAN uses
+     * 14 FE/t: the second receives what the first cannot take (18 FE/t), so its battery fills and it is not short.
+     */
+    public static void unevenLoad(GameTestHelper test) {
+        var generatorPos = new BlockPos(2, 1, 2);
+        generator(test, generatorPos, 1);
+        test.setBlock(generatorPos.west(), ModBlocks.CABLE.get());
+        test.setBlock(generatorPos.west(2), ModBlocks.ROUTER.get());
+        var busyPos = generatorPos.east(2);
+        test.setBlock(generatorPos.east(), ModBlocks.CABLE.get());
+        test.setBlock(busyPos, ModBlocks.ROUTER.get());
+        test.setBlock(generatorPos.east().north(), ModBlocks.PC.get());
+        test.setBlock(generatorPos.east().south(), ModBlocks.PC.get());
+        test.setBlock(busyPos.south(), ModBlocks.CABLE.get());
+        test.setBlock(busyPos.south(2), ModBlocks.PC.get());
+        var full = test.getBlockEntity(generatorPos.west(2), RouterBlockEntity.class);
+        var busy = test.getBlockEntity(busyPos, RouterBlockEntity.class);
+        full.battery().load(full.battery().capacity(), true);
+        busy.battery().load(5_000, true);
+        int use = PowerSettings.SIMPLE_ROUTER_USE + 3 * PowerSettings.PC_USE;
+        test.startSequence()
+                .thenExecuteAfter(PowerSettings.WINDOW * 2, () -> {
+                    test.assertTrue(busy.totalUse() == use, "The busy router uses 14 FE/t: " + busy.totalUse());
+                    test.assertTrue(full.supply() <= PowerSettings.SIMPLE_ROUTER_USE + 1,
+                            "The full router takes only what it uses: " + full.supply());
+                    test.assertTrue(busy.supply() > use, "The busy router receives the rest: " + busy.supply());
+                    test.assertTrue(busy.battery().stored() > 5_000, "Its battery fills");
+                    test.assertFalse(lowPower(busy, Direction.EAST), "The tester does not call it short of power");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Two terminals given the same address apart, then cabled onto one LAN whose router is stopped: ping tells of
+     * the duplicate first, since it must be fixed whether or not the power comes back.
+     */
+    public static void conflictFirst(GameTestHelper test) {
+        var routerPos = new BlockPos(0, 1, 0);
+        test.setBlock(routerPos, ModBlocks.ROUTER.get());
+        test.setBlock(new BlockPos(1, 1, 0), ModBlocks.CABLE.get());
+        test.setBlock(new BlockPos(2, 1, 0), ModBlocks.TERMINAL.get());
+        test.setBlock(new BlockPos(1, 1, 2), ModBlocks.CABLE.get());
+        test.setBlock(new BlockPos(2, 1, 2), ModBlocks.TERMINAL.get());
+        var first = test.getBlockEntity(new BlockPos(2, 1, 0), TerminalBlockEntity.class);
+        var second = test.getBlockEntity(new BlockPos(2, 1, 2), TerminalBlockEntity.class);
+        var player = GameTestPlayers.player(test);
+        player.setPos(test.absolutePos(new BlockPos(1, 1, 1)).getCenter());
+        var ip = Ipv4Address.parse("192.168.1.20").orElseThrow();
+        var destination = Ipv4Address.parse("192.168.1.10").orElseThrow();
+        for (var terminal : java.util.List.of(first, second)) {
+            terminal.open(player, Direction.WEST);
+            new ConfigAction(player.containerMenu.containerId, Direction.WEST, "set", ip.toString(), 0).apply(player);
+            test.assertTrue(terminal.address(Direction.WEST).equals(java.util.Optional.of(ip)), "Each terminal takes the address on its own");
+        }
+        var router = test.getBlockEntity(routerPos, RouterBlockEntity.class);
+        test.assertFalse(router.running(), "The router has no power");
+        test.assertTrue("router_stopped".equals(first.ping(player, Direction.WEST, destination).error()),
+                "Alone on the LAN, the terminal is told the router is stopped");
+        test.setBlock(new BlockPos(1, 1, 1), ModBlocks.CABLE.get());
+        test.assertTrue("conflict".equals(first.ping(player, Direction.WEST, destination).error()),
+                "With the duplicate on the LAN, ping tells of the duplicate before the power");
+        test.succeed();
     }
 
     /** Fiber carries data between Basic Routers but no power, and a WAN side uses none. */

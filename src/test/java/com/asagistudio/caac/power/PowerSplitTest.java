@@ -27,12 +27,4 @@ public final class PowerSplitTest {
     public void lessThanOneEachGoesToTheFirst() {
         assertArrayEquals(new int[]{1, 1, 0}, PowerSplit.split(2, new int[]{5, 5, 5}));
     }
-
-    @Test
-    public void offeredSharesAddUp() {
-        assertEquals(7, PowerSplit.offered(20, 3, 0));
-        assertEquals(6, PowerSplit.offered(20, 3, 2));
-        assertEquals(20, PowerSplit.offered(20, 3, 0) + PowerSplit.offered(20, 3, 1) + PowerSplit.offered(20, 3, 2));
-        assertEquals(0, PowerSplit.offered(20, 0, 0));
-    }
 }

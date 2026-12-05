@@ -77,15 +77,16 @@ public final class Routing {
     }
 
     private static Route fromHost(CableNetwork lan, Ipv4Address sender, Ipv4Address destination) {
-        // Nothing on a LAN works while its router is stopped, or when it has none to give it power.
-        var power = LanPower.of(lan);
-        if (!power.running()) return new Route(null, List.of(), power.error(), power.details());
+        // Mistakes in the LAN's configuration first: they stay to be fixed whether or not the power is back.
         if (lan.owners(sender).size() != 1) return Route.refuse(List.of(), "conflict");
         var gateways = lan.gateways();
+        if (gateways.size() > 1) return Route.refuse(List.of(), "multiple_routers");
+        if (gateways.size() == 1 && !gateways.getFirst().subnet().allowsHost(sender)) return Route.refuse(List.of(), "invalid_host");
+        // Then power: nothing on a LAN works while its router is stopped, or when it has none to give it power.
+        var power = LanPower.of(lan);
+        if (!power.running()) return new Route(null, List.of(), power.error(), power.details());
         if (gateways.isEmpty()) return new Route(lan, List.of(), null, List.of());
-        if (gateways.size() != 1) return Route.refuse(List.of(), "multiple_routers");
         var ingress = gateways.getFirst();
-        if (!ingress.subnet().allowsHost(sender)) return Route.refuse(List.of(), "invalid_host");
         if (ingress.subnet().contains(destination)) {
             return ingress.subnet().allowsInterface(destination)
                     ? new Route(lan, List.of(), null, List.of()) : Route.refuse(List.of(), "invalid_host");
