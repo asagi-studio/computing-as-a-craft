@@ -28,13 +28,15 @@ final class RoutesScreen extends AbstractContainerScreen<RoutesMenu> {
     private static final int ROUTER_IP_X = 158;
     private static final int ROUTES_TOP = 73;
     private static final int ROUTES_BOTTOM = 147;
-    private static final int ENTRY_TOP = 153;
+    private static final int ENTRY_TOP = 153, ENTRY_HEIGHT = 70;
+    /** The entry: destination and its prefix on the first row, the next hop with Add and Remove on the second. */
+    static final int DEST_X = 11, PREFIX_X = DEST_X + CaacGui.IP_W + 12, PREFIX_W = 24, ROW_2 = 35, HINT_X = PREFIX_X + PREFIX_W + 8;
     private EditBox destination;
     private EditBox prefix;
     private EditBox nextHop;
 
     RoutesScreen(RoutesMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title, 248, 222);
+        super(menu, inventory, title, CaacGui.W, ENTRY_TOP + ENTRY_HEIGHT + 7);
     }
 
     @Override protected void init() {
@@ -44,9 +46,9 @@ final class RoutesScreen extends AbstractContainerScreen<RoutesMenu> {
             .bounds(leftPos + imageWidth - 50, topPos + 3, 44, 14).build());
         addRenderableWidget(new RouteList(leftPos + LIST_LEFT, topPos + ROUTES_TOP + 16, LIST_RIGHT - LIST_LEFT,
                 ROUTES_BOTTOM - ROUTES_TOP - 16, font, menu.view().routes(), this::isEntered, this::pick));
-        destination = input(11, 92, 18, "[0-9./]*", "caac.routes.destination");
-        prefix = input(111, 28, 2, "[0-9]*", "caac.routes.prefix");
-        nextHop = input(148, 89, 15, "[0-9.]*", "caac.routes.next_hop");
+        destination = input(DEST_X, 15, CaacGui.IP_W, 18, "[0-9./]*", "caac.routes.destination");
+        prefix = input(PREFIX_X, 15, PREFIX_W, 2, "[0-9]*", "caac.routes.prefix");
+        nextHop = input(DEST_X, ROW_2 + 11, CaacGui.IP_W, 15, "[0-9.]*", "caac.routes.next_hop");
         // Typing or pasting "192.168.1.0/24" into the destination moves the prefix into its own field.
         destination.setResponder(text -> {
             int slash = text.indexOf('/');
@@ -56,13 +58,13 @@ final class RoutesScreen extends AbstractContainerScreen<RoutesMenu> {
             setFocused(prefix);
         });
         addRenderableWidget(Button.builder(Component.translatable("caac.routes.add"), button -> send(true))
-            .bounds(leftPos + 124, topPos + ENTRY_TOP + 39, 50, 18).build());
+            .bounds(leftPos + CaacGui.RIGHT - 113, topPos + ENTRY_TOP + ROW_2 + 10, 50, 18).build());
         addRenderableWidget(Button.builder(Component.translatable("caac.routes.remove"), button -> send(false))
-            .bounds(leftPos + 177, topPos + ENTRY_TOP + 39, 60, 18).build());
+            .bounds(leftPos + CaacGui.RIGHT - 60, topPos + ENTRY_TOP + ROW_2 + 10, 60, 18).build());
     }
 
-    private EditBox input(int x, int width, int length, String allowed, String name) {
-        var box = new EditBox(font, leftPos + x, topPos + ENTRY_TOP + 15, width, 16, Component.translatable(name));
+    private EditBox input(int x, int y, int width, int length, String allowed, String name) {
+        var box = new EditBox(font, leftPos + x, topPos + ENTRY_TOP + y, width, 16, Component.translatable(name));
         box.setMaxLength(length);
         box.setFilter(text -> text.matches(allowed));
         return addRenderableWidget(box);
@@ -102,7 +104,7 @@ final class RoutesScreen extends AbstractContainerScreen<RoutesMenu> {
         CaacGui.inset(g, x + LIST_LEFT, y + NIC_TOP, x + LIST_RIGHT, y + NIC_TOP + 26);
         CaacGui.inset(g, x + LIST_LEFT, y + ROUTES_TOP, x + LIST_RIGHT, y + ROUTES_BOTTOM);
         g.fill(x + LIST_LEFT + 3, y + ROUTES_TOP + 13, x + LIST_RIGHT - 3, y + ROUTES_TOP + 14, CaacGui.LIST_RULE);
-        CaacGui.well(g, x + 7, y + ENTRY_TOP, x + 241, y + ENTRY_TOP + 62);
+        CaacGui.well(g, x + 7, y + ENTRY_TOP, x + CaacGui.WELL_RIGHT, y + ENTRY_TOP + ENTRY_HEIGHT);
     }
 
     @Override protected void extractLabels(GuiGraphicsExtractor g, int x, int y) {
@@ -132,13 +134,14 @@ final class RoutesScreen extends AbstractContainerScreen<RoutesMenu> {
         g.text(font, Component.translatable("caac.routes.destination"), LIST_LEFT + RouteList.DESTINATION_X, ROUTES_TOP + 3, DETAIL, false);
         g.text(font, Component.translatable("caac.routes.next_hop"), LIST_LEFT + RouteList.NEXT_HOP_X, ROUTES_TOP + 3, DETAIL, false);
 
-        g.text(font, Component.translatable("caac.routes.destination"), 11, ENTRY_TOP + 4, CaacGui.TEXT, false);
-        g.text(font, Component.translatable("caac.routes.prefix"), 111, ENTRY_TOP + 4, CaacGui.TEXT, false);
-        g.text(font, Component.translatable("caac.routes.next_hop"), 148, ENTRY_TOP + 4, CaacGui.TEXT, false);
-        g.text(font, Component.literal("/"), 105, ENTRY_TOP + 19, CaacGui.TEXT, false);
-        int hintY = ENTRY_TOP + 39;
-        for (var line : font.split(Component.translatable("caac.routes.hint"), 108)) {
-            g.text(font, line, 11, hintY, CaacGui.MUTED, false);
+        // Each heading sits right above its own field.
+        g.text(font, Component.translatable("caac.routes.destination"), DEST_X, ENTRY_TOP + 4, CaacGui.TEXT, false);
+        g.text(font, Component.translatable("caac.routes.prefix"), PREFIX_X, ENTRY_TOP + 4, CaacGui.TEXT, false);
+        g.text(font, Component.literal("/"), DEST_X + CaacGui.IP_W + 4, ENTRY_TOP + 19, CaacGui.TEXT, false);
+        g.text(font, Component.translatable("caac.routes.next_hop"), DEST_X, ENTRY_TOP + ROW_2, CaacGui.TEXT, false);
+        int hintY = ENTRY_TOP + 15;
+        for (var line : font.split(Component.translatable("caac.routes.hint"), CaacGui.RIGHT - HINT_X)) {
+            g.text(font, line, HINT_X, hintY, CaacGui.MUTED, false);
             hintY += 10;
         }
     }

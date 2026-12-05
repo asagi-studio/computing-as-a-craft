@@ -21,7 +21,7 @@ import net.minecraft.world.inventory.SimpleContainerData;
 
 /** A Simple Consumer seen through a terminal: the CraftMQ it reads, and its routes "item → address". */
 public final class ConsumerMenu extends AppMenu {
-    public static final int ROUTES_Y = 76, ROUTE_STEP = 22, INVENTORY_Y = 162;
+    public static final int ROUTES_Y = 72, ROUTE_STEP = 18, INVENTORY_Y = 168;
     private static final int ROUTES = TransferSettings.CONSUMER_ROUTES;
     /** Status, source application, then per route: status and destination application. */
     private static final int FIELDS = 2 + ROUTES * 2;

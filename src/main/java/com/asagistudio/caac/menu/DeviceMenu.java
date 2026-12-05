@@ -163,7 +163,7 @@ public final class DeviceMenu extends AbstractContainerMenu {
             Container buffer = device == null ? new SimpleContainer(TransferSettings.BUFFER_SLOTS) : ((TransportPlateEntity) device).buffer();
             for (int i = 0; i < TransferSettings.BUFFER_SLOTS; i++) addSlot(new Slot(buffer, i, BUFFER_X + i * 18, EXPORTER_BUFFER_Y));
             ownSlots = TransferSettings.BUFFER_SLOTS;
-            addStandardInventorySlots(inv, 9, EXPORTER_INVENTORY_Y);
+            addStandardInventorySlots(inv, INVENTORY_X, EXPORTER_INVENTORY_Y);
             return;
         }
         if (generator) {
@@ -172,18 +172,18 @@ public final class DeviceMenu extends AbstractContainerMenu {
                 @Override public boolean mayPlace(ItemStack stack) { return GeneratorBlockEntity.isFuel(stack); }
             });
             ownSlots = 1;
-            addStandardInventorySlots(inv, 9, GENERATOR_INVENTORY_Y);
+            addStandardInventorySlots(inv, INVENTORY_X, GENERATOR_INVENTORY_Y);
             return;
         }
         ownSlots = cardSlots;
         Container cards = device == null ? new SimpleContainer(cardSlots) : device.applicationCards().orElse(null);
         for (int port = 0; port < cardSlots; port++) {
-            addSlot(new Slot(cards, port, cardX(cardSlots, port), cardY(cardSlots)) {
+            addSlot(new Slot(cards, port, CARD_X, cardY(cardSlots, port)) {
                 @Override public boolean mayPlace(ItemStack stack) { return stack.getItem() instanceof ApplicationCard; }
                 @Override public int getMaxStackSize() { return 1; }
             });
         }
-        if (routerKind == 0) addStandardInventorySlots(inv, 9, inventoryY(cardSlots, routerKind));
+        if (routerKind == 0) addStandardInventorySlots(inv, INVENTORY_X, inventoryY(cardSlots, routerKind));
     }
     /**
      * A Basic Router's two NICs, sent under their key faces ({@code DOWN} for LAN, {@code UP} for fiber): whether the
@@ -201,14 +201,9 @@ public final class DeviceMenu extends AbstractContainerMenu {
             default -> bits & 65535;
         };
     }
-    /** Where the player's inventory starts: below the cards of a PC (one card) or High-Spec PC (three), or the terminal's destination. Routers have none. */
-    public static int inventoryY(int cardSlots, int routerKind) {
-        if (routerKind > 0) return 120;
-        return cardSlots == 0 ? 142 : cardSlots == 1 ? 120 : 140;
-    }
-    /** A PC's one card sits on the left of its well; a High-Spec PC's cards stand side by side, 65 pixels apart. */
-    public static int cardX(int cardSlots, int port) { return cardSlots == 1 ? 12 : 35 + port * 65; }
-    public static int cardY(int cardSlots) { return 82; }
+    public static int inventoryY(int cardSlots, int routerKind) { return SlotLayout.inventoryY(cardSlots, routerKind); }
+    public static final int SCREEN_WIDTH = SlotLayout.SCREEN_WIDTH, INVENTORY_X = SlotLayout.INVENTORY_X, CARD_X = SlotLayout.CARD_X;
+    public static int cardY(int cardSlots, int port) { return SlotLayout.cardY(cardSlots, port); }
 
     private static final class LanData implements ContainerData {
         private final NetworkDeviceEntity device;
@@ -247,7 +242,7 @@ public final class DeviceMenu extends AbstractContainerMenu {
     /** Where an exporter's buffer row is, and where the player's inventory starts below it. */
     public static final int EXPORTER_BUFFER_Y = 112, EXPORTER_INVENTORY_Y = 160;
     /** The exporter's buffer slots, centred on the panel. */
-    public static final int BUFFER_X = (214 - TransferSettings.BUFFER_SLOTS * 18) / 2;
+    public static final int BUFFER_X = (SCREEN_WIDTH - TransferSettings.BUFFER_SLOTS * 18 + 2) / 2;
     /** An importer's or exporter's state: the status, the application it names (ordinal + 1), and what dropped. */
     private final ContainerData transportData;
     private static final int TRANSPORT_FIELDS = 4;

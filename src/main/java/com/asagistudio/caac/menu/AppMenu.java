@@ -117,6 +117,6 @@ public abstract class AppMenu extends AbstractContainerMenu {
         int port = buf.readVarInt();
         return address.map(ip -> Endpoint.of(ip, port)).orElse(Endpoint.NONE);
     }
-    /** The player's inventory, centred under a 214-wide screen. */
-    protected void playerInventory(Inventory inventory, int top) { addStandardInventorySlots(inventory, 27, top); }
+    /** The player's inventory, centred under the screen. */
+    protected void playerInventory(Inventory inventory, int top) { addStandardInventorySlots(inventory, DeviceMenu.INVENTORY_X, top); }
 }

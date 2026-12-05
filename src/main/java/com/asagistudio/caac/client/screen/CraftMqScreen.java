@@ -14,17 +14,17 @@ import net.minecraft.world.entity.player.Inventory;
  */
 final class CraftMqScreen extends AppScreen<CraftMqMenu> {
     private static final int IN = 0xff3fa34a, OUT = 0xff4f8fd0;
-    private static final int GRAPH_X0 = 11, GRAPH_X1 = 203;
+    private static final int GRAPH_X0 = 8, GRAPH_X1 = CaacGui.W - 8;
     private static final int EVENTS_TOP = 106, EVENTS_BOTTOM = 138, LAG_TOP = 154, LAG_BOTTOM = 182;
 
     CraftMqScreen(CraftMqMenu menu, Inventory inventory, Component title) { super(menu, inventory, title, 202); }
 
     @Override void decorate(GuiGraphicsExtractor g) {
         int x = leftPos, y = topPos;
-        CaacGui.well(g, x + 7, y + 16, x + 207, y + 92);
+        CaacGui.well(g, x + 7, y + 16, x + CaacGui.WELL_RIGHT, y + 92);
         // The topic: how much of its capacity waits.
-        CaacGui.inset(g, x + 11, y + 29, x + 203, y + 35);
-        int filled = (int)Math.round(192.0 * Math.min(1.0, (double)menu.lag() / menu.capacity()));
+        CaacGui.inset(g, x + 11, y + 29, x + CaacGui.RIGHT, y + 35);
+        int filled = (int)Math.round((CaacGui.RIGHT - 11.0) * Math.min(1.0, (double)menu.lag() / menu.capacity()));
         g.fill(x + 11, y + 29, x + 11 + filled, y + 35, menu.lag() >= menu.capacity() ? CaacGui.LAMP_OFF : CaacGui.LAMP_ON);
         int n = menu.history();
         int peak = 1;
@@ -57,30 +57,31 @@ final class CraftMqScreen extends AppScreen<CraftMqMenu> {
     }
 
     @Override protected void extractLabels(GuiGraphicsExtractor g, int x, int y) {
-        g.text(font, title, titleLabelX, titleLabelY, CaacGui.TEXT, false);
+        var mouse = mouse(x, y);
+        heading(g, mouse);
         g.text(font, Component.translatable("caac.craftmq.topic"), 11, 19, CaacGui.TEXT, false);
         TransferText.right(g, font, Component.translatable("caac.craftmq.lag", DeviceScreen.number(menu.lag()),
-                DeviceScreen.number(menu.capacity())), 203, 19, CaacGui.MUTED);
+                DeviceScreen.number(menu.capacity())), CaacGui.RIGHT, 19, CaacGui.MUTED);
         var next = menu.getSlot(0).getItem();
-        g.text(font, next.isEmpty() ? Component.translatable("caac.craftmq.next_none")
-                : Component.translatable("caac.craftmq.next", next.getHoverName()), 32, CraftMqMenu.NEXT_Y + 4, CaacGui.TEXT, false);
+        CaacGui.fitted(g, font, next.isEmpty() ? Component.translatable("caac.craftmq.next_none")
+                : Component.translatable("caac.craftmq.next", next.getHoverName()), 32, CraftMqMenu.NEXT_Y + 4, CaacGui.RIGHT - 32, CaacGui.TEXT, mouse);
         var reader = menu.reader();
         if (reader.isPresent()) {
             var status = menu.readerStatus();
-            TransferText.lampLine(g, font, 11, 70, 192, Component.translatable("caac.craftmq.consumer", reader.get(),
-                    TransferText.status(status, Optional.empty(), "2.5")), status.fine());
+            TransferText.lampLine(g, font, 11, 70, CaacGui.RIGHT - 11, Component.translatable("caac.craftmq.consumer", reader.get(),
+                    TransferText.status(status, Optional.empty(), "2.5")), status.fine(), 1, mouse);
         } else {
-            TransferText.lampLine(g, font, 11, 70, 192, Component.translatable("caac.craftmq.no_consumer"), false);
+            TransferText.lampLine(g, font, 11, 70, CaacGui.RIGHT - 11, Component.translatable("caac.craftmq.no_consumer"), false, 1, mouse);
         }
         if (menu.unrouted() > 0) g.text(font, Component.translatable("caac.craftmq.unrouted", DeviceScreen.number(menu.unrouted())),
                 11, 82, CaacGui.LAMP_OFF_TEXT, false);
-        g.text(font, Component.translatable("caac.craftmq.events"), 11, EVENTS_TOP - 10, CaacGui.TEXT, false);
+        g.text(font, Component.translatable("caac.craftmq.events"), GRAPH_X0, EVENTS_TOP - 10, CaacGui.TEXT, false);
         var legendOut = Component.translatable("caac.craftmq.out");
         var legendIn = Component.translatable("caac.craftmq.in");
-        TransferText.right(g, font, legendOut, 203, EVENTS_TOP - 10, OUT);
-        TransferText.right(g, font, legendIn, 203 - font.width(legendOut) - 8, EVENTS_TOP - 10, IN);
-        g.text(font, Component.translatable("caac.craftmq.lag_graph"), 11, LAG_TOP - 10, CaacGui.TEXT, false);
-        g.text(font, Component.literal("-60s"), 11, LAG_BOTTOM + 3, CaacGui.MUTED, false);
-        TransferText.right(g, font, Component.translatable("caac.craftmq.now"), 203, LAG_BOTTOM + 3, CaacGui.MUTED);
+        TransferText.right(g, font, legendOut, CaacGui.TITLE_RIGHT, EVENTS_TOP - 10, OUT);
+        TransferText.right(g, font, legendIn, CaacGui.TITLE_RIGHT - font.width(legendOut) - 8, EVENTS_TOP - 10, IN);
+        g.text(font, Component.translatable("caac.craftmq.lag_graph"), GRAPH_X0, LAG_TOP - 10, CaacGui.TEXT, false);
+        g.text(font, Component.literal("-60s"), GRAPH_X0, LAG_BOTTOM + 3, CaacGui.MUTED, false);
+        TransferText.right(g, font, Component.translatable("caac.craftmq.now"), CaacGui.TITLE_RIGHT, LAG_BOTTOM + 3, CaacGui.MUTED);
     }
 }

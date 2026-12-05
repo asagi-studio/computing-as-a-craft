@@ -28,11 +28,25 @@ final class TransferText {
         };
     }
 
-    /** A lamp and {@code text}, wrapped to {@code width}, at label position {@code x, y}; answers the next free row. */
-    static int lampLine(GuiGraphicsExtractor g, Font font, int x, int y, int width, Component text, boolean fine) {
+    /**
+     * A lamp and {@code text} at label position {@code x, y}, wrapped to {@code width} on at most {@code maxLines} lines.
+     * A longer text ends in "…" and shows whole on hover. Answers the next free row.
+     */
+    static int lampLine(GuiGraphicsExtractor g, Font font, int x, int y, int width, Component text, boolean fine, int maxLines, CaacGui.Mouse mouse) {
+        int color = fine ? CaacGui.LAMP_ON_TEXT : CaacGui.LAMP_OFF_TEXT;
         CaacGui.lamp(g, x, y + 1, fine ? CaacGui.LAMP_ON : CaacGui.LAMP_OFF);
-        for (var line : font.split(text, width - 9)) {
-            g.text(font, line, x + 9, y, fine ? CaacGui.LAMP_ON_TEXT : CaacGui.LAMP_OFF_TEXT, false);
+        int textWidth = width - 9, top = y;
+        var lines = font.split(text, textWidth);
+        for (int i = 0; i < Math.min(lines.size(), maxLines); i++) {
+            if (i == maxLines - 1 && lines.size() > maxLines) {
+                var rest = new StringBuilder();
+                lines.get(i).accept((index, style, codePoint) -> { rest.appendCodePoint(codePoint); return true; });
+                var last = font.plainSubstrByWidth(rest.toString(), textWidth - font.width(CaacGui.ELLIPSIS)) + CaacGui.ELLIPSIS;
+                g.text(font, Component.literal(last), x + 9, y, color, false);
+                CaacGui.hover(g, font, text, x, top - 1, width, (i + 1) * (font.lineHeight + 1), mouse);
+            } else {
+                g.text(font, lines.get(i), x + 9, y, color, false);
+            }
             y += font.lineHeight + 1;
         }
         return y;

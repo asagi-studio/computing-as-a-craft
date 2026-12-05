@@ -256,6 +256,8 @@
   "caac.transporter.mode.all": "Send everything",
   "caac.transporter.speed": "Speed",
   "caac.transporter.rate": "%s/s",
+  "caac.transporter.max": "max %s/s",
+  "caac.port_hint": "port",
   "caac.consumer.title": "Simple Consumer %s:%s",
   "caac.consumer.read_from": "Read from",
   "caac.consumer.routes": "Routes: item to address",

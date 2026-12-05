@@ -256,6 +256,8 @@
   "caac.transporter.mode.all": "すべて送る",
   "caac.transporter.speed": "速さ",
   "caac.transporter.rate": "%s 個/秒",
+  "caac.transporter.max": "最大 %s 個/秒",
+  "caac.port_hint": "番号",
   "caac.consumer.title": "シンプルコンシューマ %s:%s",
   "caac.consumer.read_from": "読み出し元",
   "caac.consumer.routes": "ルート：アイテム → 送り先",

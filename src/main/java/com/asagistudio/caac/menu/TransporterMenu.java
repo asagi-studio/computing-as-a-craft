@@ -23,7 +23,7 @@ import net.minecraft.world.inventory.SimpleContainerData;
 
 /** A Simple Data Transporter seen through a terminal: From, To, the filter, the speed and what it is doing. */
 public final class TransporterMenu extends AppMenu {
-    public static final int FILTER_Y = 104, INVENTORY_Y = 170;
+    public static final int FILTER_Y = 105, FILTER_STEP = 21, INVENTORY_Y = 174;
     private static final int FIELDS = 6;
     private final DataTransporter transporter;
     private final ContainerData data;
@@ -40,7 +40,7 @@ public final class TransporterMenu extends AppMenu {
         this.from = from;
         this.to = to;
         Container filter = transporter == null ? new SimpleContainer(TransferSettings.FILTER_SLOTS) : transporter.filter();
-        for (int i = 0; i < TransferSettings.FILTER_SLOTS; i++) addSlot(new GhostSlot(filter, i, 27 + i * 18, FILTER_Y));
+        for (int i = 0; i < TransferSettings.FILTER_SLOTS; i++) addSlot(new GhostSlot(filter, i, 12 + i * FILTER_STEP, FILTER_Y));
         playerInventory(inventory, INVENTORY_Y);
         data = transporter == null ? new SimpleContainerData(FIELDS) : new ContainerData() {
             private long second = Long.MIN_VALUE;
