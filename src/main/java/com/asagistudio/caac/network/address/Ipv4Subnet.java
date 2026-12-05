@@ -39,6 +39,17 @@ public record Ipv4Subnet(Ipv4Address network, int prefix) {
         if (index < 0 || index >= hostCount()) throw new IndexOutOfBoundsException(index);
         return new Ipv4Address((int)(start() + 2 + index));
     }
+    public Ipv4Address broadcastAddress() { return new Ipv4Address((int)broadcast()); }
+    /**
+     * The addresses devices may use, for people to read: {@code 192.168.0.2 - .254} when only the last octet
+     * changes (a /24 or narrower), whole addresses otherwise, and the one address when there is just one.
+     */
+    public String hostRange() {
+        var first = host(0);
+        var last = host(hostCount() - 1);
+        if (first.equals(last)) return first.toString();
+        return prefix >= 24 ? first + " - ." + (last.bits() & 255) : first + " - " + last;
+    }
     public Optional<Ipv4Address> firstAvailable(Set<Ipv4Address> used) {
         return firstAvailable(ip -> !used.contains(ip));
     }

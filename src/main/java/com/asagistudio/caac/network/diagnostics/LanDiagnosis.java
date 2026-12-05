@@ -21,11 +21,14 @@ public final class LanDiagnosis {
     /** A configured router face on the LAN; {@code forwards} marks a Basic Router. */
     public record Router(Ipv4Subnet subnet, boolean forwards) {}
 
-    public static List<LanReport.Problem> problems(List<Nic> nics, List<Router> routers) {
+    /** {@code fiber} marks a router-to-router link of fiber optic cable, the only place where routers may meet. */
+    public static List<LanReport.Problem> problems(List<Nic> nics, List<Router> routers, boolean fiber) {
         var problems = new ArrayList<LanReport.Problem>();
         var subnets = routers.stream().map(Router::subnet).distinct().toList();
         long hosts = nics.stream().filter(nic -> !nic.router()).count();
-        if (routers.size() > 1) {
+        if (routers.size() > 1 && !fiber) {
+            problems.add(hosts > 0 ? problem("multiple_routers", routers.size()) : problem("lan_router_link", routers.size()));
+        } else if (routers.size() > 1) {
             if (routers.stream().anyMatch(router -> !router.forwards())) problems.add(problem("simple_router_link"));
             else if (subnets.size() > 1) problems.add(problem("subnet_mismatch", subnets.get(0), subnets.get(1)));
             if (hosts > 0) problems.add(problem("multiple_routers", routers.size()));

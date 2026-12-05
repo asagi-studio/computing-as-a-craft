@@ -5,8 +5,8 @@ import com.asagistudio.caac.network.topology.CableNetwork;
 import net.minecraft.core.Direction;
 
 /**
- * Where router faces may share a LAN. A LAN with devices has one router face, its gateway. Routers meet only on
- * router-only LANs, all of whose faces belong to Basic Routers on the same subnet.
+ * Where router NICs may share a network. A LAN of LAN cable has one router NIC, its gateway. Routers meet only on
+ * fiber optic cable, which only Basic Routers plug into, and all fiber NICs on one link share a subnet.
  */
 public final class RouterLinks {
     private RouterLinks() {}
@@ -15,6 +15,7 @@ public final class RouterLinks {
     public static String check(CableNetwork lan, RouterBlockEntity router, Direction face, RouterInterface iface) {
         var others = lan.gateways().stream().filter(gateway -> gateway.device() != router || gateway.face() != face).toList();
         if (!others.isEmpty()) {
+            if (!lan.fiber()) return "lan_router_link";
             if (!router.forwardsToRouters() || others.stream().anyMatch(gateway -> !gateway.device().forwardsToRouters()))
                 return "simple_router_link";
             if (others.stream().anyMatch(gateway -> !gateway.subnet().equals(iface.subnet()))) return "subnet_mismatch";

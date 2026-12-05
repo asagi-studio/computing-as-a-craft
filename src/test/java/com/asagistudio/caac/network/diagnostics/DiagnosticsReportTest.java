@@ -20,12 +20,12 @@ public final class DiagnosticsReportTest {
         var lan = new LanReport(3,
                 List.of(new LanReport.Gateway(new BlockPos(2, 64, -5), Direction.WEST, Ipv4Subnet.parse("192.168.0.0/24").orElseThrow(),
                         ip("192.168.0.254").orElseThrow(), true)),
-                List.of(new LanReport.Node("block.caac.high_spec_pc", new BlockPos(4, 64, -5), Direction.WEST, ip("192.168.0.10"),
+                List.of(new LanReport.Node("block.caac.high_spec_pc", new BlockPos(4, 64, -5), Direction.WEST, false, ip("192.168.0.10"),
                                 List.of(Optional.of(Service.STORAGE), Optional.empty(), Optional.of(Service.DHCP))),
-                        new LanReport.Node("block.caac.terminal_interface", new BlockPos(0, 64, -5), Direction.EAST, Optional.empty(), List.of())),
-                7, List.of(new LanReport.Problem("conflict", List.of("192.168.0.2", "2")), new LanReport.Problem("dhcp_exhausted", List.of())));
-        var report = new DeviceReport("block.caac.pc", new BlockPos(-1, 70, 3),
-                List.of(new DeviceReport.Face(Direction.NORTH, ip("192.168.0.2"), 0), new DeviceReport.Face(Direction.UP, Optional.empty(), -1)),
+                        new LanReport.Node("block.caac.basic_router", new BlockPos(2, 64, -5), Direction.UP, true, Optional.empty(), List.of())),
+                7, List.of(new LanReport.Problem("conflict", List.of("192.168.0.2", "2")), new LanReport.Problem("dhcp_exhausted", List.of())), true);
+        var report = new DeviceReport("block.caac.basic_router", new BlockPos(-1, 70, 3), true,
+                List.of(new DeviceReport.Face(Direction.DOWN, ip("192.168.0.2"), 0), new DeviceReport.Face(Direction.UP, Optional.empty(), -1)),
                 List.of(lan), List.of(new DeviceReport.RouteCheck("10.1.0.0/16", "192.168.0.2", ""),
                         new DeviceReport.RouteCheck("0.0.0.0/0", "192.168.0.3", "next_hop_missing")));
         var buf = new FriendlyByteBuf(Unpooled.buffer());

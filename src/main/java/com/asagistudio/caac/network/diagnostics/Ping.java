@@ -19,6 +19,7 @@ public final class Ping {
     private Ping() {}
 
     public static Result probe(NetworkDeviceEntity client, Direction face, Ipv4Address destination) {
+        face = client.nic(face);
         if (!client.connected(face)) return Result.refuse("disconnected");
         var local = client.address(face);
         if (local.isEmpty()) return Result.refuse("no_ip");

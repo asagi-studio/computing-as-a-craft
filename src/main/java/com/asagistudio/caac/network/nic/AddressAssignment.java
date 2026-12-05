@@ -19,6 +19,7 @@ public final class AddressAssignment {
     private AddressAssignment() {}
 
     public static Result decide(NetworkDeviceEntity device, Direction face, Optional<Ipv4Address> requested) {
+        face = device.nic(face);
         if (!device.connected(face)) return Result.refuse("disconnected");
         var lan = CableNetwork.scan(device, face);
         if (lan.gateways().size() > 1) return Result.refuse("multiple_routers");
@@ -49,7 +50,7 @@ public final class AddressAssignment {
         return new Result(offer.address(), offer.server(), null);
     }
 
-    /** A server attached to one LAN through several faces answers from its lowest address there. */
+    /** A device listed through several NICs on one LAN answers from its lowest address there. */
     private static Optional<Ipv4Address> lower(Optional<Ipv4Address> a, Optional<Ipv4Address> b) {
         if (a.isEmpty()) return b;
         if (b.isEmpty()) return a;

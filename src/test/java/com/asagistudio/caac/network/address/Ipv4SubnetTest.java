@@ -2,6 +2,7 @@ package com.asagistudio.caac.network.address;
 
 import java.util.Set;
 import org.junit.Test;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 public final class Ipv4SubnetTest {
@@ -42,5 +43,17 @@ public final class Ipv4SubnetTest {
         } catch (IndexOutOfBoundsException expected) {
             // The list never asks for a row past hostCount().
         }
+    }
+
+    @Test
+    public void writesTheDeviceRangeAndBroadcast() {
+        assertEquals("192.168.20.2 - .254", Ipv4Subnet.parse("192.168.20.0/24").orElseThrow().hostRange());
+        assertEquals("narrow subnets share the first three octets", "10.0.0.66 - .126",
+                Ipv4Subnet.parse("10.0.0.64/26").orElseThrow().hostRange());
+        assertEquals("a /30 has one device address", "10.0.0.2", Ipv4Subnet.parse("10.0.0.0/30").orElseThrow().hostRange());
+        assertEquals("wide subnets show whole addresses", "172.16.0.2 - 172.16.255.254",
+                Ipv4Subnet.parse("172.16.0.0/16").orElseThrow().hostRange());
+        assertEquals("192.168.20.255", Ipv4Subnet.parse("192.168.20.0/24").orElseThrow().broadcastAddress().toString());
+        assertEquals("255.255.255.255", Ipv4Subnet.parse("0.0.0.0/0").orElseThrow().broadcastAddress().toString());
     }
 }

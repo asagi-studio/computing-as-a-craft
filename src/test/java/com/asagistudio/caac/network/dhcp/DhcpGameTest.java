@@ -40,18 +40,20 @@ public final class DhcpGameTest {
     }
 
     public static void run(GameTestHelper test) {
-        // Routed LAN A: router west face, terminal, DHCP server, client and a second server candidate on one cable.
-        // Routed LAN B: router east face as a /30 link. LAN C: a cable with no router.
+        // Routed LAN A: a router, terminal, DHCP server, client and a second server candidate on one cable.
+        // Routed LAN B: another router on a /30. LAN C: a cable with no router.
         var routerPos = new BlockPos(2, 1, 2);
         test.setBlock(routerPos, ModBlocks.ROUTER.get());
         test.setBlock(routerPos.west(), ModBlocks.CABLE.get());
-        test.setBlock(routerPos.east(), ModBlocks.CABLE.get());
         test.setBlock(routerPos.west(2), ModBlocks.TERMINAL.get());
         test.setBlock(routerPos.west().south(), ModBlocks.PC.get());
         test.setBlock(routerPos.west().north(), ModBlocks.PC.get());
         test.setBlock(routerPos.west().above(), ModBlocks.PC.get());
-        test.setBlock(routerPos.east(2), ModBlocks.PC.get());
-        test.setBlock(routerPos.east().south(), ModBlocks.PC.get());
+        var smallPos = new BlockPos(2, 4, 2);
+        test.setBlock(smallPos, ModBlocks.ROUTER.get());
+        test.setBlock(smallPos.east(), ModBlocks.CABLE.get());
+        test.setBlock(smallPos.east(2), ModBlocks.PC.get());
+        test.setBlock(smallPos.east().south(), ModBlocks.PC.get());
         var lonePos = new BlockPos(0, 1, 5);
         test.setBlock(lonePos, ModBlocks.PC.get());
         test.setBlock(lonePos.east(), ModBlocks.CABLE.get());
@@ -63,8 +65,9 @@ public final class DhcpGameTest {
         var server = test.getBlockEntity(routerPos.west().south(), PcBlockEntity.class);
         var client = test.getBlockEntity(routerPos.west().north(), PcBlockEntity.class);
         var rogue = test.getBlockEntity(routerPos.west().above(), PcBlockEntity.class);
-        var edge = test.getBlockEntity(routerPos.east(2), PcBlockEntity.class);
-        var late = test.getBlockEntity(routerPos.east().south(), PcBlockEntity.class);
+        var small = test.getBlockEntity(smallPos, RouterBlockEntity.class);
+        var edge = test.getBlockEntity(smallPos.east(2), PcBlockEntity.class);
+        var late = test.getBlockEntity(smallPos.east().south(), PcBlockEntity.class);
         var loneServer = test.getBlockEntity(lonePos, PcBlockEntity.class);
         var loneClient = test.getBlockEntity(lonePos.east(3), PcBlockEntity.class);
         var player = GameTestPlayers.player(test);
@@ -76,7 +79,7 @@ public final class DhcpGameTest {
         test.assertTrue(loneClient.address(Direction.WEST).isEmpty(), "Refused lease leaves the NIC unaddressed");
         leased(test, loneClient.assign(player, Direction.WEST, ip("10.0.0.6")), "10.0.0.6", "Manual address without a router");
 
-        router.configure(player, Direction.WEST, "192.168.0.0/24");
+        router.configure(player, Direction.WEST, "192.168.0.1/24");
         refused(test, terminal.assign(player, Direction.EAST, AUTO), "no_dhcp", "A router alone does not lease");
         server.card().setItem(0, dhcpCard());
         refused(test, terminal.assign(player, Direction.EAST, AUTO), "dhcp_no_ip", "DHCP server needs its own address");
@@ -104,7 +107,7 @@ public final class DhcpGameTest {
         refused(test, client.assign(player, Direction.SOUTH, AUTO), "no_dhcp", "Removing the card stops DHCP");
         server.card().setItem(0, dhcpCard());
 
-        router.configure(player, Direction.EAST, "192.168.1.252/30");
+        small.configure(player, Direction.EAST, "192.168.1.253/30");
         edge.card().setItem(0, dhcpCard());
         leased(test, edge.assign(player, Direction.WEST, ip("192.168.1.254")), "192.168.1.254", "Server takes the only /30 host");
         refused(test, late.assign(player, Direction.NORTH, AUTO), "exhausted", "Nothing left to lease on /30");

@@ -60,7 +60,7 @@ final class DhcpScopeList extends AbstractScrollArea {
     }
 
     @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-        g.fill(getX(), getY(), getRight(), getBottom(), 0xff2b3a3c);
+        g.fill(getX(), getY(), getRight(), getBottom(), CaacGui.LIST);
         long offset = offset();
         long first = offset / ROW;
         int shift = (int)(offset % ROW);

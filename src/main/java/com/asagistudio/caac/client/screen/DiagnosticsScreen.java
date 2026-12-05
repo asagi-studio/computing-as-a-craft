@@ -17,11 +17,15 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.player.Inventory;
 
 /**
- * The network tester's report. A cable shows its LAN: problems first, then every attached device face.
- * A device shows its six faces; choosing a cabled face shows that face's LAN, and Back returns to the faces.
+ * The network tester's report. A cable shows its LAN: problems first, then every attached device NIC.
+ * A device shows its NICs (one for a single-address device, six faces for a Basic Router); choosing a cabled one
+ * shows its LAN, and Back returns to the NICs.
  */
 final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
-    private static final int TEXT = 0xff253537;
+    private static final int TEXT = CaacGui.TEXT;
+    /** The full height, for a LAN or a Basic Router's six faces; a simple device's one LAN fits a short screen. */
+    private static final int TALL = 222;
+    private static final int SHORT = 84;
     private static final int PLAIN = 0xffe6eeed;
     private static final int HEADER = 0xffffffff;
     private static final int GOOD = 0xff9be79b;
@@ -30,35 +34,46 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
     private final List<LanReport> lans;
     /** Index into {@link #lans}, or -1 for a device's faces. */
     private int shown;
+    /** The panel's height. imageHeight is final, so the screen keeps its own and centres the panel by it. */
+    private int panelHeight;
 
     DiagnosticsScreen(DiagnosticsMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title, 248, 222);
+        super(menu, inventory, title, 248, TALL);
         lans = menu.device().map(DeviceReport::lans).orElseGet(() -> menu.lan().map(List::of).orElse(List.of()));
         shown = menu.device().isPresent() || lans.isEmpty() ? -1 : 0;
+        panelHeight = heightFor(shown);
+    }
+    private int heightFor(int lan) {
+        boolean oneLan = menu.device().map(device -> !device.perFace() && device.routes().isEmpty()
+                && !device.block().equals("block.caac.basic_router")).orElse(false);
+        return lan < 0 && oneLan ? SHORT : TALL;
     }
 
     @Override protected void init() {
         super.init();
+        topPos = (height - panelHeight) / 2;
         addRenderableWidget(Button.builder(Component.translatable("caac.diag.refresh"), button ->
                 minecraft.gameMode.handleInventoryButtonClick(menu.containerId, 0))
-            .bounds(leftPos + imageWidth - 50, topPos + 3, 44, 14).build());
+            .bounds(leftPos + imageWidth - 58, topPos + 3, 52, 14).build());
         if (menu.device().isPresent() && shown >= 0) {
             addRenderableWidget(Button.builder(Component.translatable("gui.back"), button -> show(-1))
-                .bounds(leftPos + imageWidth - 96, topPos + 3, 44, 14).build());
+                .bounds(leftPos + imageWidth - 104, topPos + 3, 44, 14).build());
         }
         List<Row> rows = shown >= 0 ? lanRows(lans.get(shown)) : menu.device().map(this::faceRows).orElse(List.of());
-        addRenderableWidget(new ReportList(leftPos + 8, topPos + 42, imageWidth - 16, imageHeight - 50, font, rows));
+        addRenderableWidget(new ReportList(leftPos + 8, topPos + 44, imageWidth - 16, panelHeight - 52, font, rows));
     }
 
     private void show(int lan) {
         shown = lan;
+        panelHeight = heightFor(lan);
         rebuildWidgets();
     }
 
     private List<Row> faceRows(DeviceReport device) {
         var rows = new ArrayList<Row>();
         for (var face : device.faces()) {
-            var heading = Component.translatable("caac.diag.face", faceName(face.face()), address(face.address()));
+            var heading = device.perFace() ? Component.translatable("caac.diag.face", faceName(face.face()), address(face.address()))
+                    : Component.translatable("caac.diag.nic", address(face.address()));
             if (face.lan() < 0) {
                 rows.add(new Row(heading, Component.translatable("caac.diag.unplugged"), PLAIN, null));
                 continue;
@@ -67,9 +82,10 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
             var summary = Component.translatable("caac.diag.face_summary", router(lan),
                     Integer.toString(lan.nodes().size() + lan.omittedNodes()), Integer.toString(lan.problems().size()));
             int index = face.lan();
-            rows.add(new Row(heading, summary, lan.problems().isEmpty() ? PLAIN : WARN, () -> show(index)));
+            rows.add(new Row(heading, summary, HEADER, () -> show(index), lamp(lan)));
         }
         if (!device.routes().isEmpty() || device.block().equals("block.caac.basic_router")) {
+            rows.add(Row.rule());
             rows.add(Row.plain(Component.translatable("caac.diag.route_table", Integer.toString(device.routes().size())), HEADER));
             if (device.routes().isEmpty()) rows.add(Row.plain(Component.translatable("caac.diag.no_routes"), PLAIN));
             for (var route : device.routes()) {
@@ -91,6 +107,7 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
             for (var problem : lan.problems())
                 rows.add(Row.plain(Component.translatable("caac.diag.problem." + problem.code(), problem.args().toArray()), BAD));
         }
+        rows.add(Row.rule());
         rows.add(Row.plain(Component.translatable("caac.diag.nodes", Integer.toString(lan.nodes().size() + lan.omittedNodes())), HEADER));
         var duplicated = lan.nodes().stream().map(LanReport.Node::address).flatMap(Optional::stream)
                 .collect(Collectors.groupingBy(ip -> ip, Collectors.counting()));
@@ -104,10 +121,16 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
         return rows;
     }
 
+    /** Green when the LAN has no problems, amber when it has some. */
+    private static int lamp(LanReport lan) { return lan.problems().isEmpty() ? CaacGui.LAMP_ON : CaacGui.LAMP_OFF; }
+
     private static MutableComponent nodeDetail(LanReport.Node node) {
         var pos = node.pos();
-        var detail = Component.translatable("caac.diag.node_detail", faceName(node.face()),
-                Integer.toString(pos.getX()), Integer.toString(pos.getY()), Integer.toString(pos.getZ()));
+        var x = Integer.toString(pos.getX());
+        var y = Integer.toString(pos.getY());
+        var z = Integer.toString(pos.getZ());
+        var detail = node.perFace() ? Component.translatable("caac.diag.node_detail", faceName(node.face()), x, y, z)
+                : Component.translatable("caac.diag.node_position", x, y, z);
         for (int port = 0; port < node.ports().size(); port++) {
             detail.append(Component.translatable("caac.diag.port", Integer.toString(port), service(node.ports().get(port))));
         }
@@ -117,16 +140,17 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
     private static Component service(Optional<Service> service) {
         return Component.translatable(service.map(s -> "caac.service." + s.name().toLowerCase(Locale.ROOT)).orElse("caac.service.none"));
     }
-    private static Component faceName(Direction face) { return Component.translatable("caac." + face.getSerializedName()); }
+    /** A Basic Router's NIC, named by its cable kind. */
+    private static Component faceName(Direction key) { return CaacGui.nicName(key); }
     private static Component address(Optional<Ipv4Address> address) {
         return address.<Component>map(ip -> Component.literal(ip.toString())).orElseGet(() -> Component.translatable("caac.diag.no_ip"));
     }
     private static Component router(LanReport lan) {
         var gateways = lan.gateways();
-        if (gateways.isEmpty()) return Component.translatable("caac.diag.no_router");
-        if (gateways.size() > 1) {
+        if (gateways.isEmpty()) return Component.translatable(lan.fiber() ? "caac.diag.no_link_router" : "caac.diag.no_router");
+        if (lan.fiber() || gateways.size() > 1) {
             var subnet = gateways.getFirst().subnet();
-            boolean transit = gateways.stream().allMatch(gateway -> gateway.forwards() && gateway.subnet().equals(subnet));
+            boolean transit = lan.fiber() && gateways.stream().allMatch(gateway -> gateway.subnet().equals(subnet));
             return transit ? Component.translatable("caac.diag.transit", subnet.toString(), Integer.toString(gateways.size()))
                     : Component.translatable("caac.diag.routers", Integer.toString(gateways.size()));
         }
@@ -143,7 +167,10 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
 
     @Override public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(g, mouseX, mouseY, partialTick);
-        g.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight, 0xffbdcbc9);
+        CaacGui.panel(g, leftPos, topPos, imageWidth, panelHeight);
+        for (var child : children()) {
+            if (child instanceof ReportList list) CaacGui.inset(g, list.getX(), list.getY(), list.getRight(), list.getBottom());
+        }
     }
 
     @Override protected void extractLabels(GuiGraphicsExtractor g, int x, int y) {
@@ -152,17 +179,20 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
             menu.device().ifPresent(device -> {
                 var pos = device.pos();
                 g.text(font, Component.translatable("caac.diag.position", Integer.toString(pos.getX()),
-                        Integer.toString(pos.getY()), Integer.toString(pos.getZ())), 8, 18, TEXT, false);
-                g.text(font, Component.translatable("caac.diag.choose_face"), 8, 29, TEXT, false);
+                        Integer.toString(pos.getY()), Integer.toString(pos.getZ())), 8, 20, CaacGui.MUTED, false);
+                g.text(font, Component.translatable(device.perFace() ? "caac.diag.choose_face" : "caac.diag.choose_lan"),
+                        8, 31, TEXT, false);
             });
             return;
         }
         var lan = lans.get(shown);
-        g.text(font, router(lan), 8, 18, TEXT, false);
+        CaacGui.lamp(g, 8, 21, lamp(lan));
+        g.text(font, router(lan), 17, 20, TEXT, false);
         var size = Component.translatable("caac.diag.size", Integer.toString(lan.cables()),
                 Integer.toString(lan.nodes().size() + lan.omittedNodes()));
-        var face = menu.device().flatMap(device -> device.faces().stream().filter(f -> f.lan() == shown).findFirst());
+        var face = menu.device().filter(DeviceReport::perFace)
+                .flatMap(device -> device.faces().stream().filter(f -> f.lan() == shown).findFirst());
         g.text(font, face.<Component>map(f -> Component.translatable("caac.diag.face_size", faceName(f.face()), size)).orElse(size),
-                8, 29, TEXT, false);
+                17, 31, CaacGui.MUTED, false);
     }
 }

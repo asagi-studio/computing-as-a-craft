@@ -2,6 +2,7 @@ package com.asagistudio.caac.network.routing;
 
 import com.asagistudio.caac.block.router.RouterBlockEntity;
 import com.asagistudio.caac.network.address.Ipv4Address;
+import com.asagistudio.caac.network.topology.CableKind;
 import com.asagistudio.caac.network.topology.CableNetwork;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -53,6 +54,10 @@ public final class Routing {
     /** The router a Basic Router hands {@code nextHop} to, or the {@code caac.*} error that stops it. */
     public record NextHop(RouterBlockEntity router, String error) {}
 
+    /**
+     * Basic Routers reach each other only over WAN (fiber optic cable). A Basic Router that answers on the LAN side
+     * is refused: it was joined by LAN cable after it was configured, which configuring would have refused.
+     */
     public static NextHop nextHop(RouterBlockEntity router, Ipv4Address nextHop) {
         for (Direction face : Direction.values()) {
             var iface = router.routerInterface(face);
@@ -60,8 +65,11 @@ public final class Routing {
             var owners = CableNetwork.scan(router, face).owners(nextHop);
             if (owners.isEmpty()) return new NextHop(null, "next_hop_missing");
             if (owners.size() > 1) return new NextHop(null, "conflict");
-            if (owners.getFirst().device() instanceof RouterBlockEntity next && next.forwardsToRouters()) return new NextHop(next, null);
-            return new NextHop(null, "next_hop_not_router");
+            if (!(owners.getFirst().device() instanceof RouterBlockEntity next && next.forwardsToRouters())) {
+                return new NextHop(null, "next_hop_not_router");
+            }
+            boolean overWan = !router.acceptsFiber() || router.cableKind(face) == CableKind.FIBER;
+            return overWan ? new NextHop(next, null) : new NextHop(null, "next_hop_lan");
         }
         return new NextHop(null, "next_hop_unreachable");
     }

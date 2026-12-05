@@ -7,10 +7,14 @@ import com.asagistudio.caac.network.routing.RouteTable;
 import com.asagistudio.caac.network.routing.RouterInterface;
 import com.asagistudio.caac.network.routing.Routing;
 import com.asagistudio.caac.network.routing.StaticRoute;
+import com.asagistudio.caac.network.topology.CableKind;
 import io.netty.handler.codec.DecoderException;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.function.Consumer;
 import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -31,11 +35,20 @@ public final class RoutesMenu extends AbstractContainerMenu {
     public record Connected(Direction face, RouterInterface iface) {}
     /** {@code problem} is the {@code caac.*} key that stops the next hop, or empty when the next hop is a reachable Basic Router. */
     public record Entry(StaticRoute route, String problem) {}
-    public record View(List<Connected> connected, List<Entry> routes) {
+    /**
+     * {@code connected} lists the NICs that have an address; {@code linked} lists the cable kinds plugged in now.
+     * The two are independent: a NIC can have a cable and no address yet, or keep its address with no cable.
+     */
+    public record View(List<Connected> connected, List<Entry> routes, Set<CableKind> linked) {
         public View {
             connected = List.copyOf(connected);
             routes = List.copyOf(routes);
+            linked = Set.copyOf(linked);
         }
+        public Optional<Connected> nic(CableKind kind) {
+            return connected.stream().filter(c -> CableKind.ofKey(c.face()) == kind).findFirst();
+        }
+        public boolean linked(CableKind kind) { return linked.contains(kind); }
     }
 
     private final View view;
@@ -56,6 +69,15 @@ public final class RoutesMenu extends AbstractContainerMenu {
 
     /** Opens the table of {@code router}; Back runs {@code back}, and edits reopen the table from {@code face}. */
     public static OptionalInt open(ServerPlayer player, BasicRouterBlockEntity router, Direction face, Consumer<ServerPlayer> back) {
+        var view = view(router);
+        return player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new RoutesMenu(id, view, router, face, back),
+                Component.translatable("caac.routes.title")), buf -> write(buf, view));
+    }
+
+    public View view() { return view; }
+
+    /** What the table of {@code router} shows now. */
+    public static View view(BasicRouterBlockEntity router) {
         var connected = new ArrayList<Connected>();
         router.interfaces().forEach((side, iface) -> connected.add(new Connected(side, iface)));
         var entries = new ArrayList<Entry>();
@@ -63,12 +85,10 @@ public final class RoutesMenu extends AbstractContainerMenu {
             var next = Routing.nextHop(router, route.nextHop());
             entries.add(new Entry(route, next.error() == null ? "" : next.error()));
         }
-        var view = new View(connected, entries);
-        return player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new RoutesMenu(id, view, router, face, back),
-                Component.translatable("caac.routes.title")), buf -> write(buf, view));
+        var linked = EnumSet.noneOf(CableKind.class);
+        for (var kind : CableKind.values()) if (router.cabledFace(kind).isPresent()) linked.add(kind);
+        return new View(connected, entries, linked);
     }
-
-    public View view() { return view; }
 
     /** Adds or removes a route for the player; a change reopens the table so it shows the router's new state. */
     public void edit(ServerPlayer player, boolean add, String destination, String nextHop) {
@@ -98,6 +118,7 @@ public final class RoutesMenu extends AbstractContainerMenu {
             buf.writeInt(entry.route().nextHop().bits());
             buf.writeUtf(entry.problem());
         }
+        for (var kind : CableKind.values()) buf.writeBoolean(view.linked(kind));
     }
     private static View read(RegistryFriendlyByteBuf buf) {
         var connected = new ArrayList<Connected>();
@@ -111,7 +132,9 @@ public final class RoutesMenu extends AbstractContainerMenu {
             var destination = readSubnet(buf);
             routes.add(new Entry(new StaticRoute(destination, new Ipv4Address(buf.readInt())), buf.readUtf()));
         }
-        return new View(connected, routes);
+        var linked = EnumSet.noneOf(CableKind.class);
+        for (var kind : CableKind.values()) if (buf.readBoolean()) linked.add(kind);
+        return new View(connected, routes, linked);
     }
     private static void writeSubnet(RegistryFriendlyByteBuf buf, Ipv4Subnet subnet) {
         buf.writeInt(subnet.network().bits());
