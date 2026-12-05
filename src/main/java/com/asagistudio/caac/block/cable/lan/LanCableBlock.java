@@ -18,7 +18,11 @@ import net.minecraft.world.level.block.state.*;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.shapes.*;
 
-public final class LanCableBlock extends Block implements EntityBlock {
+/**
+ * A cable that links to neighbouring cables of the same kind and to the devices it {@linkplain #attaches attaches} to.
+ * The wiring wrench cuts and rejoins the link between two cables. {@code FiberCableBlock} is the router-to-router kind.
+ */
+public class LanCableBlock extends Block implements EntityBlock {
     // Keep the original serialized booleans readable in existing chunk palettes.
     public enum End implements StringRepresentable {
         OPEN("false"), LINKED("true"), CUT("cut");
@@ -54,7 +58,9 @@ public final class LanCableBlock extends Block implements EntityBlock {
         });
     }
     @Override public CableConnections newBlockEntity(BlockPos pos, BlockState state) { return new CableConnections(pos, state); }
-    @Override protected MapCodec<LanCableBlock> codec() { return CODEC; }
+    @Override protected MapCodec<? extends LanCableBlock> codec() { return CODEC; }
+    /** Whether this cable plugs into {@code neighbor}: a LAN cable plugs into every CaaC device. */
+    protected boolean attaches(BlockState neighbor) { return neighbor.getBlock() instanceof NetworkDeviceBlock; }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         ENDS.values().forEach(p -> builder.add(p));
     }
@@ -62,7 +68,7 @@ public final class LanCableBlock extends Block implements EntityBlock {
     static BlockState withEnd(BlockState state, Direction face, End end) { return state.setValue(ENDS.get(face), end); }
 
     private End connection(BlockGetter level, BlockPos pos, Direction face, BlockState neighbor) {
-        if (neighbor.getBlock() instanceof NetworkDeviceBlock) return End.LINKED;
+        if (attaches(neighbor)) return End.LINKED;
         if (!neighbor.is(this)) return End.OPEN;
         return CableConnections.linked(level, pos, face, pos.relative(face)) ? End.LINKED : End.CUT;
     }

@@ -2,6 +2,9 @@ package com.asagistudio.caac.client.screen;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.asagistudio.caac.network.topology.CableKind;
+import java.util.Locale;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -69,6 +72,11 @@ final class CaacGui {
         int x = right - font.width(label);
         lamp(g, x - 8, 7, on ? LAMP_ON : LAMP_OFF);
         g.text(font, label, x, 6, on ? LAMP_ON_TEXT : LAMP_OFF_TEXT, false);
+    }
+
+    /** The name of a Basic Router NIC named by its key face: LAN or fiber. */
+    static Component nicName(Direction key) {
+        return Component.translatable("caac.nic." + CableKind.ofKey(key).name().toLowerCase(Locale.ROOT));
     }
 
     static void centered(GuiGraphicsExtractor g, Font font, Component text, int centerX, int y, int color) {

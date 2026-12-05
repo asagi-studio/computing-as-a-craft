@@ -1,0 +1,7 @@
+{
+  "parent": "caac:block/lan_cable",
+  "textures": {
+    "particle": "caac:block/fiber_cable",
+    "wire": "caac:block/fiber_cable"
+  }
+}

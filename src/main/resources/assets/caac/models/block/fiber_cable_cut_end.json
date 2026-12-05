@@ -1,0 +1,7 @@
+{
+  "parent": "caac:block/cable_cut_end",
+  "textures": {
+    "particle": "caac:block/fiber_cable",
+    "wire": "caac:block/fiber_cable"
+  }
+}

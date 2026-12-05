@@ -4,6 +4,7 @@ import com.asagistudio.caac.CaaC;
 import com.asagistudio.caac.item.application.ApplicationCard;
 import com.asagistudio.caac.network.payload.ConfigAction;
 import com.asagistudio.caac.network.service.Service;
+import com.asagistudio.caac.network.topology.CableKind;
 import com.asagistudio.caac.menu.DeviceMenu;
 
 import java.util.Locale;
@@ -24,7 +25,7 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
  * A device's settings. Simple devices (PCs, terminals, Simple Routers) have one address whatever face their cables
  * touch, so their screen has no face to choose; a lamp on the title row says whether a cable is attached. A PC shows
  * its application cards in a well, one port each; a terminal groups its destination as "IP : port"; a Simple Router
- * groups its gateway entry and shows what it means below. Only a Basic Router, whose faces are separate NICs, cycles faces.
+ * groups its gateway entry and shows what it means below. A Basic Router shows one well per NIC, LAN and fiber.
  */
 @EventBusSubscriber(modid = CaaC.MOD_ID, value = Dist.CLIENT)
 public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
@@ -32,9 +33,13 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     private EditBox prefix;
     private EditBox target;
     private EditBox applicationPort;
-    private Button side;
+    /** A Basic Router's inputs, one pair per NIC in {@link CableKind} order. */
+    private final EditBox[] nicAddress = new EditBox[CableKind.values().length];
+    private final EditBox[] nicPrefix = new EditBox[CableKind.values().length];
     private String lastAddress;
     private boolean lastLink;
+    /** Where a Basic Router's NIC well starts, and its height. */
+    private static final int NIC_TOP = 18, NIC_STEP = 58;
 
     @SubscribeEvent
     public static void register(RegisterMenuScreensEvent event) {
@@ -50,7 +55,7 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     }
     private static int routerKind(DeviceMenu menu) { return menu.basicRouter ? 2 : menu.router ? 1 : 0; }
     private static int height(DeviceMenu menu) {
-        if (menu.router) return menu.basicRouter ? 200 : 140;
+        if (menu.router) return menu.basicRouter ? 160 : 140;
         return DeviceMenu.inventoryY(menu.cardSlots, 0) + 80;
     }
     private boolean simpleRouter() { return menu.router && !menu.basicRouter; }
@@ -58,22 +63,23 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     @Override protected void init() {
         super.init();
         if (menu.basicRouter) {
-            side = button(8, 22, 196, 18, "port", () -> {
-                menu.face = Direction.values()[(menu.face.ordinal() + 1) % Direction.values().length];
-                showPort();
-            });
-            address = input(8, 56, 96, "face_ip");
-            prefix = prefixInput(124, 56, 32);
-            addPrefixStep(160, 55, -1, "−");
-            addPrefixStep(184, 55, 1, "+");
-            button(112, 79, 42, 18, "set", () -> send("set", new RouterSubnetFields(address.getValue(), prefix.getValue()).cidr()));
-            button(156, 79, 49, 18, "clear", () -> send("clear", ""));
-            button(8, 79, 96, 18, "routes", () -> send("routes", ""));
+            for (var kind : CableKind.values()) {
+                int i = kind.ordinal(), top = NIC_TOP + i * NIC_STEP;
+                var ip = input(11, top + 15, 108, "face_ip");
+                var length = prefixInput(128, top + 15, 28);
+                nicAddress[i] = ip;
+                nicPrefix[i] = length;
+                addPrefixStep(length, 159, top + 14, -1, "−");
+                addPrefixStep(length, 182, top + 14, 1, "+");
+                button(118, top + 35, 40, 18, "set", () -> send(kind.key(), "set", new RouterSubnetFields(ip.getValue(), length.getValue()).cidr()));
+                button(161, top + 35, 42, 18, "clear", () -> send(kind.key(), "clear", ""));
+            }
+            button(8, NIC_TOP + 2 * NIC_STEP + 2, 96, 18, "routes", () -> send(CableKind.LAN.key(), "routes", ""));
         } else if (menu.router) {
             address = input(11, 33, 108, "gateway_ip");
             prefix = prefixInput(128, 33, 28);
-            addPrefixStep(159, 32, -1, "−");
-            addPrefixStep(182, 32, 1, "+");
+            addPrefixStep(prefix, 159, 32, -1, "−");
+            addPrefixStep(prefix, 182, 32, 1, "+");
             button(118, 55, 40, 18, "set", () -> send("set", new RouterSubnetFields(address.getValue(), prefix.getValue()).cidr()));
             button(161, 55, 42, 18, "clear", () -> send("clear", ""));
         } else {
@@ -99,10 +105,10 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         box.setFilter(s -> s.matches("[0-9]{0,2}"));
         return box;
     }
-    private void addPrefixStep(int x, int y, int delta, String label) {
+    private void addPrefixStep(EditBox field, int x, int y, int delta, String label) {
         addRenderableWidget(Button.builder(Component.literal(label), b -> {
-            int current = prefix.getValue().isEmpty() ? 24 : Integer.parseInt(prefix.getValue());
-            prefix.setValue(Integer.toString(Math.clamp(current + delta, 0, 30)));
+            int current = field.getValue().isEmpty() ? 24 : Integer.parseInt(field.getValue());
+            field.setValue(Integer.toString(Math.clamp(current + delta, 0, 30)));
         }).bounds(leftPos + x, topPos + y, 21, 18).build());
     }
     private EditBox input(int x, int y, int w, String key) {
@@ -117,27 +123,40 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
                 .bounds(leftPos + x, topPos + y, w, h).build());
     }
     private void showPort() {
-        lastAddress = menu.configuration(menu.face);
+        lastAddress = shownConfiguration();
         lastLink = link();
-        if (menu.router) {
+        if (menu.basicRouter) {
+            for (var kind : CableKind.values()) {
+                var fields = RouterSubnetFields.fromSaved(menu.configuration(kind.key()));
+                nicAddress[kind.ordinal()].setValue(fields.address());
+                nicPrefix[kind.ordinal()].setValue(fields.prefix());
+            }
+        } else if (menu.router) {
             var fields = RouterSubnetFields.fromSaved(lastAddress);
             address.setValue(fields.address());
             prefix.setValue(fields.prefix());
         } else {
             address.setValue(lastAddress);
         }
-        if (side != null) side.setMessage(Component.translatable("caac.port",
-                Component.translatable("caac." + menu.face.getSerializedName()),
-                Component.translatable(lastLink ? "caac.link" : "caac.offline")));
     }
-    /** A Basic Router shows the chosen face's cable; any other device is linked when any face has a cable. */
-    private boolean link() { return menu.basicRouter ? menu.connected(menu.face) : menu.cabled(); }
+    /** What the server last sent: a Basic Router's two NICs, or another device's one address. */
+    private String shownConfiguration() {
+        if (!menu.basicRouter) return menu.configuration(menu.face);
+        return menu.configuration(CableKind.LAN.key()) + "|" + menu.configuration(CableKind.FIBER.key())
+                + menu.connected(CableKind.LAN.key()) + menu.connected(CableKind.FIBER.key());
+    }
+    /** Whether a cable is attached: to either NIC of a Basic Router, or to any face of another device. */
+    private boolean link() {
+        return menu.basicRouter ? menu.connected(CableKind.LAN.key()) || menu.connected(CableKind.FIBER.key()) : menu.cabled();
+    }
     @Override protected void containerTick() {
         super.containerTick();
-        if (!menu.configuration(menu.face).equals(lastAddress) || link() != lastLink) showPort();
+        if (!shownConfiguration().equals(lastAddress) || link() != lastLink) showPort();
     }
-    private void send(String action, String ip) {
-        ClientPacketDistributor.sendToServer(new ConfigAction(menu.containerId, menu.face, action, ip,
+    private void send(String action, String ip) { send(menu.face, action, ip); }
+    /** {@code face} names the NIC: any face for a single-address device, the NIC's key face for a Basic Router. */
+    private void send(Direction face, String action, String ip) {
+        ClientPacketDistributor.sendToServer(new ConfigAction(menu.containerId, face, action, ip,
                 applicationPort == null || applicationPort.getValue().isEmpty() ? -1 : Integer.parseInt(applicationPort.getValue())));
     }
 
@@ -148,6 +167,11 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         if (simpleRouter()) {
             CaacGui.well(g, x + 7, y + 18, x + 207, y + 78);
             CaacGui.well(g, x + 7, y + 84, x + 207, y + 132);
+        } else if (menu.basicRouter) {
+            for (int i = 0; i < CableKind.values().length; i++) {
+                int top = y + NIC_TOP + i * NIC_STEP;
+                CaacGui.well(g, x + 7, top, x + 207, top + 54);
+            }
         } else if (menu.terminal()) {
             CaacGui.well(g, x + 7, y + 66, x + 207, y + 126);
         } else if (menu.cardSlots > 0) {
@@ -159,15 +183,11 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     @Override protected void extractLabels(GuiGraphicsExtractor g, int x, int y) {
         g.text(font, title, titleLabelX, titleLabelY, CaacGui.TEXT, false);
         if (!simpleRouter()) g.text(font, Component.translatable("container.inventory"), inventoryLabelX, inventoryLabelY, CaacGui.TEXT, false);
+        CaacGui.status(g, font, imageWidth - 8, statusLabel(), lastLink);
         if (menu.basicRouter) {
-            g.text(font, Component.translatable("caac.face_ip"), 8, 44, CaacGui.TEXT, false);
-            g.text(font, Component.translatable("caac.prefix_length"), 124, 44, CaacGui.TEXT, false);
-            new RouterSubnetFields(address.getValue(), prefix.getValue()).preview().ifPresent(preview ->
-                    g.text(font, Component.translatable("caac.subnet_preview", preview.subnet().toString(), preview.hosts()),
-                            8, 98, CaacGui.MUTED, false));
+            nicLabels(g);
             return;
         }
-        CaacGui.status(g, font, imageWidth - 8, statusLabel(), lastLink);
         if (simpleRouter()) {
             routerLabels(g);
             return;
@@ -187,6 +207,21 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         if (!lastLink || !menu.lanCabled()) return Optional.empty();
         return Optional.of(menu.lanSubnet().<Component>map(subnet -> Component.translatable("caac.lan", subnet.toString()))
                 .orElseGet(() -> Component.translatable("caac.lan_no_router")));
+    }
+    /** Each NIC's name and cable lamp, the "/" between its fields, and the subnet its entry describes. */
+    private void nicLabels(GuiGraphicsExtractor g) {
+        for (var kind : CableKind.values()) {
+            int i = kind.ordinal(), top = NIC_TOP + i * NIC_STEP;
+            g.text(font, CaacGui.nicName(kind.key()), 11, top + 4, CaacGui.TEXT, false);
+            boolean cabled = menu.connected(kind.key());
+            var cable = Component.translatable(cabled ? "caac.link" : "caac.offline");
+            int right = 203 - font.width(cable);
+            CaacGui.lamp(g, right - 8, top + 5, cabled ? CaacGui.LAMP_ON : CaacGui.LAMP_OFF);
+            g.text(font, cable, right, top + 4, cabled ? CaacGui.LAMP_ON_TEXT : CaacGui.LAMP_OFF_TEXT, false);
+            g.text(font, Component.literal("/"), 121, top + 19, CaacGui.TEXT, false);
+            new RouterSubnetFields(nicAddress[i].getValue(), nicPrefix[i].getValue()).preview().ifPresent(preview ->
+                    g.text(font, Component.literal(preview.subnet().toString()), 11, top + 40, CaacGui.MUTED, false));
+        }
     }
     private void routerLabels(GuiGraphicsExtractor g) {
         g.text(font, Component.translatable("caac.gateway_ip"), 11, 22, CaacGui.TEXT, false);

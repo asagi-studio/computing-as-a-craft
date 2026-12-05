@@ -12,18 +12,21 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
 
 /**
- * One LAN as the network tester reports it: its cables, router interfaces, the device NICs attached to it,
- * and the problems found. {@code omittedNodes} counts faces left out beyond {@link #MAX_NODES}.
+ * One network as the network tester reports it: its cables, router interfaces, the device NICs attached to it,
+ * and the problems found. {@code omittedNodes} counts NICs left out beyond {@link #MAX_NODES}. {@code fiber} marks
+ * a router-to-router link of fiber optic cable.
  */
-public record LanReport(int cables, List<Gateway> gateways, List<Node> nodes, int omittedNodes, List<Problem> problems) {
+public record LanReport(int cables, List<Gateway> gateways, List<Node> nodes, int omittedNodes, List<Problem> problems,
+                        boolean fiber) {
     public static final int MAX_NODES = 1024;
     public static final int MAX_PROBLEMS = 256;
 
-    /** A configured router face: {@code forwards} marks a Basic Router, which may share a LAN with other Basic Routers. */
+    /** A configured router NIC: {@code forwards} marks a Basic Router, which may share a fiber link with other Basic Routers. */
     public record Gateway(BlockPos router, Direction face, Ipv4Subnet subnet, Ipv4Address address, boolean forwards) {}
     /**
      * A device NIC attached to the LAN. {@code block} is the block's translation key. {@code perFace} marks a device
-     * whose faces are separate NICs, the only case where {@code face} means something to the player. {@code ports}
+     * with more than one NIC (a Basic Router), whose {@code face} is then the NIC's {@link
+     * com.asagistudio.caac.network.topology.CableKind#key() key}, the only case where it means something to the player. {@code ports}
      * lists what each application port runs, and is empty for devices without card slots.
      */
     public record Node(String block, BlockPos pos, Direction face, boolean perFace, Optional<Ipv4Address> address,
@@ -65,6 +68,7 @@ public record LanReport(int cables, List<Gateway> gateways, List<Node> nodes, in
             buf.writeVarInt(problem.args().size());
             for (var arg : problem.args()) buf.writeUtf(arg);
         }
+        buf.writeBoolean(report.fiber);
     }
 
     public static LanReport read(FriendlyByteBuf buf) {
@@ -101,7 +105,7 @@ public record LanReport(int cables, List<Gateway> gateways, List<Node> nodes, in
             for (int a = 0, m = count(buf, 8); a < m; a++) args.add(buf.readUtf());
             problems.add(new Problem(code, args));
         }
-        return new LanReport(cables, gateways, nodes, omitted, problems);
+        return new LanReport(cables, gateways, nodes, omitted, problems, buf.readBoolean());
     }
 
     static void writeAddress(FriendlyByteBuf buf, Optional<Ipv4Address> address) {

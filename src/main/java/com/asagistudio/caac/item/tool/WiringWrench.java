@@ -1,7 +1,7 @@
 package com.asagistudio.caac.item.tool;
 
-import com.asagistudio.caac.block.ModBlocks;
 import com.asagistudio.caac.block.cable.lan.CableConnections;
+import com.asagistudio.caac.block.cable.lan.LanCableBlock;
 import com.asagistudio.caac.item.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -22,7 +22,7 @@ public final class WiringWrench extends Item {
         Direction best = null;
         double bestScore = 0;
         for (Direction side : Direction.values()) {
-            if (side.getAxis() == surface.getAxis() || !hasCable(level, pos.relative(side))) continue;
+            if (side.getAxis() == surface.getAxis() || !hasCable(level, pos, pos.relative(side))) continue;
             double score = offset.x * side.getStepX() + offset.y * side.getStepY() + offset.z * side.getStepZ();
             if (score > bestScore) {
                 best = side;
@@ -31,13 +31,15 @@ public final class WiringWrench extends Item {
         }
         if (best != null) return best;
         // A cable viewed end-on may only have a neighbor directly behind it.
-        if (hasCable(level, pos.relative(surface))) return surface;
-        if (hasCable(level, pos.relative(surface.getOpposite()))) return surface.getOpposite();
+        if (hasCable(level, pos, pos.relative(surface))) return surface;
+        if (hasCable(level, pos, pos.relative(surface.getOpposite()))) return surface.getOpposite();
         return null;
     }
 
-    private static boolean hasCable(Level level, BlockPos pos) {
-        return level.hasChunkAt(pos) && level.getBlockState(pos).is(ModBlocks.CABLE.get());
+    /** Whether {@code pos} holds a cable of the same kind as the clicked one: LAN cable and fiber never link. */
+    private static boolean hasCable(Level level, BlockPos clicked, BlockPos pos) {
+        return level.hasChunkAt(pos) && level.getBlockState(pos).getBlock() instanceof LanCableBlock
+                && level.getBlockState(pos).is(level.getBlockState(clicked).getBlock());
     }
 
     @Override public InteractionResult useOn(UseOnContext context) {

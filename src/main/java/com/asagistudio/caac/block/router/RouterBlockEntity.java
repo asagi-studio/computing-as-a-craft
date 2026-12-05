@@ -17,15 +17,15 @@ import net.minecraft.world.level.storage.*;
 /**
  * A Simple Router: one NIC, whatever face its cables touch, that serves one subnet and answers on its gateway
  * ({@code .1}) address. It is the gateway of its one LAN and forwards nowhere else. {@link BasicRouterBlockEntity}
- * makes each face a separate NIC, with any interface address and static routes.
+ * adds a second NIC for fiber optic cable, any interface address, and static routes.
  */
 public class RouterBlockEntity extends NetworkDeviceEntity {
     private final EnumMap<Direction, RouterInterface> interfaces = new EnumMap<>(Direction.class);
     public RouterBlockEntity(BlockPos pos, BlockState state) { this(ModBlocks.ROUTER_ENTITY.get(), pos, state); }
     protected RouterBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) { super(type, pos, state); }
 
-    /** Where a face's interface is kept: every face of a single-address router shares one. */
-    private Direction slot(Direction face) { return singleAddress() ? Direction.DOWN : face; }
+    /** Where the interface of the NIC reached through {@code face} is kept, by the NIC's {@linkplain #nicKey key}. */
+    private Direction slot(Direction face) { return nicKey(face); }
     public Optional<RouterInterface> routerInterface(Direction face) { return Optional.ofNullable(interfaces.get(slot(face))); }
     public Map<Direction, RouterInterface> interfaces() { return Collections.unmodifiableMap(interfaces); }
     public Optional<Ipv4Subnet> subnet(Direction face) { return routerInterface(face).map(RouterInterface::subnet); }
@@ -43,7 +43,9 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
         message(player, invalidInterfaceMessage());
         return AddressAssignment.Result.refuse(invalidInterfaceMessage());
     }
-    public void clear(Direction face) { interfaces.remove(slot(face)); setChanged(); }
+    public void clear(Direction face) { clearKey(slot(face)); }
+    /** Forgets the interface of the NIC named by {@code key}, cabled or not. */
+    protected void clearKey(Direction key) { interfaces.remove(key); setChanged(); }
 
     public void configure(ServerPlayer player, Direction face, String text) {
         face = nic(face);
@@ -78,14 +80,21 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
         interfaces.clear();
         var subnets = in.childOrEmpty("subnets");
         var addresses = in.childOrEmpty("addresses");
+        var saved = new LinkedHashMap<Direction, RouterInterface>();
         for (Direction face : Direction.values()) {
-            // Older Simple Routers kept a subnet per face. The first one, in face order, becomes the router's.
-            if (interfaces.containsKey(slot(face))) continue;
             Ipv4Subnet.parse(subnets.getStringOr(face.getSerializedName(), "")).ifPresent(subnet -> {
                 var address = Ipv4Address.parse(addresses.getStringOr(face.getSerializedName(), ""))
                         .filter(subnet::allowsInterface).orElse(subnet.gateway());
-                interfaces.put(slot(face), new RouterInterface(address, subnet));
+                saved.put(face, new RouterInterface(address, subnet));
             });
         }
+        interfaces.putAll(loadInterfaces(in, saved));
+    }
+    /**
+     * Places the interfaces read from a save, keyed by the face names they were saved under, in face order (down, up,
+     * north, south, west, east). Older Simple Routers kept a subnet per face: the first one becomes the router's.
+     */
+    protected Map<Direction, RouterInterface> loadInterfaces(ValueInput in, Map<Direction, RouterInterface> saved) {
+        return saved.isEmpty() ? Map.of() : Map.of(Direction.DOWN, saved.values().iterator().next());
     }
 }

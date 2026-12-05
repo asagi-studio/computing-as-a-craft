@@ -140,16 +140,17 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
     private static Component service(Optional<Service> service) {
         return Component.translatable(service.map(s -> "caac.service." + s.name().toLowerCase(Locale.ROOT)).orElse("caac.service.none"));
     }
-    private static Component faceName(Direction face) { return Component.translatable("caac." + face.getSerializedName()); }
+    /** A Basic Router's NIC, named by its cable kind. */
+    private static Component faceName(Direction key) { return CaacGui.nicName(key); }
     private static Component address(Optional<Ipv4Address> address) {
         return address.<Component>map(ip -> Component.literal(ip.toString())).orElseGet(() -> Component.translatable("caac.diag.no_ip"));
     }
     private static Component router(LanReport lan) {
         var gateways = lan.gateways();
-        if (gateways.isEmpty()) return Component.translatable("caac.diag.no_router");
-        if (gateways.size() > 1) {
+        if (gateways.isEmpty()) return Component.translatable(lan.fiber() ? "caac.diag.no_link_router" : "caac.diag.no_router");
+        if (lan.fiber() || gateways.size() > 1) {
             var subnet = gateways.getFirst().subnet();
-            boolean transit = gateways.stream().allMatch(gateway -> gateway.forwards() && gateway.subnet().equals(subnet));
+            boolean transit = lan.fiber() && gateways.stream().allMatch(gateway -> gateway.subnet().equals(subnet));
             return transit ? Component.translatable("caac.diag.transit", subnet.toString(), Integer.toString(gateways.size()))
                     : Component.translatable("caac.diag.routers", Integer.toString(gateways.size()));
         }

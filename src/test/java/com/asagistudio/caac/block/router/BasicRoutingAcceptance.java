@@ -11,6 +11,7 @@ import com.asagistudio.caac.menu.RoutesMenu;
 import com.asagistudio.caac.network.address.Ipv4Address;
 import com.asagistudio.caac.network.payload.ConfigAction;
 import com.asagistudio.caac.network.payload.RouteEdit;
+import com.asagistudio.caac.network.topology.CableKind;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -23,7 +24,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * A player links two Basic Routers, gives each LAN its addresses, and adds static routes from the route table
+ * A player links two Basic Routers with fiber, gives each LAN and the link its addresses, and adds static routes from the route table
  * screens until a terminal behind one router opens storage behind the other.
  */
 public final class BasicRoutingAcceptance {
@@ -43,8 +44,8 @@ public final class BasicRoutingAcceptance {
         test.setBlock(pcPos, ModBlocks.PC.get());
         test.setBlock(pcPos.east(), ModBlocks.CABLE.get());
         test.setBlock(r1Pos, ModBlocks.BASIC_ROUTER.get());
-        test.setBlock(r1Pos.east(), ModBlocks.CABLE.get());
-        test.setBlock(r1Pos.east().south(), ModBlocks.CABLE.get());
+        test.setBlock(r1Pos.east(), ModBlocks.FIBER_CABLE.get());
+        test.setBlock(r1Pos.east().south(), ModBlocks.FIBER_CABLE.get());
         test.setBlock(r2Pos, ModBlocks.BASIC_ROUTER.get());
         test.setBlock(r2Pos.west(), ModBlocks.CABLE.get());
         test.setBlock(terminalPos, ModBlocks.TERMINAL.get());
@@ -57,11 +58,14 @@ public final class BasicRoutingAcceptance {
 
         r1.open(player, Direction.WEST);
         test.assertTrue(((DeviceMenu) player.containerMenu).basicRouter, "The Basic Router settings screen opens");
-        act(player, Direction.WEST, "set", "192.168.1.1/24");
-        act(player, Direction.EAST, "set", "10.0.0.1/30");
+        // The screen names each NIC by its cable kind, whatever faces the cables touch.
+        act(player, CableKind.LAN.key(), "set", "192.168.1.1/24");
+        act(player, CableKind.FIBER.key(), "set", "10.0.0.1/30");
+        test.assertTrue(r1.address(Direction.WEST).equals(Ipv4Address.parse("192.168.1.1"))
+                && r1.address(Direction.EAST).equals(Ipv4Address.parse("10.0.0.1")), "The LAN and fiber NICs take their addresses");
         r2.open(player, Direction.NORTH);
-        act(player, Direction.NORTH, "set", "10.0.0.2/30");
-        act(player, Direction.WEST, "set", "192.168.2.1/24");
+        act(player, CableKind.FIBER.key(), "set", "10.0.0.2/30");
+        act(player, CableKind.LAN.key(), "set", "192.168.2.1/24");
         pc.open(player, Direction.EAST);
         act(player, Direction.EAST, "set", "192.168.1.10");
         DeviceMenu config = (DeviceMenu) player.containerMenu;
@@ -106,8 +110,8 @@ public final class BasicRoutingAcceptance {
                 new BlockHitResult(link.getCenter(), Direction.UP, link, false)));
         var report = ((DiagnosticsMenu) player.containerMenu).lan().orElseThrow();
         test.assertTrue(report.problems().isEmpty() && report.gateways().size() == 2, "The tester shows a healthy router link");
-        test.assertTrue(report.nodes().stream().map(node -> node.address().orElseThrow().toString()).toList()
-                .equals(List.of("10.0.0.1", "10.0.0.2")), "Both router faces are listed");
+        test.assertTrue(report.fiber() && report.nodes().stream().map(node -> node.address().orElseThrow().toString()).toList()
+                .equals(List.of("10.0.0.1", "10.0.0.2")), "Both routers' fiber NICs are listed");
         test.succeed();
     }
 }

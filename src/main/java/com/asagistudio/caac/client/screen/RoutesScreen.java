@@ -56,7 +56,7 @@ final class RoutesScreen extends AbstractContainerScreen<RoutesMenu> {
         if (view.connected().isEmpty()) rows.add(Row.plain(Component.translatable("caac.routes.no_connected"), PLAIN));
         for (var connected : view.connected()) {
             rows.add(Row.plain(Component.translatable("caac.routes.connected_row", connected.iface().subnet().toString(),
-                    Component.translatable("caac." + connected.face().getSerializedName()), connected.iface().address().toString()), PLAIN));
+                    CaacGui.nicName(connected.face()), connected.iface().address().toString()), PLAIN));
         }
         rows.add(Row.plain(Component.translatable("caac.routes.static", Integer.toString(view.routes().size())), HEADER));
         if (view.routes().isEmpty()) rows.add(Row.plain(Component.translatable("caac.routes.none"), PLAIN));

@@ -11,7 +11,10 @@ import com.asagistudio.caac.network.address.Ipv4Address;
 import com.asagistudio.caac.network.diagnostics.Diagnostics;
 import com.asagistudio.caac.network.diagnostics.Ping;
 import com.asagistudio.caac.network.service.ServiceLocator;
+import com.asagistudio.caac.block.cable.lan.LanCableBlock;
+import com.asagistudio.caac.network.topology.CableKind;
 import com.asagistudio.caac.network.topology.CableNetwork;
+import net.minecraft.nbt.CompoundTag;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -23,7 +26,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
- * PC 192.168.1.10 - R1 - 10.0.0.0/30 - R2 - terminal 192.168.2.5, with Basic Routers R1 and R2.
+ * PC 192.168.1.10 - R1 - fiber 10.0.0.0/30 - R2 - terminal 192.168.2.5, with Basic Routers R1 and R2.
  * Static routes are needed both ways, and broken routes report where they stop.
  */
 public final class RoutingGameTest {
@@ -38,8 +41,8 @@ public final class RoutingGameTest {
         test.setBlock(pcPos, ModBlocks.PC.get());
         test.setBlock(pcPos.east(), ModBlocks.CABLE.get());
         test.setBlock(r1Pos, ModBlocks.BASIC_ROUTER.get());
-        test.setBlock(r1Pos.east(), ModBlocks.CABLE.get());
-        test.setBlock(r1Pos.east().south(), ModBlocks.CABLE.get());
+        test.setBlock(r1Pos.east(), ModBlocks.FIBER_CABLE.get());
+        test.setBlock(r1Pos.east().south(), ModBlocks.FIBER_CABLE.get());
         test.setBlock(r2Pos, ModBlocks.BASIC_ROUTER.get());
         test.setBlock(r2Pos.west(), ModBlocks.CABLE.get());
         test.setBlock(terminalPos, ModBlocks.TERMINAL.get());
@@ -92,7 +95,7 @@ public final class RoutingGameTest {
         r2.addRoute(player, "172.21.0.0/16", "192.168.2.99");
         test.assertTrue("next_hop_missing".equals(Ping.probe(terminal, Direction.EAST, ip("172.21.0.1")).error()), "Nobody at the next hop");
 
-        // Router-only link: Simple Routers and devices are refused.
+        // Fiber plugs into Basic Routers only: Simple Routers and devices stay off the link.
         var linkCable = r1Pos.east();
         var intruderPos = linkCable.east();
         test.setBlock(intruderPos, ModBlocks.ROUTER.get());
@@ -101,9 +104,17 @@ public final class RoutingGameTest {
         test.assertTrue(simple.subnet(Direction.WEST).isEmpty(), "A Simple Router cannot join the link");
         test.setBlock(intruderPos, ModBlocks.PC.get());
         var host = test.getBlockEntity(intruderPos, PcBlockEntity.class);
-        test.assertTrue("multiple_routers".equals(host.assign(player, Direction.WEST, Optional.of(ip("10.0.0.3"))).error()),
-                "A device cannot join the link");
+        test.assertTrue(!host.connected(Direction.WEST) && host.assign(player, Direction.WEST, Optional.of(ip("10.0.0.3"))).error() != null
+                && LanCableBlock.end(test.getBlockState(linkCable), Direction.EAST) == LanCableBlock.End.OPEN, "A device cannot plug into fiber");
         test.setBlock(intruderPos, Blocks.AIR);
+
+        // Routers meet only on fiber: a second router on the PC's LAN cable is refused.
+        var lanRouterPos = pcPos.east().north();
+        test.setBlock(lanRouterPos, ModBlocks.BASIC_ROUTER.get());
+        var lanRouter = test.getBlockEntity(lanRouterPos, BasicRouterBlockEntity.class);
+        lanRouter.configure(player, Direction.SOUTH, "192.168.1.2/24");
+        test.assertTrue(lanRouter.interfaces().isEmpty(), "A second router on a LAN is refused");
+        test.setBlock(lanRouterPos, Blocks.AIR);
         var link = Diagnostics.lan(CableNetwork.scan(test.getLevel(), test.absolutePos(linkCable)));
         test.assertTrue(link.problems().isEmpty() && link.gateways().size() == 2
                 && link.gateways().stream().allMatch(gateway -> gateway.forwards()), "The link diagnoses clean");
@@ -117,6 +128,22 @@ public final class RoutingGameTest {
                 r2.saveWithFullMetadata(registries), registries);
         test.assertTrue(restored != null && restored.routes().equals(r2.routes()) && restored.interfaces().equals(r2.interfaces()),
                 "Interfaces and routes persist");
+        // Older Basic Routers kept an interface per face: the first, in face order, becomes the LAN NIC, the second the fiber NIC.
+        var legacy = r2.saveWithFullMetadata(registries);
+        legacy.remove("nic_layout");
+        var subnets = new CompoundTag();
+        subnets.putString("north", "10.0.0.0/30");
+        subnets.putString("west", "192.168.2.0/24");
+        subnets.putString("east", "172.16.0.0/16");
+        legacy.put("subnets", subnets);
+        var addresses = new CompoundTag();
+        addresses.putString("north", "10.0.0.2");
+        legacy.put("addresses", addresses);
+        var migrated = (BasicRouterBlockEntity) BlockEntity.loadStatic(r2.getBlockPos(), r2.getBlockState(), legacy, registries);
+        test.assertTrue(migrated != null && migrated.interfaces().size() == 2
+                && migrated.interfaces().get(CableKind.LAN.key()).address().equals(ip("10.0.0.2"))
+                && migrated.interfaces().get(CableKind.FIBER.key()).subnet().toString().equals("192.168.2.0/24"),
+                "An older router keeps its first two faces' interfaces: " + (migrated == null ? null : migrated.interfaces()));
         test.succeed();
     }
 }

@@ -7,6 +7,7 @@ import com.asagistudio.caac.block.NetworkDeviceEntity;
 import com.asagistudio.caac.block.terminal.TerminalBlockEntity;
 import com.asagistudio.caac.menu.DeviceMenu;
 import com.asagistudio.caac.network.address.Ipv4Address;
+import com.asagistudio.caac.network.topology.CableKind;
 
 import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -31,10 +32,17 @@ public record ConfigAction(int menu, Direction face, String action, String ip, i
                 && player.containerMenu instanceof DeviceMenu config && config.containerId == menu
                 && config.stillValid(player)) {
             var device = config.device();
+            if (device instanceof BasicRouterBlockEntity basic) {
+                // A Basic Router's screen names its NIC by the NIC's key face.
+                var kind = CableKind.ofKey(face);
+                if (action.equals("set")) basic.configure(player, kind, ip);
+                if (action.equals("clear")) basic.clear(kind);
+                if (action.equals("routes")) basic.openRoutes(player, face);
+                return;
+            }
             if (device instanceof RouterBlockEntity router) {
                 if (action.equals("set")) router.configure(player, face, ip);
                 if (action.equals("clear")) router.clear(face);
-                if (action.equals("routes") && router instanceof BasicRouterBlockEntity basic) basic.openRoutes(player, face);
                 return;
             }
             if (action.equals("auto")) {

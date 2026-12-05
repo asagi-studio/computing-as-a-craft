@@ -9,6 +9,7 @@ import com.asagistudio.caac.network.address.Ipv4Address;
 import com.asagistudio.caac.network.address.Ipv4Subnet;
 import com.asagistudio.caac.network.service.Service;
 import com.asagistudio.caac.network.service.ServiceLocator;
+import com.asagistudio.caac.network.topology.CableKind;
 import com.asagistudio.caac.network.topology.LanSummary;
 import java.util.Optional;
 import net.minecraft.core.registries.Registries;
@@ -63,7 +64,7 @@ public final class DeviceMenu extends AbstractContainerMenu {
     /**
      * The LAN behind a single-address device, refreshed once a second on the server: whether a cable is attached,
      * the router subnet (prefix + 1, then the network address in two halves), the number of devices, and the
-     * application at the terminal's saved destination (ordinal + 1). A Basic Router's faces are shown elsewhere.
+     * application at the terminal's saved destination (ordinal + 1). A Basic Router shows its two NICs instead.
      */
     private final ContainerData lanData;
     private static final int LAN_FIELDS = 6;
@@ -81,7 +82,7 @@ public final class DeviceMenu extends AbstractContainerMenu {
     }
     public final int cardSlots;
     public final boolean router;
-    /** A Basic Router types each face's own address and keeps static routes. */
+    /** A Basic Router types an "address/prefix" for each of its two NICs (LAN and fiber) and keeps static routes. */
     public final boolean basicRouter;
     public int targetPort;
     public Direction face = Direction.NORTH;
@@ -107,6 +108,7 @@ public final class DeviceMenu extends AbstractContainerMenu {
         portData = device == null ? new SimpleContainerData(18) : new ContainerData() {
             @Override public int get(int index) {
                 Direction side = Direction.values()[index / 3];
+                if (device instanceof BasicRouterBlockEntity basic) return basicRouterNic(basic, side, index % 3);
                 var ip = device.address(side);
                 int bits = ip.map(Ipv4Address::bits).orElse(0);
                 return switch (index % 3) {
@@ -132,9 +134,25 @@ public final class DeviceMenu extends AbstractContainerMenu {
                 @Override public int getMaxStackSize() { return 1; }
             });
         }
-        if (routerKind != 1) addStandardInventorySlots(inv, 9, inventoryY(cardSlots, routerKind));
+        if (routerKind == 0) addStandardInventorySlots(inv, 9, inventoryY(cardSlots, routerKind));
     }
-    /** Where the player's inventory starts: below the cards of a PC (one card) or High-Spec PC (three), or the terminal's destination. */
+    /**
+     * A Basic Router's two NICs, sent under their key faces ({@code DOWN} for LAN, {@code UP} for fiber): whether the
+     * NIC has a cable, its address, and its prefix. Other faces send nothing.
+     */
+    private static int basicRouterNic(BasicRouterBlockEntity router, Direction key, int field) {
+        if (key != CableKind.LAN.key() && key != CableKind.FIBER.key()) return 0;
+        var kind = CableKind.ofKey(key);
+        var iface = Optional.ofNullable(router.interfaces().get(key));
+        int bits = iface.map(nic -> nic.address().bits()).orElse(0);
+        return switch (field) {
+            case 0 -> (router.cabledFace(kind).isPresent() ? 1 : 0) | (iface.isPresent() ? 2 : 0)
+                    | (iface.map(nic -> nic.subnet().prefix() + 1).orElse(0) << 2);
+            case 1 -> bits >>> 16;
+            default -> bits & 65535;
+        };
+    }
+    /** Where the player's inventory starts: below the cards of a PC (one card) or High-Spec PC (three), or the terminal's destination. Routers have none. */
     public static int inventoryY(int cardSlots, int routerKind) {
         if (routerKind > 0) return 120;
         return cardSlots == 0 ? 142 : cardSlots == 1 ? 120 : 140;

@@ -11,12 +11,12 @@ import net.minecraft.network.FriendlyByteBuf;
 
 /**
  * A device's NICs as the network tester reports them, with a {@link LanReport} for each cabled one, and for a Basic
- * Router its static routes. A single-address device has one NIC, listed once; {@code perFace} marks a device whose six
- * faces are separate NICs.
+ * Router its static routes. A single-address device has one NIC, listed once; {@code perFace} marks a Basic Router,
+ * whose two NICs (LAN and fiber) are listed under their {@link com.asagistudio.caac.network.topology.CableKind#key() key} faces.
  */
 public record DeviceReport(String block, BlockPos pos, boolean perFace, List<Face> faces, List<LanReport> lans,
                            List<RouteCheck> routes) {
-    /** {@code lan} indexes {@link DeviceReport#lans()} when the face is cabled, and is -1 otherwise. */
+    /** {@code lan} indexes {@link DeviceReport#lans()} when the NIC is cabled, and is -1 otherwise. */
     public record Face(Direction face, Optional<Ipv4Address> address, int lan) {}
     /** A static route and the {@code caac.*} problem that stops its next hop, or an empty problem when it works. */
     public record RouteCheck(String destination, String nextHop, String problem) {}

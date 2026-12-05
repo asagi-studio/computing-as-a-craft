@@ -33,6 +33,7 @@ public final class ModItems {
         ITEMS.registerSimpleBlockItem(ModBlocks.HIGH_SPEC_PC);
         ITEMS.registerSimpleBlockItem(ModBlocks.TERMINAL);
         ITEMS.registerSimpleBlockItem(ModBlocks.CABLE);
+        ITEMS.registerSimpleBlockItem(ModBlocks.FIBER_CABLE);
         COMPONENTS.register(bus);
         ITEMS.register(bus);
         bus.addListener(ModItems::creative);
@@ -44,6 +45,7 @@ public final class ModItems {
             event.accept(ModBlocks.BASIC_ROUTER.get());
             event.accept(ModBlocks.HIGH_SPEC_PC.get());
             event.accept(ModBlocks.CABLE.get());
+            event.accept(ModBlocks.FIBER_CABLE.get());
             event.accept(ModBlocks.TERMINAL.get());
             event.accept(CARD.get());
             event.accept(DHCP_CARD.get());

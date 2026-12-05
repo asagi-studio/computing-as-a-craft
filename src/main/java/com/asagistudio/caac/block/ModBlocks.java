@@ -1,6 +1,7 @@
 package com.asagistudio.caac.block;
 
 import com.asagistudio.caac.CaaC;
+import com.asagistudio.caac.block.cable.fiber.FiberCableBlock;
 import com.asagistudio.caac.block.cable.lan.LanCableBlock;
 import com.asagistudio.caac.block.cable.lan.CableConnections;
 import com.asagistudio.caac.block.computer.pc.*;
@@ -23,7 +24,8 @@ public final class ModBlocks {
     public static final Supplier<BlockEntityType<BasicRouterBlockEntity>> BASIC_ROUTER_ENTITY = ENTITIES.register("basic_router", () -> new BlockEntityType<>(BasicRouterBlockEntity::new, BASIC_ROUTER.get()));
     public static final DeferredBlock<TerminalBlock> TERMINAL = BLOCKS.registerBlock("terminal_interface", TerminalBlock::new, p -> p.strength(2).noOcclusion());
     public static final DeferredBlock<LanCableBlock> CABLE = BLOCKS.registerBlock("lan_cable", LanCableBlock::new, p -> p.strength(0.4F).noOcclusion());
-    public static final Supplier<BlockEntityType<CableConnections>> CABLE_CONNECTIONS = ENTITIES.register("cable_connections", () -> new BlockEntityType<>(CableConnections::new, CABLE.get()));
+    public static final DeferredBlock<FiberCableBlock> FIBER_CABLE = BLOCKS.registerBlock("fiber_cable", FiberCableBlock::new, p -> p.strength(0.4F).noOcclusion());
+    public static final Supplier<BlockEntityType<CableConnections>> CABLE_CONNECTIONS = ENTITIES.register("cable_connections", () -> new BlockEntityType<>(CableConnections::new, CABLE.get(), FIBER_CABLE.get()));
     public static final Supplier<BlockEntityType<PcBlockEntity>> PC_ENTITY = ENTITIES.register("pc", () -> new BlockEntityType<>(PcBlockEntity::new, PC.get(), HIGH_SPEC_PC.get()));
     public static final Supplier<BlockEntityType<TerminalBlockEntity>> TERMINAL_ENTITY = ENTITIES.register("terminal_interface", () -> new BlockEntityType<>(TerminalBlockEntity::new, TERMINAL.get()));
 

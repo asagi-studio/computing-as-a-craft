@@ -7,6 +7,7 @@ import com.asagistudio.caac.menu.DeviceMenu;
 import net.minecraft.world.Container;
 import com.asagistudio.caac.network.address.Ipv4Address;
 import com.asagistudio.caac.network.nic.AddressAssignment;
+import com.asagistudio.caac.network.topology.CableKind;
 import net.minecraft.core.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,17 +24,28 @@ public abstract class NetworkDeviceEntity extends BlockEntity {
     protected NetworkDeviceEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) { super(type, pos, state); }
     /**
      * Simple devices hold one address whatever face their cables touch, and every cabled face joins one LAN.
-     * Only a device whose faces are separate NICs (the Basic Router) answers false.
+     * Only a device with more than one NIC (the Basic Router: one for LAN cable, one for fiber) answers false.
      */
     public boolean singleAddress() { return true; }
     /**
-     * The face that stands for the NIC reached through {@code face}. A single-address device answers its first
-     * cabled face, so every face of it names the same NIC; other devices answer {@code face} itself.
+     * The face that stands for the NIC reached through {@code face}: the first cabled face of the same NIC, so every
+     * face of one NIC names it the same way. A single-address device has one NIC on every face; a Basic Router has
+     * one per cable kind. A face without a cable answers itself.
      */
     public Direction nic(Direction face) {
-        if (!singleAddress()) return face;
-        for (Direction side : Direction.values()) if (connected(side)) return side;
+        if (!connected(face)) {
+            if (!singleAddress()) return face;
+            for (Direction side : Direction.values()) if (connected(side)) return side;
+            return face;
+        }
+        var kind = cableKind(face);
+        for (Direction side : Direction.values()) if (connected(side) && (singleAddress() || cableKind(side) == kind)) return side;
         return face;
+    }
+    /** The first face cabled with {@code kind}, or empty when that NIC has no cable. */
+    public Optional<Direction> cabledFace(CableKind kind) {
+        for (Direction side : Direction.values()) if (connected(side) && cableKind(side) == kind) return Optional.of(side);
+        return Optional.empty();
     }
     /** Whether any face has a cable. */
     public boolean cabled() {
@@ -41,10 +53,26 @@ public abstract class NetworkDeviceEntity extends BlockEntity {
         return false;
     }
     public Optional<Ipv4Address> address(Direction face) { return Optional.ofNullable(address); }
+    /** Whether a cable this device plugs into touches {@code face}: a LAN cable, or fiber for a Basic Router. */
     public boolean connected(Direction face) {
         BlockPos adjacent = getBlockPos().relative(face);
-        return level.hasChunkAt(adjacent) && level.getBlockState(adjacent).is(ModBlocks.CABLE.get());
+        if (!level.hasChunkAt(adjacent)) return false;
+        var state = level.getBlockState(adjacent);
+        return state.is(ModBlocks.CABLE.get()) || acceptsFiber() && state.is(ModBlocks.FIBER_CABLE.get());
     }
+    /** Whether fiber optic cable plugs into this device. Only Basic Routers take it. */
+    public boolean acceptsFiber() { return false; }
+    /** The kind of cable at {@code face}; a face without fiber counts as LAN. */
+    public CableKind cableKind(Direction face) {
+        BlockPos adjacent = getBlockPos().relative(face);
+        return level != null && level.hasChunkAt(adjacent) && level.getBlockState(adjacent).is(ModBlocks.FIBER_CABLE.get())
+                ? CableKind.FIBER : CableKind.LAN;
+    }
+    /**
+     * The fixed face that names the NIC reached through {@code face}, for reports and settings: {@code DOWN} for a
+     * single-address device, and the cable kind's {@link CableKind#key()} for a Basic Router.
+     */
+    public Direction nicKey(Direction face) { return Direction.DOWN; }
     Direction preferredFace(Direction initial) {
         if (connected(initial)) return initial;
         for (Direction face : Direction.values()) if (connected(face)) return face;
