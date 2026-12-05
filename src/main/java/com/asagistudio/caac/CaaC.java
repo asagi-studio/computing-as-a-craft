@@ -21,9 +21,12 @@ public final class CaaC {
         bus.addListener(CaaC::capabilities);
     }
 
-    /** Other mods' pipes put power into routers, on any face. */
+    /** Other mods' pipes put power into routers, on any face, and items into importers and out of exporters. */
     private static void capabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(Capabilities.Energy.BLOCK, ModBlocks.ROUTER_ENTITY.get(), (router, side) -> router.energyInput());
         event.registerBlockEntity(Capabilities.Energy.BLOCK, ModBlocks.BASIC_ROUTER_ENTITY.get(), (router, side) -> router.energyInput());
+        // Pipes and hoppers push into an importer's buffer and pull from an exporter's.
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.IMPORTER_ENTITY.get(), (plate, side) -> plate.pipeSlots(true));
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.EXPORTER_ENTITY.get(), (plate, side) -> plate.pipeSlots(false));
     }
 }

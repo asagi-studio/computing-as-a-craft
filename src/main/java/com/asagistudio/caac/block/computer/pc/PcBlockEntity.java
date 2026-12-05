@@ -8,6 +8,12 @@ import com.asagistudio.caac.network.address.Ipv4Address;
 import com.asagistudio.caac.network.dhcp.DhcpHost;
 import com.asagistudio.caac.network.dhcp.DhcpScope;
 import com.asagistudio.caac.power.PowerSettings;
+import com.asagistudio.caac.application.CraftMq;
+import com.asagistudio.caac.application.DataTransporter;
+import com.asagistudio.caac.application.QueueConsumer;
+import com.asagistudio.caac.block.NetworkDeviceBlock;
+import com.asagistudio.caac.network.transfer.ItemReceiver;
+import net.minecraft.world.item.ItemStack;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Optional;
@@ -20,6 +26,10 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
     private final SimpleContainer card;
     private final SimpleContainer[] volumes;
     private final DhcpScope[] dhcpScopes;
+    /** Each port's Simple Data Transporter, CraftMQ and Consumer, kept like the storage when the card is out. */
+    private final DataTransporter[] transporters;
+    private final CraftMq[] queues;
+    private final QueueConsumer[] consumers;
 
     public PcBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlocks.PC_ENTITY.get(), pos, state);
@@ -29,6 +39,14 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
         for (int port = 0; port < slots; port++) volumes[port] = inventory(54);
         dhcpScopes = new DhcpScope[slots];
         Arrays.fill(dhcpScopes, DhcpScope.ALL);
+        transporters = new DataTransporter[slots];
+        queues = new CraftMq[slots];
+        consumers = new QueueConsumer[slots];
+        for (int port = 0; port < slots; port++) {
+            transporters[port] = new DataTransporter(this::setChanged);
+            queues[port] = new CraftMq(this::setChanged);
+            consumers[port] = new QueueConsumer(this::setChanged);
+        }
     }
 
     private static String dhcpKey(int port) { return "dhcp_scope_" + port; }
@@ -53,6 +71,36 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
         return card.getItem(port).getItem() instanceof ApplicationCard application
                 ? Optional.of(application.service()) : Optional.empty();
     }
+    public DataTransporter transporter(int port) { return transporters[port]; }
+    public CraftMq queue(int port) { return queues[port]; }
+    public QueueConsumer consumer(int port) { return consumers[port]; }
+
+    /** A Simple Storage takes items while a slot has room; a Simple CraftMQ while its topic has. */
+    @Override public Optional<ItemReceiver> receiver(int port) {
+        return switch (service(port).orElse(null)) {
+            case STORAGE -> Optional.of(new ItemReceiver() {
+                @Override public boolean hasRoom(ItemStack item) { return volumes[port].canAddItem(item); }
+                @Override public void receive(ItemStack item) { volumes[port].addItem(item); }
+            });
+            case CRAFTMQ -> Optional.of(queues[port].receiver);
+            case null, default -> Optional.empty();
+        };
+    }
+
+    /** While it has power, the PC runs the applications on its cards that move items. */
+    @Override public void serverTick() {
+        super.serverTick();
+        boolean powered = getBlockState().getValue(NetworkDeviceBlock.LIT);
+        for (int port = 0; port < servicePorts(); port++) {
+            switch (service(port).orElse(null)) {
+                case TRANSPORTER -> transporters[port].tick(this, powered);
+                case CONSUMER -> consumers[port].tick(this, port, powered);
+                case CRAFTMQ -> queues[port].tick(level.getGameTime());
+                case null, default -> {}
+            }
+        }
+    }
+
     /** Kept per application port like storage volumes, so removing the DHCP card keeps the scope. */
     @Override public DhcpScope dhcpScope(int port) { return dhcpScopes[port]; }
     @Override public void setDhcpScope(int port, DhcpScope scope) {
@@ -70,6 +118,9 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
                 scope.putBoolean("offer_by_default", dhcpScopes[port].offerByDefault());
                 scope.putIntArray("exceptions", dhcpScopes[port].exceptions().stream().mapToInt(Ipv4Address::bits).toArray());
             }
+            if (!transporters[port].blank()) transporters[port].save(out.child("transporter_" + port));
+            if (!queues[port].topic().isEmpty()) queues[port].save(out.child("craftmq_" + port));
+            if (!consumers[port].blank()) consumers[port].save(out.child("consumer_" + port));
         }
     }
     @Override protected void loadAdditional(ValueInput in) {
@@ -80,6 +131,9 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
             volumes[port].getItems().clear();
             ContainerHelper.loadAllItems(in.childOrEmpty(volumeKey(port)), volumes[port].getItems());
             dhcpScopes[port] = in.child(dhcpKey(port)).map(PcBlockEntity::loadScope).orElse(DhcpScope.ALL);
+            transporters[port].load(in.childOrEmpty("transporter_" + port));
+            queues[port].load(in.childOrEmpty("craftmq_" + port));
+            consumers[port].load(in.childOrEmpty("consumer_" + port));
         }
     }
     private static DhcpScope loadScope(ValueInput scope) {
@@ -94,5 +148,6 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
         super.preRemoveSideEffects(pos, state);
         Containers.dropContents(level, pos, card);
         for (var volume : volumes) Containers.dropContents(level, pos, volume);
+        for (var queue : queues) queue.drop(level, pos);
     }
 }

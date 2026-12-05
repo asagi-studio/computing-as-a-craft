@@ -29,6 +29,8 @@ public enum TransferStatus {
     NOT_QUEUE(false),
     /** Another consumer already reads that CraftMQ. */
     CLAIMED(false),
+    /** A transporter set to 0 items a second. */
+    STOPPED(false),
     /** An exporter has no block to put items into on its back. */
     NO_BLOCK(false),
     /** The block an exporter puts into is full. */

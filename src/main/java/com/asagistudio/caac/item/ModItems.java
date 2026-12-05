@@ -10,6 +10,8 @@ import java.util.function.Supplier;
 import com.asagistudio.caac.block.ModBlocks;
 import com.asagistudio.caac.item.application.DhcpServerCard;
 import com.asagistudio.caac.item.application.SimpleStorageCard;
+import com.asagistudio.caac.item.application.SimpleApplicationCard;
+import com.asagistudio.caac.network.service.Service;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
@@ -25,6 +27,12 @@ public final class ModItems {
     public static final DeferredItem<NetworkTester> TESTER = ITEMS.registerItem("network_tester", NetworkTester::new, p -> p.stacksTo(1));
     public static final DeferredItem<SimpleStorageCard> CARD = ITEMS.registerItem("simple_storage_card", SimpleStorageCard::new, p -> p.stacksTo(1));
     public static final DeferredItem<DhcpServerCard> DHCP_CARD = ITEMS.registerItem("dhcp_server_card", DhcpServerCard::new, p -> p.stacksTo(1));
+    public static final DeferredItem<SimpleApplicationCard> TRANSPORTER_CARD = ITEMS.registerItem("simple_data_transporter_card",
+            p -> new SimpleApplicationCard(p, Service.TRANSPORTER), p -> p.stacksTo(1));
+    public static final DeferredItem<SimpleApplicationCard> CRAFTMQ_CARD = ITEMS.registerItem("simple_craftmq_card",
+            p -> new SimpleApplicationCard(p, Service.CRAFTMQ), p -> p.stacksTo(1));
+    public static final DeferredItem<SimpleApplicationCard> CONSUMER_CARD = ITEMS.registerItem("simple_consumer_card",
+            p -> new SimpleApplicationCard(p, Service.CONSUMER), p -> p.stacksTo(1));
 
     public static void register(IEventBus bus) {
         ITEMS.registerSimpleBlockItem(ModBlocks.PC);
@@ -35,6 +43,8 @@ public final class ModItems {
         ITEMS.registerSimpleBlockItem(ModBlocks.CABLE);
         ITEMS.registerSimpleBlockItem(ModBlocks.FIBER_CABLE);
         ITEMS.registerSimpleBlockItem(ModBlocks.GENERATOR);
+        ITEMS.registerSimpleBlockItem(ModBlocks.IMPORTER);
+        ITEMS.registerSimpleBlockItem(ModBlocks.EXPORTER);
         COMPONENTS.register(bus);
         ITEMS.register(bus);
         bus.addListener(ModItems::creative);
@@ -49,8 +59,13 @@ public final class ModItems {
             event.accept(ModBlocks.FIBER_CABLE.get());
             event.accept(ModBlocks.GENERATOR.get());
             event.accept(ModBlocks.TERMINAL.get());
+            event.accept(ModBlocks.IMPORTER.get());
+            event.accept(ModBlocks.EXPORTER.get());
             event.accept(CARD.get());
             event.accept(DHCP_CARD.get());
+            event.accept(TRANSPORTER_CARD.get());
+            event.accept(CRAFTMQ_CARD.get());
+            event.accept(CONSUMER_CARD.get());
             event.accept(WRENCH.get());
             event.accept(TESTER.get());
         }

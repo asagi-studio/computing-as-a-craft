@@ -33,7 +33,13 @@ public final class TransferRuleTest {
         assertEquals(20, TransferSpeed.SLOW.interval());
         assertEquals(40, TransferSpeed.SLOWEST.interval());
         assertEquals("2.5 items a second is the top", TransferSpeed.SIMPLE_MAX, TransferSpeed.SIMPLE_MAX.faster());
-        assertEquals(TransferSpeed.SLOWEST, TransferSpeed.SLOWEST.slower());
+        assertEquals("0.5 a second steps down to stopped", TransferSpeed.STOPPED, TransferSpeed.SLOWEST.slower());
+        assertEquals(TransferSpeed.STOPPED, TransferSpeed.STOPPED.slower());
+        assertEquals(TransferSpeed.SLOWEST, TransferSpeed.STOPPED.faster());
+        assertFalse(TransferSpeed.STOPPED.moves());
+        assertTrue(TransferSpeed.SLOWEST.moves());
+        assertEquals("0", TransferSpeed.STOPPED.perSecond());
+        assertFalse(TransferStatus.STOPPED.fine());
         assertEquals(TransferSpeed.FAST, TransferSpeed.SLOW.faster());
         assertEquals("1.0", TransferSpeed.SLOW.perSecond());
         assertEquals(TransferSpeed.SIMPLE_MAX, TransferSpeed.byOrdinal(99));
