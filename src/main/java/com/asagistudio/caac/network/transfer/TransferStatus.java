@@ -29,6 +29,8 @@ public enum TransferStatus {
     NOT_QUEUE(false),
     /** Another consumer already reads that CraftMQ. */
     CLAIMED(false),
+    /** A transporter set to send only its filter's items, with an empty filter: nothing moves. */
+    FILTER_EMPTY(false),
     /** A transporter set to 0 items a second. */
     STOPPED(false),
     /** An exporter has no block to put items into on its back. */

@@ -110,6 +110,7 @@ public final class TransportAcceptance {
                     var transporter = (TransporterMenu) player.containerMenu;
                     transporter.edit(player, "from", "192.168.1.10", 0);
                     transporter.edit(player, "to", "192.168.1.10", 2);
+                    transporter.edit(player, "mode", "", 0);
                     shiftClick(player, new ItemStack(Items.CHARCOAL));
                     test.assertTrue(a.transporter(1).filter().getItem(0).is(Items.CHARCOAL), "The filter shows charcoal");
                     test.assertTrue(player.getInventory().getItem(9).is(Items.CHARCOAL), "A filter only names the item");

@@ -20,10 +20,29 @@ public final class TransferRuleTest {
     }
 
     @Test
-    public void anEmptyFilterPassesEverything() {
-        assertTrue(TransferRule.passes(List.of(), "coal"));
-        assertTrue(TransferRule.passes(List.of("coal", "iron"), "iron"));
-        assertFalse(TransferRule.passes(List.of("coal"), "iron"));
+    public void sendEverythingIgnoresTheFilter() {
+        assertTrue(TransferRule.passes(FilterMode.ALL, List.of(), "coal"));
+        assertTrue(TransferRule.passes(FilterMode.ALL, List.of("iron"), "coal"));
+        assertFalse(TransferRule.filterEmptyStops(FilterMode.ALL, true));
+    }
+
+    @Test
+    public void filterItemsOnlySendsTheNamedKindsAndNothingWhenEmpty() {
+        assertTrue(TransferRule.passes(FilterMode.LISTED, List.of("coal", "iron"), "iron"));
+        assertFalse(TransferRule.passes(FilterMode.LISTED, List.of("coal"), "iron"));
+        assertFalse("an empty filter sends nothing", TransferRule.passes(FilterMode.LISTED, List.of(), "coal"));
+        assertTrue(TransferRule.filterEmptyStops(FilterMode.LISTED, true));
+        assertFalse(TransferRule.filterEmptyStops(FilterMode.LISTED, false));
+    }
+
+    @Test
+    public void modesToggleAndOldCardsKeepTheirMeaning() {
+        assertEquals(FilterMode.LISTED, FilterMode.ALL.toggled());
+        assertEquals(FilterMode.ALL, FilterMode.LISTED.toggled());
+        assertEquals("a card saved with filter items sent only those", FilterMode.LISTED, FilterMode.fromOldFilter(false));
+        assertEquals("a card saved with an empty filter sent everything", FilterMode.ALL, FilterMode.fromOldFilter(true));
+        assertEquals(FilterMode.ALL, FilterMode.byOrdinal(-1));
+        assertEquals(FilterMode.LISTED, FilterMode.byOrdinal(FilterMode.LISTED.ordinal()));
     }
 
     @Test

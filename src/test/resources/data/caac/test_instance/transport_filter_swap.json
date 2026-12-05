@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:transport_filter_swap",
+  "max_ticks": 400,
+  "structure": "minecraft:empty"
+}

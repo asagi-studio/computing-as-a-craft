@@ -3,6 +3,7 @@ package com.asagistudio.caac.menu;
 import com.asagistudio.caac.application.DataTransporter;
 import com.asagistudio.caac.block.computer.pc.PcBlockEntity;
 import com.asagistudio.caac.network.transfer.Endpoint;
+import com.asagistudio.caac.network.transfer.FilterMode;
 import com.asagistudio.caac.network.transfer.TransferSettings;
 import com.asagistudio.caac.network.transfer.TransferSpeed;
 import com.asagistudio.caac.network.transfer.TransferStatus;
@@ -23,7 +24,7 @@ import net.minecraft.world.inventory.SimpleContainerData;
 /** A Simple Data Transporter seen through a terminal: From, To, the filter, the speed and what it is doing. */
 public final class TransporterMenu extends AppMenu {
     public static final int FILTER_Y = 104, INVENTORY_Y = 170;
-    private static final int FIELDS = 5;
+    private static final int FIELDS = 6;
     private final DataTransporter transporter;
     private final ContainerData data;
     /** What the fields showed when the screen opened. */
@@ -56,7 +57,8 @@ public final class TransporterMenu extends AppMenu {
                     case 1 -> transporter.status().ordinal();
                     case 2 -> transporter.statusService().map(s -> s.ordinal() + 1).orElse(0);
                     case 3 -> fromApp;
-                    default -> toApp;
+                    case 4 -> toApp;
+                    default -> transporter.filterMode().ordinal();
                 };
             }
             @Override public void set(int index, int value) {}
@@ -80,11 +82,13 @@ public final class TransporterMenu extends AppMenu {
     public int statusService() { return data.get(2); }
     public int fromApp() { return data.get(3); }
     public int toApp() { return data.get(4); }
+    public FilterMode filterMode() { return FilterMode.byOrdinal(data.get(5)); }
 
     @Override public void edit(ServerPlayer player, String action, String ip, int port) {
         switch (action) {
             case "faster" -> transporter.setSpeed(transporter.speed().faster());
             case "slower" -> transporter.setSpeed(transporter.speed().slower());
+            case "mode" -> transporter.setFilterMode(transporter.filterMode().toggled());
             case "from" -> endpoint(player, ip, port).ifPresent(transporter::setFrom);
             case "to" -> endpoint(player, ip, port).ifPresent(transporter::setTo);
             default -> { return; }

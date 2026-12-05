@@ -3,6 +3,7 @@ package com.asagistudio.caac.application;
 import com.asagistudio.caac.block.computer.pc.PcBlockEntity;
 import com.asagistudio.caac.network.service.Service;
 import com.asagistudio.caac.network.transfer.Endpoint;
+import com.asagistudio.caac.network.transfer.FilterMode;
 import com.asagistudio.caac.network.transfer.ItemTransfer;
 import com.asagistudio.caac.network.transfer.Pacer;
 import com.asagistudio.caac.network.transfer.TransferRule;
@@ -27,6 +28,7 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
 public final class DataTransporter {
     private Endpoint from = Endpoint.NONE, to = Endpoint.NONE;
     private TransferSpeed speed = TransferSpeed.SIMPLE_MAX;
+    private FilterMode filterMode = FilterMode.ALL;
     private final SimpleContainer filter;
     private final Pacer pacer = new Pacer();
     private TransferStatus status = TransferStatus.NO_TARGET;
@@ -42,17 +44,20 @@ public final class DataTransporter {
     public Endpoint to() { return to; }
     public TransferSpeed speed() { return speed; }
     public SimpleContainer filter() { return filter; }
+    public FilterMode filterMode() { return filterMode; }
+    public void setFilterMode(FilterMode filterMode) { this.filterMode = filterMode; }
     public TransferStatus status() { return status; }
     public Optional<Service> statusService() { return statusService; }
     public void setFrom(Endpoint from) { this.from = from; }
     public void setTo(Endpoint to) { this.to = to; }
     public void setSpeed(TransferSpeed speed) { this.speed = speed; }
     /** Whether the settings are all as a new card starts. */
-    public boolean blank() { return !from.set() && !to.set() && speed == TransferSpeed.SIMPLE_MAX && filter.isEmpty(); }
+    public boolean blank() { return !from.set() && !to.set() && speed == TransferSpeed.SIMPLE_MAX && filterMode == FilterMode.ALL && filter.isEmpty(); }
 
     public void tick(PcBlockEntity pc, boolean powered) {
         if (!powered) { status(TransferStatus.NO_POWER, null); return; }
         if (!speed.moves()) { status(TransferStatus.STOPPED, null); return; }
+        if (TransferRule.filterEmptyStops(filterMode, filter.isEmpty())) { status(TransferStatus.FILTER_EMPTY, null); return; }
         if (!pacer.tick(speed.interval())) return;
         if (!from.set() || !to.set()) { status(TransferStatus.NO_TARGET, null); return; }
         var source = ItemTransfer.find(pc, from.address().get(), from.port());
@@ -69,7 +74,7 @@ public final class DataTransporter {
         boolean waiting = false;
         for (int slot = 0; slot < volume.getContainerSize(); slot++) {
             var stack = volume.getItem(slot);
-            if (stack.isEmpty() || !TransferRule.passes(kinds, ItemResource.of(stack))) continue;
+            if (stack.isEmpty() || !TransferRule.passes(filterMode, kinds, ItemResource.of(stack))) continue;
             var one = stack.copyWithCount(1);
             if (target.receiver().offer(one)) {
                 volume.removeItem(slot, 1);
@@ -89,6 +94,7 @@ public final class DataTransporter {
         from.save(out, "from");
         to.save(out, "to");
         out.putInt("speed", speed.ordinal());
+        out.putInt("filter_mode", filterMode.ordinal());
         ContainerHelper.saveAllItems(out.child("filter"), filter.getItems());
     }
     public void load(ValueInput in) {
@@ -97,5 +103,8 @@ public final class DataTransporter {
         speed = TransferSpeed.byOrdinal(in.getIntOr("speed", TransferSpeed.SIMPLE_MAX.ordinal()));
         filter.getItems().clear();
         ContainerHelper.loadAllItems(in.childOrEmpty("filter"), filter.getItems());
+        // Cards saved before modes existed: a filter with items meant only those items, an empty one everything.
+        var mode = in.getInt("filter_mode");
+        filterMode = mode.isPresent() ? FilterMode.byOrdinal(mode.get()) : FilterMode.fromOldFilter(filter.isEmpty());
     }
 }

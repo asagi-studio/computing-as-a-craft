@@ -87,6 +87,7 @@ public final class TransportGameTest {
         transporter.setFrom(Endpoint.of(ip("192.168.1.10"), 0));
         transporter.setTo(Endpoint.of(ip("192.168.1.10"), 2));
         transporter.filter().setItem(0, new ItemStack(Items.IRON_INGOT));
+        transporter.setFilterMode(com.asagistudio.caac.network.transfer.FilterMode.LISTED);
         test.startSequence()
                 .thenWaitUntil(() -> test.assertTrue(transporter.status() == TransferStatus.NOT_RECEIVER, "To a consumer port: " + transporter.status()))
                 .thenExecute(() -> {
@@ -256,5 +257,94 @@ public final class TransportGameTest {
                 .thenExecute(() -> test.assertTrue(importer.supplyChecks() > 0 && exporter.supplyChecks() > 0,
                         "They ask for power before they move"))
                 .thenSucceed();
+    }
+
+    private static int moved(net.minecraft.world.Container out, net.minecraft.world.item.Item item) { return count(out, item); }
+    /** A transporter on port 1 of a High-Spec PC, from its storage on port 0 (dirt, iron, gold) to the storage on port 2. */
+    private static com.asagistudio.caac.block.computer.pc.PcBlockEntity filterBench(TransportBench bench) {
+        var pc = bench.pc(1, true, "192.168.1.10", new ItemStack(ModItems.CARD.get()), new ItemStack(ModItems.TRANSPORTER_CARD.get()),
+                new ItemStack(ModItems.CARD.get()));
+        pc.storage(0).setItem(0, new ItemStack(Items.DIRT, 64));
+        pc.storage(0).setItem(1, new ItemStack(Items.IRON_INGOT, 64));
+        pc.storage(0).setItem(2, new ItemStack(Items.GOLD_INGOT, 64));
+        pc.transporter(1).setFrom(Endpoint.of(ip("192.168.1.10"), 0));
+        pc.transporter(1).setTo(Endpoint.of(ip("192.168.1.10"), 2));
+        return pc;
+    }
+
+    /**
+     * "Filter items only": the player swaps iron for gold through the terminal while the transporter runs, clearing the
+     * slot with an empty hand first. While the filter is empty nothing moves; dirt never does.
+     */
+    public static void filterSwapWhileRunning(GameTestHelper test) {
+        var bench = new TransportBench(test, 4);
+        var pc = filterBench(bench);
+        var transporter = pc.transporter(1);
+        var player = bench.player;
+        transporter.filter().setItem(0, new ItemStack(Items.IRON_INGOT));
+        bench.near(pc);
+        com.asagistudio.caac.menu.TransporterMenu.open(player, net.minecraft.network.chat.Component.literal("t"), pc, 1, p -> true, p -> {});
+        var menu = (com.asagistudio.caac.menu.TransporterMenu) player.containerMenu;
+        test.assertTrue(transporter.filterMode() == com.asagistudio.caac.network.transfer.FilterMode.ALL, "A new card sends everything");
+        menu.edit(player, "mode", "", 0);
+        test.assertTrue(transporter.filterMode() == com.asagistudio.caac.network.transfer.FilterMode.LISTED, "The button switches to filter items only");
+        int[] ironBefore = new int[1];
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(moved(pc.storage(2), Items.IRON_INGOT) >= 2, "Iron moves"))
+                .thenExecute(() -> {
+                    // An empty hand clears the iron: the filter is empty for a while.
+                    menu.setCarried(ItemStack.EMPTY);
+                    menu.clicked(0, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+                    test.assertTrue(transporter.filter().isEmpty(), "The filter is empty");
+                    ironBefore[0] = moved(pc.storage(2), Items.IRON_INGOT);
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    test.assertTrue(transporter.status() == TransferStatus.FILTER_EMPTY, "Filter empty: stopped: " + transporter.status());
+                    test.assertTrue(moved(pc.storage(2), Items.DIRT) == 0 && moved(pc.storage(2), Items.GOLD_INGOT) == 0
+                            && moved(pc.storage(2), Items.IRON_INGOT) == ironBefore[0], "Nothing moves while the filter is empty");
+                    menu.setCarried(new ItemStack(Items.GOLD_INGOT));
+                    menu.clicked(0, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+                    menu.setCarried(ItemStack.EMPTY);
+                })
+                .thenWaitUntil(() -> test.assertTrue(moved(pc.storage(2), Items.GOLD_INGOT) >= 2, "Gold moves"))
+                .thenExecute(() -> test.assertTrue(moved(pc.storage(2), Items.DIRT) == 0, "No dirt ever moved"))
+                .thenSucceed();
+    }
+
+    /** "Send everything" sends every kind, though the filter still holds iron (kept, not used). */
+    public static void sendEverything(GameTestHelper test) {
+        var bench = new TransportBench(test, 4);
+        var pc = filterBench(bench);
+        var transporter = pc.transporter(1);
+        pc.storage(0).setItem(0, new ItemStack(Items.DIRT, 1));
+        pc.storage(0).setItem(1, new ItemStack(Items.IRON_INGOT, 1));
+        pc.storage(0).setItem(2, new ItemStack(Items.GOLD_INGOT, 1));
+        transporter.filter().setItem(0, new ItemStack(Items.IRON_INGOT));
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(moved(pc.storage(2), Items.DIRT) == 1 && moved(pc.storage(2), Items.IRON_INGOT) == 1
+                        && moved(pc.storage(2), Items.GOLD_INGOT) == 1, "Every kind moves"))
+                .thenExecute(() -> test.assertTrue(transporter.filter().getItem(0).is(Items.IRON_INGOT), "The filter keeps its iron"))
+                .thenSucceed();
+    }
+
+    /** Cards saved before modes existed: a filter with items means only those, an empty one everything. */
+    public static void oldFilterLoads(GameTestHelper test) {
+        var bench = new TransportBench(test, 4);
+        var pc = filterBench(bench);
+        var registries = test.getLevel().registryAccess();
+        java.util.function.Function<Boolean, com.asagistudio.caac.network.transfer.FilterMode> reload = withItem -> {
+            pc.transporter(1).filter().setItem(0, withItem ? new ItemStack(Items.IRON_INGOT) : ItemStack.EMPTY);
+            var tag = pc.saveWithFullMetadata(registries);
+            var card = tag.getCompound("transporter_1").orElseThrow();
+            test.assertTrue(card.contains("filter_mode"), "New saves keep the mode");
+            card.remove("filter_mode");
+            var loaded = (com.asagistudio.caac.block.computer.pc.PcBlockEntity) net.minecraft.world.level.block.entity.BlockEntity.loadStatic(
+                    pc.getBlockPos(), pc.getBlockState(), tag, registries);
+            return loaded.transporter(1).filterMode();
+        };
+        test.assertTrue(reload.apply(true) == com.asagistudio.caac.network.transfer.FilterMode.LISTED, "A filter with items: filter items only");
+        test.assertTrue(reload.apply(false) == com.asagistudio.caac.network.transfer.FilterMode.ALL, "An empty filter: send everything");
+        test.succeed();
     }
 }

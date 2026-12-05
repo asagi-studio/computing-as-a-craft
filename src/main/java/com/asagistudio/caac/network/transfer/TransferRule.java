@@ -21,6 +21,10 @@ public final class TransferRule {
     /** Where an item lands at an exporter: in its buffer when it fits, above it when it does not. */
     public static Landing land(boolean fitsBuffer) { return fitsBuffer ? Landing.STORED : Landing.DROPPED; }
 
-    /** A filter passes everything while it is empty, and otherwise only the kinds it names. */
-    public static <K> boolean passes(Collection<K> filter, K item) { return filter.isEmpty() || filter.contains(item); }
+    /** Whether {@code item} goes, by the mode: every item, or only the kinds the filter names (none while it is empty). */
+    public static <K> boolean passes(FilterMode mode, Collection<K> filter, K item) {
+        return mode == FilterMode.ALL || filter.contains(item);
+    }
+    /** Whether the filter stops everything: only the filter's items are to go, and it names none. */
+    public static boolean filterEmptyStops(FilterMode mode, boolean filterEmpty) { return mode == FilterMode.LISTED && filterEmpty; }
 }

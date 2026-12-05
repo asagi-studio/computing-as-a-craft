@@ -51,6 +51,9 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "transport_importer_generator"), TransportGameTest::importerToGenerator);
             registry.register(Identifier.fromNamespaceAndPath("caac", "transport_cable_cut"), TransportGameTest::exporterCableCut);
             registry.register(Identifier.fromNamespaceAndPath("caac", "transport_idle_quiet"), TransportGameTest::idlePlatesStayQuiet);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "transport_filter_swap"), TransportGameTest::filterSwapWhileRunning);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "transport_filter_all"), TransportGameTest::sendEverything);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "transport_filter_old_save"), TransportGameTest::oldFilterLoads);
             registry.register(Identifier.fromNamespaceAndPath("caac", "queue_pipeline"), QueueGameTest::pipeline);
             registry.register(Identifier.fromNamespaceAndPath("caac", "queue_destination_full"), QueueGameTest::destinationFull);
             registry.register(Identifier.fromNamespaceAndPath("caac", "queue_full"), QueueGameTest::queueFull);
