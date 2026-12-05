@@ -8,6 +8,12 @@ import com.asagistudio.caac.network.topology.CableKind;
 import com.asagistudio.caac.menu.DeviceMenu;
 
 import java.util.Locale;
+import com.asagistudio.caac.power.Battery;
+import com.asagistudio.caac.power.GeneratorCore;
+import com.asagistudio.caac.power.PowerSettings;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import java.util.Optional;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.*;
@@ -40,6 +46,9 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     private boolean lastLink;
     /** Where a Basic Router's NIC well starts, and its height. */
     private static final int NIC_TOP = 18, NIC_STEP = 58;
+    /** Where the power well starts on a Simple Router's screen and on a Basic Router's. */
+    private static final int SIMPLE_POWER_TOP = 138, BASIC_POWER_TOP = 158;
+    private static final Identifier FLAME = Identifier.withDefaultNamespace("container/furnace/lit_progress");
 
     @SubscribeEvent
     public static void register(RegisterMenuScreensEvent event) {
@@ -51,11 +60,12 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     }
     DeviceScreen(DeviceMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 214, height(menu));
-        inventoryLabelY = DeviceMenu.inventoryY(menu.cardSlots, routerKind(menu)) - 12;
+        inventoryLabelY = (menu.generator ? DeviceMenu.GENERATOR_INVENTORY_Y : DeviceMenu.inventoryY(menu.cardSlots, routerKind(menu))) - 12;
     }
     private static int routerKind(DeviceMenu menu) { return menu.basicRouter ? 2 : menu.router ? 1 : 0; }
     private static int height(DeviceMenu menu) {
-        if (menu.router) return menu.basicRouter ? 160 : 140;
+        if (menu.router) return menu.basicRouter ? 236 : 202;
+        if (menu.generator) return DeviceMenu.GENERATOR_INVENTORY_Y + 78;
         return DeviceMenu.inventoryY(menu.cardSlots, 0) + 80;
     }
     private boolean simpleRouter() { return menu.router && !menu.basicRouter; }
@@ -172,29 +182,44 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
                 int top = y + NIC_TOP + i * NIC_STEP;
                 CaacGui.well(g, x + 7, top, x + 207, top + 54);
             }
+        } else if (menu.generator) {
+            CaacGui.well(g, x + 7, y + 66, x + 207, y + 124);
+            if (menu.burn() > 0) {
+                // The furnace's flame, burnt down from the top as the fuel runs out.
+                int lit = Mth.ceil(menu.burn() / 1000F * 13) + 1;
+                g.blitSprite(RenderPipelines.GUI_TEXTURED, FLAME, 14, 14, 0, 14 - lit, x + 13, y + 82 + 14 - lit, 14, lit);
+            }
         } else if (menu.terminal()) {
             CaacGui.well(g, x + 7, y + 66, x + 207, y + 126);
         } else if (menu.cardSlots > 0) {
             CaacGui.well(g, x + 7, y + 66, x + 207, y + (menu.cardSlots == 1 ? 104 : 124));
         }
+        if (menu.router) {
+            int top = y + powerTop();
+            CaacGui.well(g, x + 7, top, x + 207, top + (menu.powerOn() ? 60 : 71));
+        }
         for (var slot : menu.slots) CaacGui.slot(g, x + slot.x, y + slot.y);
     }
+    private int powerTop() { return menu.basicRouter ? BASIC_POWER_TOP : SIMPLE_POWER_TOP; }
 
     @Override protected void extractLabels(GuiGraphicsExtractor g, int x, int y) {
         g.text(font, title, titleLabelX, titleLabelY, CaacGui.TEXT, false);
-        if (!simpleRouter()) g.text(font, Component.translatable("container.inventory"), inventoryLabelX, inventoryLabelY, CaacGui.TEXT, false);
+        if (!menu.router) g.text(font, Component.translatable("container.inventory"), inventoryLabelX, inventoryLabelY, CaacGui.TEXT, false);
         CaacGui.status(g, font, imageWidth - 8, statusLabel(), lastLink);
         if (menu.basicRouter) {
             nicLabels(g);
+            powerLabels(g, powerTop());
             return;
         }
         if (simpleRouter()) {
             routerLabels(g);
+            powerLabels(g, powerTop());
             return;
         }
         g.text(font, Component.translatable("caac.ip"), 8, 22, CaacGui.TEXT, false);
         lanLabel().ifPresent(lan -> g.text(font, lan, 8, 54, CaacGui.MUTED, false));
         if (menu.terminal()) terminalLabels(g);
+        else if (menu.generator) generatorLabels(g);
         else cardLabels(g);
     }
     private Component statusLabel() {
@@ -269,6 +294,78 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
                 CaacGui.centered(g, font, app, slotX + 8, slotY + 30, CaacGui.MUTED);
             }
         }
+    }
+    /** A lamp and its word, right-aligned to {@code right} at label row {@code y}. */
+    private void state(GuiGraphicsExtractor g, int right, int y, Component label, boolean on) {
+        int x = right - font.width(label);
+        CaacGui.lamp(g, x - 8, y + 1, on ? CaacGui.LAMP_ON : CaacGui.LAMP_OFF);
+        g.text(font, label, x, y, on ? CaacGui.LAMP_ON_TEXT : CaacGui.LAMP_OFF_TEXT, false);
+    }
+    /** A charge bar sunk into the panel, amber while the router is stopped. */
+    private static void bar(GuiGraphicsExtractor g, int x0, int y0, int x1, int stored, int capacity, boolean low) {
+        CaacGui.inset(g, x0, y0, x1, y0 + 6);
+        int filled = capacity <= 0 ? 0 : (int)Math.round((x1 - x0) * Math.min(1.0, (double)stored / capacity));
+        g.fill(x0, y0, x0 + filled, y0 + 6, low ? CaacGui.LAMP_OFF : CaacGui.LAMP_ON);
+    }
+    static String number(int value) { return String.format(Locale.US, "%,d", value); }
+
+    /** The router's power: running or stopped, its battery, and what comes in and goes out. */
+    private void powerLabels(GuiGraphicsExtractor g, int top) {
+        boolean on = menu.powerOn();
+        g.text(font, Component.translatable("caac.power.title"), 11, top + 4, CaacGui.TEXT, false);
+        state(g, 203, top + 4, Component.translatable(on ? "caac.power.running" : "caac.power.stopped"), on);
+        bar(g, 11, top + 16, 203, menu.stored(), menu.capacity(), !on);
+        g.text(font, Component.translatable("caac.power.battery", number(menu.stored()), number(menu.capacity())), 11, top + 25, CaacGui.MUTED, false);
+        Component[][] rows = {
+                {Component.translatable("caac.power.supply"), Component.translatable("caac.power.rate", number(menu.supply())), sources()},
+                {Component.translatable("caac.power.use"), Component.translatable("caac.power.rate", number(menu.use())), users()}};
+        int valueX = 50;
+        for (var row : rows) valueX = Math.max(valueX, 15 + font.width(row[0]));
+        int whyX = valueX + 46;
+        for (int i = 0; i < rows.length; i++) {
+            int y = top + 36 + i * 11;
+            g.text(font, rows[i][0], 11, y, CaacGui.MUTED, false);
+            g.text(font, rows[i][1], valueX, y, CaacGui.TEXT, false);
+            g.text(font, rows[i][2], whyX, y, CaacGui.MUTED, false);
+        }
+        if (!on) {
+            int restart = Battery.restartLevel(menu.capacity());
+            g.text(font, Component.translatable("caac.power.restarts", Integer.toString(PowerSettings.RESTART_PERCENT), number(restart)),
+                    11, top + 58, CaacGui.LAMP_OFF_TEXT, false);
+        }
+    }
+    /** Where a router's power comes from: its generators and pipes. */
+    private Component sources() {
+        int generators = menu.sources();
+        Component fromGenerators = generators == 0 ? null : generators == 1 ? Component.translatable("caac.power.generator")
+                : Component.translatable("caac.power.generators", Integer.toString(generators));
+        Component pipe = menu.piped() ? Component.translatable("caac.power.pipe") : null;
+        if (fromGenerators != null && pipe != null) return Component.translatable("caac.power.and", fromGenerators, pipe);
+        if (fromGenerators != null) return fromGenerators;
+        return pipe != null ? pipe : Component.translatable("caac.power.none");
+    }
+    private Component users() {
+        int devices = menu.poweredDevices();
+        if (devices == 0) return Component.translatable("caac.power.use_router");
+        return devices == 1 ? Component.translatable("caac.power.use_device")
+                : Component.translatable("caac.power.use_devices", Integer.toString(devices));
+    }
+    /** The generator's fuel: what it does, its buffer, and how many routers it reaches. */
+    private void generatorLabels(GuiGraphicsExtractor g) {
+        g.text(font, Component.translatable("caac.generator.fuel"), 11, 70, CaacGui.TEXT, false);
+        var state = menu.generatorState();
+        var label = switch (state) {
+            case GENERATING -> Component.translatable("caac.generator.generating", Integer.toString(PowerSettings.GENERATOR_RATE));
+            case IDLE -> Component.translatable("caac.generator.idle");
+            case NO_FUEL -> Component.translatable("caac.generator.no_fuel");
+        };
+        state(g, 203, 70, label, state == GeneratorCore.State.GENERATING);
+        bar(g, 40, 86, 203, menu.stored(), menu.capacity(), false);
+        g.text(font, Component.translatable("caac.generator.buffer", number(menu.stored()), number(menu.capacity())), 40, 96, CaacGui.MUTED, false);
+        int routers = menu.sources();
+        if (routers == 0) g.text(font, Component.translatable("caac.generator.no_router"), 40, 109, CaacGui.LAMP_OFF_TEXT, false);
+        else g.text(font, routers == 1 ? Component.translatable("caac.generator.powering_one")
+                : Component.translatable("caac.generator.powering", Integer.toString(routers)), 40, 109, CaacGui.TEXT, false);
     }
     private static Component serviceName(Optional<Service> service) {
         return Component.translatable(service.map(s -> "caac.service." + s.name().toLowerCase(Locale.ROOT)).orElse("caac.service.none"));

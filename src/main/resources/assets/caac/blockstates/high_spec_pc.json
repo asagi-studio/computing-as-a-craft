@@ -1,6 +1,9 @@
 {
   "variants": {
-    "": {
+    "lit=false": {
+      "model": "caac:block/high_spec_pc_off"
+    },
+    "lit=true": {
       "model": "caac:block/high_spec_pc"
     }
   }

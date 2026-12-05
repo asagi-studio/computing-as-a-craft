@@ -4,6 +4,7 @@ import com.asagistudio.caac.block.router.RouterBlockEntity;
 import com.asagistudio.caac.network.address.Ipv4Address;
 import com.asagistudio.caac.network.topology.CableKind;
 import com.asagistudio.caac.network.topology.CableNetwork;
+import com.asagistudio.caac.power.LanPower;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -14,6 +15,7 @@ import net.minecraft.core.Direction;
  * Finds the LAN that holds a destination address. A host reaches its own LAN directly and other LANs through its
  * LAN's router. A router delivers to its connected subnets; a Basic Router forwards the rest by its static routes to
  * the next Basic Router. The reply must find its way back the same way, or the destination counts as unreachable.
+ * A stopped router forwards nothing, and the devices on its LAN neither send nor answer.
  */
 public final class Routing {
     /** More routers than this on one path means a loop. */
@@ -75,6 +77,9 @@ public final class Routing {
     }
 
     private static Route fromHost(CableNetwork lan, Ipv4Address sender, Ipv4Address destination) {
+        // Nothing on a LAN works while its router is stopped, or when it has none to give it power.
+        var power = LanPower.of(lan);
+        if (!power.running()) return new Route(null, List.of(), power.error(), power.details());
         if (lan.owners(sender).size() != 1) return Route.refuse(List.of(), "conflict");
         var gateways = lan.gateways();
         if (gateways.isEmpty()) return new Route(lan, List.of(), null, List.of());
@@ -97,6 +102,7 @@ public final class Routing {
         while (true) {
             var here = hops.isEmpty() ? (origin != null ? origin : destination) : hops.getLast();
             if (!visited.add(router) || hops.size() > MAX_HOPS) return Route.refuse(hops, "routing_loop", here, destination);
+            if (!router.running()) return Route.refuse(hops, "router_stopped", here);
             for (Direction face : Direction.values()) {
                 var iface = router.routerInterface(face);
                 if (iface.isEmpty() || !iface.get().subnet().contains(destination) || !router.connected(face)) continue;

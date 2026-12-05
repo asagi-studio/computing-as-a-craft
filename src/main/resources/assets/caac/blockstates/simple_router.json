@@ -1,6 +1,9 @@
 {
   "variants": {
-    "": {
+    "lit=false": {
+      "model": "caac:block/simple_router_off"
+    },
+    "lit=true": {
       "model": "caac:block/simple_router"
     }
   }

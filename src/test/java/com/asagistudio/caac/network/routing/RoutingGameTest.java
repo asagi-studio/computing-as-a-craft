@@ -50,6 +50,7 @@ public final class RoutingGameTest {
         var pc = test.getBlockEntity(pcPos, PcBlockEntity.class);
         var r1 = test.getBlockEntity(r1Pos, BasicRouterBlockEntity.class);
         var r2 = test.getBlockEntity(r2Pos, BasicRouterBlockEntity.class);
+        com.asagistudio.caac.TestPower.charge(r1, r2);
         var terminal = test.getBlockEntity(terminalPos, TerminalBlockEntity.class);
         var player = GameTestPlayers.player(test);
         player.setPos(test.absolutePos(new BlockPos(2, 1, 2)).getCenter());

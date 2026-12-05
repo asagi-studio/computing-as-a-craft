@@ -52,6 +52,9 @@ public final class TroubleshootingAcceptance {
         test.setBlock(terminalPos, ModBlocks.TERMINAL.get());
         test.setBlock(newcomerPos, ModBlocks.PC.get());
         test.setBlock(newcomerPos.west(), ModBlocks.CABLE.get());
+        // The storage LAN's router gives it power; it has no subnet, so the PCs keep their typed addresses.
+        test.setBlock(storagePos.east().north(), ModBlocks.ROUTER.get());
+        com.asagistudio.caac.TestPower.charge(test.getBlockEntity(storagePos.east().north(), com.asagistudio.caac.block.router.RouterBlockEntity.class));
         var storage = test.getBlockEntity(storagePos, PcBlockEntity.class);
         var terminal = test.getBlockEntity(terminalPos, TerminalBlockEntity.class);
         var newcomer = test.getBlockEntity(newcomerPos, PcBlockEntity.class);

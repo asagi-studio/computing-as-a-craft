@@ -46,6 +46,7 @@ public final class RoutedStorageAcceptance {
         test.setBlock(pos.west().north(), ModBlocks.PC.get());
         test.setBlock(pos.west().south(), ModBlocks.TERMINAL.get());
         var router = test.getBlockEntity(pos, RouterBlockEntity.class);
+        com.asagistudio.caac.TestPower.charge(router);
         var pc = test.getBlockEntity(pos.east(2), PcBlockEntity.class);
         var terminal = test.getBlockEntity(pos.west(2), TerminalBlockEntity.class);
         var dhcp = test.getBlockEntity(pos.west().north(), PcBlockEntity.class);

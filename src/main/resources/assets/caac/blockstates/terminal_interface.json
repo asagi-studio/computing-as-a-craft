@@ -1,25 +1,48 @@
 {
   "variants": {
-    "facing=north": {
+    "facing=north,lit=false": {
+      "model": "caac:block/terminal_interface_off"
+    },
+    "facing=north,lit=true": {
       "model": "caac:block/terminal_interface"
     },
-    "facing=south": {
+    "facing=south,lit=false": {
+      "model": "caac:block/terminal_interface_off",
+      "y": 180
+    },
+    "facing=south,lit=true": {
       "model": "caac:block/terminal_interface",
       "y": 180
     },
-    "facing=west": {
+    "facing=west,lit=false": {
+      "model": "caac:block/terminal_interface_off",
+      "y": 270
+    },
+    "facing=west,lit=true": {
       "model": "caac:block/terminal_interface",
       "y": 270
     },
-    "facing=east": {
+    "facing=east,lit=false": {
+      "model": "caac:block/terminal_interface_off",
+      "y": 90
+    },
+    "facing=east,lit=true": {
       "model": "caac:block/terminal_interface",
       "y": 90
     },
-    "facing=up": {
+    "facing=up,lit=false": {
+      "model": "caac:block/terminal_interface_off",
+      "x": 270
+    },
+    "facing=up,lit=true": {
       "model": "caac:block/terminal_interface",
       "x": 270
     },
-    "facing=down": {
+    "facing=down,lit=false": {
+      "model": "caac:block/terminal_interface_off",
+      "x": 90
+    },
+    "facing=down,lit=true": {
       "model": "caac:block/terminal_interface",
       "x": 90
     }

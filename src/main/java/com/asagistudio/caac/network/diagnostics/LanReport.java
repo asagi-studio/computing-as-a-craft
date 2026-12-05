@@ -30,7 +30,35 @@ public record LanReport(int cables, List<Gateway> gateways, List<Node> nodes, in
      * lists what each application port runs, and is empty for devices without card slots.
      */
     public record Node(String block, BlockPos pos, Direction face, boolean perFace, Optional<Ipv4Address> address,
-                       List<Optional<Service>> ports) {}
+                       List<Optional<Service>> ports, Optional<NodePower> power) {
+        public Node(String block, BlockPos pos, Direction face, boolean perFace, Optional<Ipv4Address> address,
+                    List<Optional<Service>> ports) {
+            this(block, pos, face, perFace, address, ports, Optional.empty());
+        }
+    }
+    /**
+     * The power of a router or generator. A router tells whether it runs, what it is offered and uses per tick, and
+     * its battery in percent. A generator tells whether it burns, its buffer in percent, and its {@code state}
+     * ({@link com.asagistudio.caac.power.GeneratorCore.State} ordinal).
+     */
+    public record NodePower(boolean router, boolean on, int supply, int use, int percent, int state) {
+        static void write(FriendlyByteBuf buf, Optional<NodePower> power) {
+            buf.writeBoolean(power.isPresent());
+            power.ifPresent(p -> {
+                buf.writeBoolean(p.router);
+                buf.writeBoolean(p.on);
+                buf.writeVarInt(p.supply);
+                buf.writeVarInt(p.use);
+                buf.writeVarInt(p.percent);
+                buf.writeVarInt(p.state);
+            });
+        }
+        static Optional<NodePower> read(FriendlyByteBuf buf) {
+            if (!buf.readBoolean()) return Optional.empty();
+            return Optional.of(new NodePower(buf.readBoolean(), buf.readBoolean(), buf.readVarInt(), buf.readVarInt(),
+                    buf.readVarInt(), buf.readVarInt()));
+        }
+    }
     /** A finding shown as {@code caac.diag.problem.<code>} with {@code args}. */
     public record Problem(String code, List<String> args) {}
 
@@ -60,6 +88,7 @@ public record LanReport(int cables, List<Gateway> gateways, List<Node> nodes, in
             writeAddress(buf, node.address());
             buf.writeVarInt(node.ports().size());
             for (var service : node.ports()) buf.writeVarInt(service.map(s -> s.ordinal() + 1).orElse(0));
+            NodePower.write(buf, node.power());
         }
         buf.writeVarInt(report.omittedNodes);
         buf.writeVarInt(report.problems.size());
@@ -95,7 +124,7 @@ public record LanReport(int cables, List<Gateway> gateways, List<Node> nodes, in
                 if (value < 0 || value > Service.values().length) throw new DecoderException("Unknown service " + value);
                 ports.add(value == 0 ? Optional.empty() : Optional.of(Service.values()[value - 1]));
             }
-            nodes.add(new Node(block, pos, face, perFace, address, ports));
+            nodes.add(new Node(block, pos, face, perFace, address, ports, NodePower.read(buf)));
         }
         int omitted = buf.readVarInt();
         var problems = new ArrayList<Problem>();

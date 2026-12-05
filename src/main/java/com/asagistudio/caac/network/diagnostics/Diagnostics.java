@@ -1,6 +1,7 @@
 package com.asagistudio.caac.network.diagnostics;
 
 import com.asagistudio.caac.block.NetworkDeviceEntity;
+import com.asagistudio.caac.block.generator.GeneratorBlockEntity;
 import com.asagistudio.caac.network.dhcp.DhcpHost;
 import com.asagistudio.caac.network.dhcp.DhcpScope;
 import com.asagistudio.caac.network.service.Service;
@@ -11,11 +12,14 @@ import com.asagistudio.caac.network.routing.Routing;
 import com.asagistudio.caac.network.topology.CableNetwork;
 import com.asagistudio.caac.block.router.RouterBlockEntity;
 import com.asagistudio.caac.network.topology.CableKind;
+import com.asagistudio.caac.power.GeneratorCore;
+import com.asagistudio.caac.power.PowerDiagnosis;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.IntStream;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 
 /** Builds network tester reports from scanned LANs. */
@@ -33,9 +37,12 @@ public final class Diagnostics {
                 gateway.device().nicKey(gateway.face()), gateway.subnet(), gateway.address(), gateway.device().forwardsToRouters())).toList();
         var nics = new ArrayList<LanDiagnosis.Nic>();
         var nodes = new ArrayList<LanReport.Node>();
+        var routers = new ArrayList<PowerDiagnosis.RouterReading>();
+        var generators = new ArrayList<PowerDiagnosis.GeneratorReading>();
+        int consumers = 0;
         for (var port : network.ports()) {
             var device = port.device();
-            var address = device.address(port.face());
+            var address = network.addressOf(port);
             List<Optional<Service>> services = List.of();
             List<DhcpScope> scopes = List.of();
             if (device instanceof ServiceHost host) {
@@ -45,23 +52,63 @@ public final class Diagnostics {
                             .filter(p -> host.service(p).orElse(null) == Service.DHCP).mapToObj(dhcp::dhcpScope).toList();
                 }
             }
-            nics.add(new LanDiagnosis.Nic(device, device instanceof RouterBlockEntity, address, scopes));
+            if (device.powerUse() > 0) consumers++;
+            if (device instanceof RouterBlockEntity router && !network.fiber()) {
+                routers.add(new PowerDiagnosis.RouterReading(router.label(), router.running(), router.supply(),
+                        router.totalUse(), router.battery().stored(), router.battery().capacity()));
+            }
+            if (device instanceof GeneratorBlockEntity generator) {
+                var shared = generator.sharedSubnet().filter(subnet -> network.subnet().equals(Optional.of(subnet)));
+                generators.add(new PowerDiagnosis.GeneratorReading(address.map(Ipv4Address::toString).orElseGet(() -> position(device.getBlockPos())),
+                        generator.state() == GeneratorCore.State.NO_FUEL, shared.map(Object::toString)));
+            }
+            nics.add(new LanDiagnosis.Nic(device, device instanceof RouterBlockEntity, address, scopes,
+                    device instanceof GeneratorBlockEntity));
             nodes.add(new LanReport.Node(device.getBlockState().getBlock().getDescriptionId(), device.getBlockPos(),
-                    device.nicKey(port.face()), !device.singleAddress(), address, services));
+                    device.nicKey(port.face()), !device.singleAddress(), address, services, power(device)));
         }
         nodes.sort(NODE_ORDER);
-        var problems = LanDiagnosis.problems(nics,
-                gateways.stream().map(gateway -> new LanDiagnosis.Router(gateway.subnet(), gateway.forwards())).toList(), network.fiber());
+        // Power first: while a LAN has none, nothing else on it matters yet.
+        var problems = new ArrayList<LanReport.Problem>();
+        if (!network.fiber()) problems.addAll(PowerDiagnosis.problems(consumers, routers, generators));
+        problems.addAll(LanDiagnosis.problems(nics,
+                gateways.stream().map(gateway -> new LanDiagnosis.Router(gateway.subnet(), gateway.forwards())).toList(), network.fiber()));
+        var kept = problems.size() > LanReport.MAX_PROBLEMS ? problems.subList(0, LanReport.MAX_PROBLEMS) : problems;
         int shown = Math.min(nodes.size(), LanReport.MAX_NODES);
-        return new LanReport(network.cables(), gateways, nodes.subList(0, shown), nodes.size() - shown, problems, network.fiber());
+        return new LanReport(network.cables(), gateways, nodes.subList(0, shown), nodes.size() - shown, kept, network.fiber());
     }
+
+    /** What the tester tells about a router's or generator's power; other devices have nothing of their own to tell. */
+    public static Optional<LanReport.NodePower> power(NetworkDeviceEntity device) {
+        if (device instanceof RouterBlockEntity router) {
+            return Optional.of(new LanReport.NodePower(true, router.running(), router.supply(), router.totalUse(),
+                    router.battery().percent(), 0));
+        }
+        if (device instanceof GeneratorBlockEntity generator) {
+            var core = generator.core();
+            return Optional.of(new LanReport.NodePower(false, core.generating(), core.output(), 0,
+                    (int)(core.buffer() * 100L / com.asagistudio.caac.power.PowerSettings.GENERATOR_BUFFER), generator.state().ordinal()));
+        }
+        return Optional.empty();
+    }
+
+    private static String position(BlockPos pos) { return pos.getX() + ", " + pos.getY() + ", " + pos.getZ(); }
 
     public static DeviceReport device(NetworkDeviceEntity device) {
         var faces = new ArrayList<DeviceReport.Face>();
         var lans = new ArrayList<LanReport>();
         // One row per NIC: a single-address device has one; a Basic Router one for LAN cable and one for fiber,
-        // each named by its key face.
-        if (device.singleAddress()) {
+        // each named by its key face. A generator has a LAN per cabled face, its address on the one that takes it.
+        if (device instanceof GeneratorBlockEntity generator) {
+            var home = generator.home();
+            for (Direction face : Direction.values()) {
+                if (!generator.connected(face)) continue;
+                var network = CableNetwork.scan(generator, face);
+                lans.add(lan(network));
+                faces.add(new DeviceReport.Face(face, home.filter(h -> h == face).flatMap(generator::address), lans.size() - 1));
+            }
+            if (faces.isEmpty()) faces.add(new DeviceReport.Face(Direction.NORTH, generator.address(Direction.NORTH), -1));
+        } else if (device.singleAddress()) {
             addNic(device, device.nic(Direction.DOWN), device.nic(Direction.DOWN), faces, lans);
         } else {
             for (var kind : CableKind.values()) addNic(device, kind.key(), device.cabledFace(kind).orElse(null), faces, lans);
@@ -75,7 +122,7 @@ public final class Diagnostics {
             }
         }
         return new DeviceReport(device.getBlockState().getBlock().getDescriptionId(), device.getBlockPos(),
-                !device.singleAddress(), faces, lans, routes);
+                !device.singleAddress(), faces, lans, routes, power(device));
     }
     /** Adds the NIC named {@code key}, scanning its network through {@code cabled} when that face has a cable. */
     private static void addNic(NetworkDeviceEntity device, Direction key, Direction cabled, List<DeviceReport.Face> faces,

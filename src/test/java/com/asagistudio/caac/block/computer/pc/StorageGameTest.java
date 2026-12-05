@@ -25,6 +25,9 @@ public final class StorageGameTest {
         test.setBlock(start, ModBlocks.PC.get());
         test.setBlock(start.east(), ModBlocks.CABLE.get());
         test.setBlock(start.east(2), ModBlocks.TERMINAL.get());
+        // Power comes from a router on the cable; this one has no subnet, so addresses are typed freely.
+        test.setBlock(start.east().north(), ModBlocks.ROUTER.get());
+        com.asagistudio.caac.TestPower.charge(test.getBlockEntity(start.east().north(), com.asagistudio.caac.block.router.RouterBlockEntity.class));
         PcBlockEntity pc = test.getBlockEntity(start, PcBlockEntity.class);
         TerminalBlockEntity terminal = test.getBlockEntity(start.east(2), TerminalBlockEntity.class);
         var player = GameTestPlayers.player(test);
@@ -34,7 +37,7 @@ public final class StorageGameTest {
         pc.assign(player, Direction.EAST, Ipv4Address.parse("10.0.0.1"));
         var pcIp = pc.address(Direction.EAST);
         test.assertTrue(new DeviceMenu(1, player.getInventory(), pc).slots.size() == 37, "PC exposes only the card and player inventory");
-        test.assertTrue(pcIp.equals(Ipv4Address.parse("10.0.0.1")), "Manual address on a LAN without a router");
+        test.assertTrue(pcIp.equals(Ipv4Address.parse("10.0.0.1")), "Manual address on a LAN whose router has no subnet");
         terminal.assign(player, Direction.WEST, pcIp);
         test.assertTrue(terminal.address(Direction.WEST).isEmpty(), "Reject duplicate address");
         terminal.assign(player, Direction.WEST, Ipv4Address.parse("10.0.0.2"));

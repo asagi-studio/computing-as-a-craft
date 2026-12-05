@@ -66,6 +66,7 @@ public final class DhcpGameTest {
         var client = test.getBlockEntity(routerPos.west().north(), PcBlockEntity.class);
         var rogue = test.getBlockEntity(routerPos.west().above(), PcBlockEntity.class);
         var small = test.getBlockEntity(smallPos, RouterBlockEntity.class);
+        com.asagistudio.caac.TestPower.charge(router, small);
         var edge = test.getBlockEntity(smallPos.east(2), PcBlockEntity.class);
         var late = test.getBlockEntity(smallPos.east().south(), PcBlockEntity.class);
         var loneServer = test.getBlockEntity(lonePos, PcBlockEntity.class);

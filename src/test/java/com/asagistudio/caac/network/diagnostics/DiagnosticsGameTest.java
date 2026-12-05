@@ -64,6 +64,7 @@ public final class DiagnosticsGameTest {
         var dhcp = test.getBlockEntity(routerPos.west().north(), PcBlockEntity.class);
         var high = test.getBlockEntity(highPos, PcBlockEntity.class);
         var far = test.getBlockEntity(farPos, BasicRouterBlockEntity.class);
+        com.asagistudio.caac.TestPower.charge(router, far);
         var late = test.getBlockEntity(latePos, PcBlockEntity.class);
         var player = GameTestPlayers.player(test);
         player.setPos(router.getBlockPos().getCenter());

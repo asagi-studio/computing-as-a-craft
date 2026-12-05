@@ -7,6 +7,7 @@ import com.asagistudio.caac.network.service.ServiceHost;
 import com.asagistudio.caac.network.address.Ipv4Address;
 import com.asagistudio.caac.network.dhcp.DhcpHost;
 import com.asagistudio.caac.network.dhcp.DhcpScope;
+import com.asagistudio.caac.power.PowerSettings;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Optional;
@@ -40,6 +41,9 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
         };
     }
     @Override public Optional<Container> applicationCards() { return Optional.of(card); }
+    @Override public int powerUse() {
+        return getBlockState().is(ModBlocks.HIGH_SPEC_PC.get()) ? PowerSettings.HIGH_SPEC_PC_USE : PowerSettings.PC_USE;
+    }
     public Container card() { return card; }
     public Container storage(int port) { return volumes[port]; }
     @Override public int servicePorts() { return card.getContainerSize(); }

@@ -2,6 +2,9 @@ package com.asagistudio.caac.menu;
 
 import com.asagistudio.caac.block.router.BasicRouterBlockEntity;
 import com.asagistudio.caac.block.router.RouterBlockEntity;
+import com.asagistudio.caac.block.generator.GeneratorBlockEntity;
+import com.asagistudio.caac.power.GeneratorCore;
+import com.asagistudio.caac.power.PowerSettings;
 import com.asagistudio.caac.CaaC;
 import com.asagistudio.caac.block.NetworkDeviceEntity;
 import com.asagistudio.caac.item.application.ApplicationCard;
@@ -84,6 +87,10 @@ public final class DeviceMenu extends AbstractContainerMenu {
     public final boolean router;
     /** A Basic Router types an "address/prefix" for each of its two NICs (LAN and fiber) and keeps static routes. */
     public final boolean basicRouter;
+    /** A generator has a fuel slot and a power well instead of application cards. */
+    public final boolean generator;
+    /** The slots of the device itself, before the player's inventory: its cards, or a generator's fuel. */
+    private final int ownSlots;
     public int targetPort;
     public Direction face = Direction.NORTH;
     public String target;
@@ -95,16 +102,17 @@ public final class DeviceMenu extends AbstractContainerMenu {
         targetPort = buf.readVarInt();
     }
     public DeviceMenu(int id, Inventory inv, NetworkDeviceEntity device) {
-        this(id, inv, device, device.applicationCards().map(Container::getContainerSize).orElse(0),
-                device instanceof BasicRouterBlockEntity ? 2 : device instanceof RouterBlockEntity ? 1 : 0);
+        this(id, inv, device, device.applicationCards().map(Container::getContainerSize).orElse(0), device.menuKind());
     }
-    /** {@code routerKind} is 0 for other devices, 1 for a Simple Router and 2 for a Basic Router. */
-    private DeviceMenu(int id, Inventory inv, NetworkDeviceEntity device, int cardSlots, int routerKind) {
+    /** {@code kind} is {@link NetworkDeviceEntity#menuKind()}: 0 a host, 1 a Simple Router, 2 a Basic Router, 3 a generator. */
+    private DeviceMenu(int id, Inventory inv, NetworkDeviceEntity device, int cardSlots, int kind) {
         super(TYPE.get(), id);
         this.device = device;
-        this.router = routerKind > 0;
-        this.basicRouter = routerKind == 2;
+        this.router = kind == 1 || kind == 2;
+        this.basicRouter = kind == 2;
+        this.generator = kind == 3;
         this.cardSlots = cardSlots;
+        int routerKind = router ? kind : 0;
         portData = device == null ? new SimpleContainerData(18) : new ContainerData() {
             @Override public int get(int index) {
                 Direction side = Direction.values()[index / 3];
@@ -127,6 +135,18 @@ public final class DeviceMenu extends AbstractContainerMenu {
         addDataSlots(portData);
         lanData = device == null || routerKind == 2 ? new SimpleContainerData(LAN_FIELDS) : new LanData(device);
         addDataSlots(lanData);
+        powerData = device == null ? new SimpleContainerData(POWER_FIELDS) : new PowerData(device);
+        addDataSlots(powerData);
+        if (generator) {
+            Container fuel = device == null ? new SimpleContainer(1) : (Container) device;
+            addSlot(new Slot(fuel, 0, FUEL_X, FUEL_Y) {
+                @Override public boolean mayPlace(ItemStack stack) { return GeneratorBlockEntity.isFuel(stack); }
+            });
+            ownSlots = 1;
+            addStandardInventorySlots(inv, 9, GENERATOR_INVENTORY_Y);
+            return;
+        }
+        ownSlots = cardSlots;
         Container cards = device == null ? new SimpleContainer(cardSlots) : device.applicationCards().orElse(null);
         for (int port = 0; port < cardSlots; port++) {
             addSlot(new Slot(cards, port, cardX(cardSlots, port), cardY(cardSlots)) {
@@ -177,7 +197,7 @@ public final class DeviceMenu extends AbstractContainerMenu {
             return values[index];
         }
         private void refresh() {
-            var lan = LanSummary.of(device, Direction.NORTH);
+            var lan = LanSummary.of(device, device.summaryFace());
             int network = lan.subnet().map(subnet -> subnet.network().bits()).orElse(0);
             values[0] = lan.cabled() ? 1 : 0;
             values[1] = lan.subnet().map(subnet -> subnet.prefix() + 1).orElse(0);
@@ -193,17 +213,90 @@ public final class DeviceMenu extends AbstractContainerMenu {
         @Override public int getCount() { return LAN_FIELDS; }
     }
     /** A terminal has no card slots and one extra row for its destination and ping. */
-    public boolean terminal() { return !router && cardSlots == 0; }
+    public boolean terminal() { return !router && !generator && cardSlots == 0; }
+
+    /** Where a generator's fuel slot is, and where its player inventory starts. */
+    public static final int FUEL_X = 12, FUEL_Y = 99, GENERATOR_INVENTORY_Y = 140;
+
+    /**
+     * The power of a router or generator, refreshed as the server sends data. Values above a short are sent in two
+     * halves. A router sends its battery, supply, use and sources; a generator its buffer, what it does and how
+     * many routers it reaches.
+     */
+    private final ContainerData powerData;
+    private static final int POWER_FIELDS = 11;
+    private static final int ON = 1, PIPE = 2;
+    private int power(int index) { return powerData.get(index); }
+    private int wide(int index) { return (power(index) << 16) | (power(index + 1) & 65535); }
+    /** A router runs, or a generator burns. */
+    public boolean powerOn() { return (power(0) & ON) != 0; }
+    /** A router's battery, or a generator's buffer. */
+    public int stored() { return wide(1); }
+    public int capacity() { return wide(3); }
+    /** What generators offer and pipes deliver to a router, per tick. */
+    public int supply() { return power(5); }
+    /** What a router and its LAN use, per tick. */
+    public int use() { return power(6); }
+    /** How many generators feed a router, or how many routers a generator reaches. */
+    public int sources() { return power(7); }
+    public boolean piped() { return (power(0) & PIPE) != 0; }
+    /** How many devices on a router's LAN draw power from it. */
+    public int poweredDevices() { return power(8); }
+    /** How much of a generator's burning fuel is left, in thousandths. */
+    public int burn() { return power(9); }
+    public GeneratorCore.State generatorState() {
+        int state = power(10);
+        return state >= 0 && state < GeneratorCore.State.values().length ? GeneratorCore.State.values()[state] : GeneratorCore.State.NO_FUEL;
+    }
+
+    private static final class PowerData implements ContainerData {
+        private final NetworkDeviceEntity device;
+        PowerData(NetworkDeviceEntity device) { this.device = device; }
+        @Override public int get(int index) {
+            if (device instanceof RouterBlockEntity router) {
+                var battery = router.battery();
+                return switch (index) {
+                    case 0 -> (router.running() ? ON : 0) | (router.piped() ? PIPE : 0);
+                    case 1 -> battery.stored() >>> 16;
+                    case 2 -> battery.stored() & 65535;
+                    case 3 -> battery.capacity() >>> 16;
+                    case 4 -> battery.capacity() & 65535;
+                    case 5 -> Math.min(router.supply(), Short.MAX_VALUE);
+                    case 6 -> Math.min(router.totalUse(), Short.MAX_VALUE);
+                    case 7 -> router.generators();
+                    case 8 -> Math.min(router.poweredDevices(), Short.MAX_VALUE);
+                    default -> 0;
+                };
+            }
+            if (device instanceof GeneratorBlockEntity generator) {
+                var core = generator.core();
+                return switch (index) {
+                    case 0 -> core.generating() ? ON : 0;
+                    case 1 -> core.buffer() >>> 16;
+                    case 2 -> core.buffer() & 65535;
+                    case 3 -> PowerSettings.GENERATOR_BUFFER >>> 16;
+                    case 4 -> PowerSettings.GENERATOR_BUFFER & 65535;
+                    case 7 -> generator.routers().size();
+                    case 9 -> (int)Math.ceil(core.burnFraction() * 1000);
+                    case 10 -> generator.state().ordinal();
+                    default -> 0;
+                };
+            }
+            return 0;
+        }
+        @Override public void set(int index, int value) {}
+        @Override public int getCount() { return POWER_FIELDS; }
+    }
     @Override public boolean stillValid(Player player) {
         return device == null || Container.stillValidBlockEntity(device, player);
     }
     @Override public ItemStack quickMoveStack(Player player, int index) {
-        if (cardSlots == 0) return ItemStack.EMPTY;
+        if (ownSlots == 0) return ItemStack.EMPTY;
         Slot slot = slots.get(index);
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
-        boolean moved = index < cardSlots ? moveItemStackTo(stack, cardSlots, slots.size(), true)
-                : slot.hasItem() && getSlot(0).mayPlace(stack) && moveItemStackTo(stack, 0, cardSlots, false);
+        boolean moved = index < ownSlots ? moveItemStackTo(stack, ownSlots, slots.size(), true)
+                : slot.hasItem() && getSlot(0).mayPlace(stack) && moveItemStackTo(stack, 0, ownSlots, false);
         if (!moved) return ItemStack.EMPTY;
         if (stack.isEmpty()) slot.setByPlayer(ItemStack.EMPTY);
         else slot.setChanged();

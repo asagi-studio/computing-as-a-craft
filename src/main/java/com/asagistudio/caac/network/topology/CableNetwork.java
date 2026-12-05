@@ -48,7 +48,15 @@ public final class CableNetwork {
      * Scans the network that contains the cable at {@code first}, through cables of the same kind. A device carries
      * the network on from one face to the others of the same NIC, as if it were part of the cable.
      */
-    public static CableNetwork scan(Level level, BlockPos first) {
+    public static CableNetwork scan(Level level, BlockPos first) { return scan(level, first, true); }
+
+    /**
+     * The routers on the network at {@code first} and their subnets, without asking devices for their addresses:
+     * what a device needs to decide on which of its LANs its address belongs.
+     */
+    public static CableNetwork routersAt(Level level, BlockPos first) { return scan(level, first, false); }
+
+    private static CableNetwork scan(Level level, BlockPos first, boolean addresses) {
         CableNetwork network = new CableNetwork();
         if (!level.hasChunkAt(first) || !(level.getBlockState(first).getBlock() instanceof LanCableBlock)) return network;
         Block cableBlock = level.getBlockState(first).getBlock();
@@ -77,13 +85,27 @@ public final class CableNetwork {
                     if (device instanceof RouterBlockEntity router)
                         router.routerInterface(side).ifPresent(face ->
                                 network.gateways.add(new Gateway(router, side, face.subnet(), face.address())));
-                    device.address(side).ifPresent(ip ->
-                        network.byAddress.computeIfAbsent(ip, ignored -> new ArrayList<>()).add(port));
                 }
             }
         }
         network.cables = visited.size();
+        if (!addresses) return network;
+        // Addresses last: a device may hold its address only on the LAN whose router subnet takes it (a generator).
+        for (var port : network.ports) {
+            port.device().addressOn(port.face(), network).ifPresent(ip -> {
+                network.portAddress.put(port, ip);
+                network.byAddress.computeIfAbsent(ip, ignored -> new ArrayList<>()).add(port);
+            });
+        }
         return network;
+    }
+
+    private final Map<Port, Ipv4Address> portAddress = new HashMap<>();
+    /** The address {@code port} holds on this LAN. */
+    public Optional<Ipv4Address> addressOf(Port port) { return Optional.ofNullable(portAddress.get(port)); }
+    /** The subnet of this LAN's one configured router NIC, or empty when it has none or several. */
+    public Optional<Ipv4Subnet> subnet() {
+        return gateways.size() == 1 ? Optional.of(gateways.getFirst().subnet()) : Optional.empty();
     }
 
     public List<Port> owners(Ipv4Address ip) { return byAddress.getOrDefault(ip, List.of()); }

@@ -15,7 +15,10 @@ import net.minecraft.network.FriendlyByteBuf;
  * whose two NICs (LAN and fiber) are listed under their {@link com.asagistudio.caac.network.topology.CableKind#key() key} faces.
  */
 public record DeviceReport(String block, BlockPos pos, boolean perFace, List<Face> faces, List<LanReport> lans,
-                           List<RouteCheck> routes) {
+                           List<RouteCheck> routes, Optional<LanReport.NodePower> power) {
+    public DeviceReport(String block, BlockPos pos, boolean perFace, List<Face> faces, List<LanReport> lans, List<RouteCheck> routes) {
+        this(block, pos, perFace, faces, lans, routes, Optional.empty());
+    }
     /** {@code lan} indexes {@link DeviceReport#lans()} when the NIC is cabled, and is -1 otherwise. */
     public record Face(Direction face, Optional<Ipv4Address> address, int lan) {}
     /** A static route and the {@code caac.*} problem that stops its next hop, or an empty problem when it works. */
@@ -45,6 +48,7 @@ public record DeviceReport(String block, BlockPos pos, boolean perFace, List<Fac
             buf.writeUtf(route.nextHop());
             buf.writeUtf(route.problem());
         }
+        LanReport.NodePower.write(buf, report.power);
     }
 
     public static DeviceReport read(FriendlyByteBuf buf) {
@@ -61,6 +65,6 @@ public record DeviceReport(String block, BlockPos pos, boolean perFace, List<Fac
         }
         var routes = new ArrayList<RouteCheck>();
         for (int i = 0, n = LanReport.count(buf, 64); i < n; i++) routes.add(new RouteCheck(buf.readUtf(), buf.readUtf(), buf.readUtf()));
-        return new DeviceReport(block, pos, perFace, faces, lans, routes);
+        return new DeviceReport(block, pos, perFace, faces, lans, routes, LanReport.NodePower.read(buf));
     }
 }
