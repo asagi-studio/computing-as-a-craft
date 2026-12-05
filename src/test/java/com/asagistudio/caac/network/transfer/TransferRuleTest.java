@@ -84,4 +84,12 @@ public final class TransferRuleTest {
         assertFalse(TransferStatus.FULL.fine());
         assertTrue(TransferStatus.SENDING.fine());
     }
+
+    @Test
+    public void aConsumerTakesOnlyWhatItsDestinationCanTakeNow() {
+        assertTrue(TransferRule.consumerTakes(true));
+        assertFalse("a full destination, an exporter too, keeps the event in the topic", TransferRule.consumerTakes(false));
+        // A transporter or importer still sends to an exporter without asking: the exporter drops what overflows.
+        assertEquals(TransferRule.Outcome.SEND, TransferRule.decide(false, false));
+    }
 }

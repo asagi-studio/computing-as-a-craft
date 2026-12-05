@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:queue_exporter_full",
+  "max_ticks": 600,
+  "structure": "minecraft:empty"
+}

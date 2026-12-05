@@ -135,4 +135,40 @@ public final class QueueGameTest {
                 })
                 .thenSucceed();
     }
+
+    /**
+     * A consumer takes an event only when its destination can take the item: an exporter whose buffer is full, on a
+     * full chest, holds the events in the CraftMQ and drops nothing.
+     */
+    public static void exporterFullWaits(GameTestHelper test) {
+        var bench = new TransportBench(test, 4);
+        var a = bench.pc(1, true, "192.168.1.10", new ItemStack(ModItems.CRAFTMQ_CARD.get()), new ItemStack(ModItems.CONSUMER_CARD.get()),
+                new ItemStack(ModItems.CARD.get()));
+        var exporter = bench.exporter(3, "192.168.1.21", Blocks.CHEST);
+        var chest = test.getBlockEntity(bench.behind(3), ChestBlockEntity.class);
+        for (int i = 0; i < chest.getContainerSize(); i++) chest.setItem(i, new ItemStack(Items.STONE, 64));
+        for (int i = 0; i < exporter.buffer().getContainerSize(); i++) exporter.buffer().setItem(i, new ItemStack(Items.COBBLESTONE, 64));
+        var queue = a.queue(0);
+        for (int i = 0; i < 5; i++) queue.receiver.offer(new ItemStack(Items.COBBLESTONE));
+        for (int i = 0; i < 3; i++) queue.receiver.offer(new ItemStack(Items.IRON_INGOT));
+        var consumer = a.consumer(1);
+        consumer.setSource(Endpoint.of(ip("192.168.1.10"), 0));
+        consumer.routeItems().setItem(0, new ItemStack(Items.COBBLESTONE));
+        consumer.setDestination(0, Endpoint.of(ip("192.168.1.21"), 0));
+        consumer.routeItems().setItem(1, new ItemStack(Items.IRON_INGOT));
+        consumer.setDestination(1, Endpoint.of(ip("192.168.1.10"), 2));
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(TransportBench.lit(a, exporter), "Everything runs"))
+                .thenWaitUntil(() -> test.assertTrue(count(a.storage(2), Items.IRON_INGOT) == 3, "The other route goes on"))
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    test.assertTrue(queue.topic().size() == 5, "The cobblestone events stay in the CraftMQ (lag 5): " + queue.topic().size());
+                    test.assertTrue(exporter.dropped() == 0, "Nothing overflows: " + exporter.dropped());
+                    test.assertTrue(consumer.routeStatus(0) == TransferStatus.FULL, "Route 1 says full: " + consumer.routeStatus(0));
+                    chest.clearContent();
+                })
+                .thenWaitUntil(() -> test.assertTrue(queue.topic().isEmpty(), "With room the events go on"))
+                .thenExecute(() -> test.assertTrue(exporter.dropped() == 0, "Still nothing dropped"))
+                .thenSucceed();
+    }
 }

@@ -6,6 +6,7 @@ import com.asagistudio.caac.network.service.Service;
 import com.asagistudio.caac.network.transfer.Endpoint;
 import com.asagistudio.caac.network.transfer.ItemTransfer;
 import com.asagistudio.caac.network.transfer.Pacer;
+import com.asagistudio.caac.network.transfer.TransferRule;
 import com.asagistudio.caac.network.transfer.TransferSettings;
 import com.asagistudio.caac.network.transfer.TransferStatus;
 import java.util.ArrayList;
@@ -80,7 +81,7 @@ public final class QueueConsumer {
             targets[route] = target;
             if (target.problem() != null) { routeStatus[route] = target.problem(); return false; }
             var item = routes.get(route).orElseThrow().toStack(1);
-            boolean room = !target.receiver().keepsData() || target.receiver().hasRoom(item);
+            boolean room = TransferRule.consumerTakes(target.receiver().hasRoom(item));
             routeStatus[route] = room ? TransferStatus.SENDING : TransferStatus.FULL;
             return room;
         });

@@ -27,4 +27,10 @@ public final class TransferRule {
     }
     /** Whether the filter stops everything: only the filter's items are to go, and it names none. */
     public static boolean filterEmptyStops(FilterMode mode, boolean filterEmpty) { return mode == FilterMode.LISTED && filterEmpty; }
+
+    /**
+     * Whether a consumer takes the next event out of its CraftMQ for a destination. Unlike a transporter, it asks every
+     * destination, an exporter too, whether it can take the item now; when it cannot, the event stays in the topic.
+     */
+    public static boolean consumerTakes(boolean destinationHasRoom) { return destinationHasRoom; }
 }
