@@ -19,20 +19,29 @@ public final class TerminalBlock extends NetworkDeviceBlock {
 
     public TerminalBlock(Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(BlockStateProperties.FACING, Direction.NORTH));
+        registerDefaultState(com.asagistudio.caac.block.CableSides.none(defaultBlockState().setValue(BlockStateProperties.FACING, Direction.NORTH)));
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
         builder.add(BlockStateProperties.FACING);
+        com.asagistudio.caac.block.CableSides.add(builder);
     }
     @Override public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(BlockStateProperties.FACING, context.getClickedFace());
+        return com.asagistudio.caac.block.CableSides.all(defaultBlockState().setValue(BlockStateProperties.FACING, context.getClickedFace()),
+                context.getLevel(), context.getClickedPos());
     }
     @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPES.get(state.getValue(BlockStateProperties.FACING));
     }
     @Override protected BlockState rotate(BlockState state, Rotation rotation) {
-        return state.setValue(BlockStateProperties.FACING, rotation.rotate(state.getValue(BlockStateProperties.FACING)));
+        return com.asagistudio.caac.block.CableSides.rotate(state,
+                state.setValue(BlockStateProperties.FACING, rotation.rotate(state.getValue(BlockStateProperties.FACING))), rotation);
+    }
+    /** A cable plugged in or pulled out beside it: the model draws the cable on up to the device, or stops drawing it. */
+    @Override protected BlockState updateShape(BlockState state, net.minecraft.world.level.LevelReader level,
+            net.minecraft.world.level.ScheduledTickAccess ticks, BlockPos pos, Direction face, BlockPos neighbor, BlockState other,
+            net.minecraft.util.RandomSource random) {
+        return com.asagistudio.caac.block.CableSides.side(super.updateShape(state, level, ticks, pos, face, neighbor, other, random), face, other);
     }
     @Override protected BlockState mirror(BlockState state, Mirror mirror) {
         return rotate(state, mirror.getRotation(state.getValue(BlockStateProperties.FACING)));

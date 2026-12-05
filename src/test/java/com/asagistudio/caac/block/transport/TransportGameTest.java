@@ -377,4 +377,29 @@ public final class TransportGameTest {
                 })
                 .thenSucceed();
     }
+
+    /**
+     * An importer and a terminal draw the LAN cables plugged into them on up to their body: the faces with a LAN cable
+     * beside them turn on, others (the block behind, a fiber optic cable, nothing) stay off, and a pulled cable turns off.
+     */
+    public static void cablesReachSmallDevices(GameTestHelper test) {
+        for (var block : java.util.List.of(ModBlocks.IMPORTER.get(), ModBlocks.TERMINAL.get())) {
+            int y = block == ModBlocks.IMPORTER.get() ? 1 : 3;
+            var pos = new BlockPos(1, y, 1);
+            test.setBlock(pos.east(), Blocks.STONE);
+            test.setBlock(pos, block.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING, Direction.WEST));
+            test.setBlock(pos.west(), ModBlocks.CABLE.get());
+            test.setBlock(pos.south(), ModBlocks.CABLE.get());
+            test.setBlock(pos.north(), ModBlocks.FIBER_CABLE.get());
+            var state = test.getBlockState(pos);
+            var sides = com.asagistudio.caac.block.CableSides.SIDES;
+            test.assertTrue(state.getValue(sides.get(Direction.WEST)) && state.getValue(sides.get(Direction.SOUTH)),
+                    block.getName().getString() + ": the cables in front and at the side reach it");
+            test.assertFalse(state.getValue(sides.get(Direction.EAST)) || state.getValue(sides.get(Direction.NORTH))
+                    || state.getValue(sides.get(Direction.UP)), block.getName().getString() + ": no cable drawn to the block behind or a fiber cable");
+            test.setBlock(pos.south(), Blocks.AIR);
+            test.assertFalse(test.getBlockState(pos).getValue(sides.get(Direction.SOUTH)), block.getName().getString() + ": a pulled cable is not drawn");
+        }
+        test.succeed();
+    }
 }

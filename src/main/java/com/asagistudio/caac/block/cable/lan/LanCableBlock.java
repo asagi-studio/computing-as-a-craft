@@ -60,7 +60,7 @@ public class LanCableBlock extends Block implements EntityBlock {
     @Override public CableConnections newBlockEntity(BlockPos pos, BlockState state) { return new CableConnections(pos, state); }
     @Override protected MapCodec<? extends LanCableBlock> codec() { return CODEC; }
     /** Whether this cable plugs into {@code neighbor}: a LAN cable plugs into every CaaC device. */
-    protected boolean attaches(BlockState neighbor) { return neighbor.getBlock() instanceof NetworkDeviceBlock; }
+    public boolean attaches(BlockState neighbor) { return neighbor.getBlock() instanceof NetworkDeviceBlock; }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         ENDS.values().forEach(p -> builder.add(p));
     }

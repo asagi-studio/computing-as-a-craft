@@ -13,5 +13,5 @@ public final class FiberCableBlock extends LanCableBlock {
     private static final MapCodec<FiberCableBlock> CODEC = simpleCodec(FiberCableBlock::new);
     public FiberCableBlock(Properties properties) { super(properties); }
     @Override protected MapCodec<FiberCableBlock> codec() { return CODEC; }
-    @Override protected boolean attaches(BlockState neighbor) { return neighbor.getBlock() instanceof BasicRouterBlock; }
+    @Override public boolean attaches(BlockState neighbor) { return neighbor.getBlock() instanceof BasicRouterBlock; }
 }

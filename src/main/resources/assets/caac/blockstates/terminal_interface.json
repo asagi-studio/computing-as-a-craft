@@ -1,50 +1,597 @@
 {
-  "variants": {
-    "facing=north,lit=false": {
-      "model": "caac:block/terminal_interface_off"
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "caac:block/terminal_interface_off"
+      }
     },
-    "facing=north,lit=true": {
-      "model": "caac:block/terminal_interface"
+    {
+      "when": {
+        "facing": "north",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "caac:block/terminal_interface"
+      }
     },
-    "facing=south,lit=false": {
-      "model": "caac:block/terminal_interface_off",
-      "y": 180
+    {
+      "when": {
+        "facing": "south",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "caac:block/terminal_interface_off",
+        "y": 180
+      }
     },
-    "facing=south,lit=true": {
-      "model": "caac:block/terminal_interface",
-      "y": 180
+    {
+      "when": {
+        "facing": "south",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "caac:block/terminal_interface",
+        "y": 180
+      }
     },
-    "facing=west,lit=false": {
-      "model": "caac:block/terminal_interface_off",
-      "y": 270
+    {
+      "when": {
+        "facing": "west",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "caac:block/terminal_interface_off",
+        "y": 270
+      }
     },
-    "facing=west,lit=true": {
-      "model": "caac:block/terminal_interface",
-      "y": 270
+    {
+      "when": {
+        "facing": "west",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "caac:block/terminal_interface",
+        "y": 270
+      }
     },
-    "facing=east,lit=false": {
-      "model": "caac:block/terminal_interface_off",
-      "y": 90
+    {
+      "when": {
+        "facing": "east",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "caac:block/terminal_interface_off",
+        "y": 90
+      }
     },
-    "facing=east,lit=true": {
-      "model": "caac:block/terminal_interface",
-      "y": 90
+    {
+      "when": {
+        "facing": "east",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "caac:block/terminal_interface",
+        "y": 90
+      }
     },
-    "facing=up,lit=false": {
-      "model": "caac:block/terminal_interface_off",
-      "x": 270
+    {
+      "when": {
+        "facing": "up",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "caac:block/terminal_interface_off",
+        "x": 270
+      }
     },
-    "facing=up,lit=true": {
-      "model": "caac:block/terminal_interface",
-      "x": 270
+    {
+      "when": {
+        "facing": "up",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "caac:block/terminal_interface",
+        "x": 270
+      }
     },
-    "facing=down,lit=false": {
-      "model": "caac:block/terminal_interface_off",
-      "x": 90
+    {
+      "when": {
+        "facing": "down",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "caac:block/terminal_interface_off",
+        "x": 90
+      }
     },
-    "facing=down,lit=true": {
-      "model": "caac:block/terminal_interface",
-      "x": 90
+    {
+      "when": {
+        "facing": "down",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "caac:block/terminal_interface",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "north"
+          },
+          {
+            "cable_north": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_north"
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "north"
+          },
+          {
+            "cable_west": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_west"
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "north"
+          },
+          {
+            "cable_east": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_east"
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "north"
+          },
+          {
+            "cable_up": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_up"
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "north"
+          },
+          {
+            "cable_down": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_down"
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "south"
+          },
+          {
+            "cable_south": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_north",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "south"
+          },
+          {
+            "cable_east": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_west",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "south"
+          },
+          {
+            "cable_west": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_east",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "south"
+          },
+          {
+            "cable_up": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_up",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "south"
+          },
+          {
+            "cable_down": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_down",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "west"
+          },
+          {
+            "cable_west": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_north",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "west"
+          },
+          {
+            "cable_south": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_west",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "west"
+          },
+          {
+            "cable_north": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_east",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "west"
+          },
+          {
+            "cable_up": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_up",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "west"
+          },
+          {
+            "cable_down": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_down",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "east"
+          },
+          {
+            "cable_east": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_north",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "east"
+          },
+          {
+            "cable_north": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_west",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "east"
+          },
+          {
+            "cable_south": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_east",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "east"
+          },
+          {
+            "cable_up": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_up",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "east"
+          },
+          {
+            "cable_down": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_down",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "up"
+          },
+          {
+            "cable_up": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_north",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "up"
+          },
+          {
+            "cable_west": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_west",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "up"
+          },
+          {
+            "cable_east": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_east",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "up"
+          },
+          {
+            "cable_south": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_up",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "up"
+          },
+          {
+            "cable_north": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_down",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "down"
+          },
+          {
+            "cable_down": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_north",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "down"
+          },
+          {
+            "cable_west": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_west",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "down"
+          },
+          {
+            "cable_east": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_east",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "down"
+          },
+          {
+            "cable_north": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_up",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "down"
+          },
+          {
+            "cable_south": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/terminal_cable_down",
+        "x": 90
+      }
     }
-  }
+  ]
 }
