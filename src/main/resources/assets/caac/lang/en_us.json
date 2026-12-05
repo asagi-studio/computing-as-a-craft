@@ -141,5 +141,16 @@
   "caac.invalid_gateway": "Enter the Simple Router's gateway (the subnet's first address, such as 192.168.0.1) and a prefix length from /0 to /30.",
   "caac.diag.nic": "IP: %s",
   "caac.diag.node_position": "at %s, %s, %s",
-  "caac.diag.choose_lan": "Choose the LAN to see its diagnosis."
+  "caac.diag.choose_lan": "Choose the LAN to see its diagnosis.",
+  "caac.devices": "%s devices",
+  "caac.lan": "LAN %s",
+  "caac.lan_no_router": "LAN without a router",
+  "caac.cards": "Application cards",
+  "caac.destination": "Destination",
+  "caac.target_ip": "IPv4",
+  "caac.target_service": "%s on port %s",
+  "caac.preview.network": "Network",
+  "caac.preview.devices": "Devices",
+  "caac.preview.broadcast": "Broadcast",
+  "caac.preview.incomplete": "Enter the gateway IP and prefix length."
 }

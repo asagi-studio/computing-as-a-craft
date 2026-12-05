@@ -9,7 +9,11 @@ import com.asagistudio.caac.network.address.*;
 import com.asagistudio.caac.network.diagnostics.Diagnostics;
 import com.asagistudio.caac.network.diagnostics.LanReport;
 import com.asagistudio.caac.network.diagnostics.Ping;
+import com.asagistudio.caac.menu.DeviceMenu;
+import com.asagistudio.caac.network.service.Service;
 import com.asagistudio.caac.network.topology.CableNetwork;
+import com.asagistudio.caac.network.topology.LanSummary;
+import java.util.Optional;
 import net.minecraft.core.*;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -71,6 +75,16 @@ public final class RouterGameTest {
         pc.card().setItem(0, new ItemStack(ModItems.CARD.get()));
         terminal.connect(player, east, ip("192.168.0.10"), 0);
         test.assertTrue(player.containerMenu instanceof ChestMenu && player.containerMenu.stillValid(player), "Application access");
+
+        var routerLan = LanSummary.of(router, Direction.UP);
+        test.assertTrue(routerLan.cabled() && routerLan.subnet().equals(lan) && routerLan.devices() == 2,
+                "The router's screen counts the PC and terminal on its LAN");
+        test.assertTrue(LanSummary.of(terminal, Direction.NORTH).subnet().equals(lan), "A host names its router's subnet");
+        var routerMenu = new DeviceMenu(1, player.getInventory(), router);
+        test.assertTrue(routerMenu.slots.isEmpty() && routerMenu.lanDevices() == 2, "A Simple Router's screen has no inventory");
+        var terminalMenu = new DeviceMenu(2, player.getInventory(), terminal);
+        test.assertTrue(terminalMenu.lanSubnet().equals(lan) && terminalMenu.targetService().equals(Optional.of(Service.STORAGE)),
+                "The terminal's screen shows the LAN and the application at its saved destination");
 
         router.configure(player, west, "192.168.0.0/31");
         test.assertTrue(router.subnet(west).equals(lan), "Invalid edits retain the previous subnet");

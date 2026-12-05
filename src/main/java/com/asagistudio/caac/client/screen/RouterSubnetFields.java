@@ -15,12 +15,9 @@ public record RouterSubnetFields(String address, String prefix) {
 
     /** The subnet the typed address and prefix fall in, and the first and last addresses devices may use there. */
     public record Preview(Ipv4Subnet subnet, Ipv4Address firstHost, Ipv4Address lastHost) {
-        /** The device range, with only the last octet shown when the subnet is /24 or narrower. */
-        public String hosts() {
-            if (subnet.prefix() < 24) return firstHost.equals(lastHost) ? firstHost.toString() : firstHost + "\uFF5E" + lastHost;
-            String first = "." + (firstHost.bits() & 255);
-            return firstHost.equals(lastHost) ? first : first + "\uFF5E." + (lastHost.bits() & 255);
-        }
+        /** The device range, as {@link Ipv4Subnet#hostRange()} writes it. */
+        public String hosts() { return subnet.hostRange(); }
+        public Ipv4Address broadcast() { return subnet.broadcastAddress(); }
     }
 
     /** What the fields describe so far, or empty while they are incomplete or out of range. */

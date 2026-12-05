@@ -51,8 +51,8 @@ public abstract class NetworkDeviceEntity extends BlockEntity {
         return initial;
     }
     public Optional<Container> applicationCards() { return Optional.empty(); }
-    protected int savedApplicationPort() { return 0; }
-    protected String savedTarget() { return ""; }
+    public int savedApplicationPort() { return 0; }
+    public String savedTarget() { return ""; }
 
     public void open(ServerPlayer player, Direction face) {
         openSettings(player, face);

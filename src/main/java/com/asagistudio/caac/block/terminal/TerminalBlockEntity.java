@@ -28,9 +28,9 @@ public final class TerminalBlockEntity extends NetworkDeviceEntity {
     private Optional<Ipv4Address> target = Optional.empty();
     private Direction targetFace;
     private int targetPort;
-    @Override protected int savedApplicationPort() { return targetPort; }
+    @Override public int savedApplicationPort() { return targetPort; }
     public TerminalBlockEntity(BlockPos pos, BlockState state) { super(ModBlocks.TERMINAL_ENTITY.get(), pos, state); }
-    @Override protected String savedTarget() { return target.map(Ipv4Address::toString).orElse(""); }
+    @Override public String savedTarget() { return target.map(Ipv4Address::toString).orElse(""); }
 
     /** The PC and application reached at an address and port, with the LAN where that address lives. */
     private record Resolution(PcBlockEntity pc, Service service, CableNetwork lan, String error, List<String> details) {}

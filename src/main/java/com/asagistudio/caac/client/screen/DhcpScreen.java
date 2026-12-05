@@ -12,7 +12,7 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /** Chooses which hosts of the router subnet the DHCP server leases: one checkbox per address, plus Select All. */
 final class DhcpScreen extends AbstractContainerScreen<DhcpMenu> {
-    private static final int TEXT = 0xff253537;
+    private static final int TEXT = CaacGui.TEXT;
     private DhcpScopeList list;
 
     DhcpScreen(DhcpMenu menu, Inventory inventory, Component title) {
@@ -25,7 +25,7 @@ final class DhcpScreen extends AbstractContainerScreen<DhcpMenu> {
                 minecraft.gameMode.handleInventoryButtonClick(menu.containerId, 0))
             .bounds(leftPos + imageWidth - 48, topPos + 3, 42, 14).build());
         menu.view().subnet().ifPresent(subnet -> {
-            addRenderableWidget(new SelectAllBox(leftPos + 8, topPos + 30, font, Component.translatable("caac.dhcp.select_all"),
+            addRenderableWidget(new SelectAllBox(leftPos + 8, topPos + 31, font, Component.translatable("caac.dhcp.select_all"),
                     () -> menu.scope().offersAll(subnet), this::toggleAll));
             list = addRenderableWidget(new DhcpScopeList(leftPos + 8, topPos + 52, imageWidth - 16, imageHeight - 60,
                     font, subnet, menu, this::toggle));
@@ -49,7 +49,8 @@ final class DhcpScreen extends AbstractContainerScreen<DhcpMenu> {
 
     @Override public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(g, mouseX, mouseY, partialTick);
-        g.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight, 0xffbdcbc9);
+        CaacGui.panel(g, leftPos, topPos, imageWidth, imageHeight);
+        if (list != null) CaacGui.inset(g, list.getX(), list.getY(), list.getRight(), list.getBottom());
     }
 
     @Override protected void extractLabels(GuiGraphicsExtractor g, int x, int y) {
@@ -64,8 +65,8 @@ final class DhcpScreen extends AbstractContainerScreen<DhcpMenu> {
             return;
         }
         var lan = subnet.get();
-        g.text(font, Component.translatable("caac.dhcp.subnet", lan.toString()), 8, 18, TEXT, false);
+        g.text(font, Component.translatable("caac.dhcp.subnet", lan.hostRange()), 8, 20, CaacGui.MUTED, false);
         var count = Component.translatable("caac.dhcp.count", Long.toString(menu.scope().offeredHosts(lan)), Long.toString(lan.hostCount()));
-        g.text(font, count, imageWidth - 8 - font.width(count), 35, TEXT, false);
+        g.text(font, count, imageWidth - 8 - font.width(count), 36, TEXT, false);
     }
 }
