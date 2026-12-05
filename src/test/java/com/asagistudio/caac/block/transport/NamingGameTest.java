@@ -153,17 +153,17 @@ public final class NamingGameTest {
         bench.pc(1, false, "192.168.1.10", new ItemStack(ModItems.DHCP_CARD.get()));
         var importer = bench.importer(3, "192.168.1.20", Blocks.CHEST);
         var chest = test.getBlockEntity(bench.behind(3), ChestBlockEntity.class);
-        // A second LAN along z = 7: its own router, DHCP server and storage named store.local.
-        for (int x = 0; x <= 3; x++) test.setBlock(new BlockPos(x, 1, 7), ModBlocks.CABLE.get());
-        test.setBlock(new BlockPos(0, 1, 8), ModBlocks.ROUTER.get());
-        var router = test.getBlockEntity(new BlockPos(0, 1, 8), RouterBlockEntity.class);
+        // A second LAN along z = 5, one block clear of the neighbouring test (tests sit 8 blocks apart): its own router, DHCP server and storage named store.local.
+        for (int x = 0; x <= 3; x++) test.setBlock(new BlockPos(x, 1, 5), ModBlocks.CABLE.get());
+        test.setBlock(new BlockPos(0, 1, 6), ModBlocks.ROUTER.get());
+        var router = test.getBlockEntity(new BlockPos(0, 1, 6), RouterBlockEntity.class);
         router.configure(bench.player, Direction.NORTH, "192.168.2.1/24");
         TestPower.charge(router);
         var other = Ipv4Subnet.parse("192.168.2.0/24").orElseThrow();
-        test.setBlock(new BlockPos(1, 1, 8), ModBlocks.PC.get());
-        test.setBlock(new BlockPos(2, 1, 8), ModBlocks.PC.get());
-        var dhcp = test.getBlockEntity(new BlockPos(1, 1, 8), PcBlockEntity.class);
-        var store = test.getBlockEntity(new BlockPos(2, 1, 8), PcBlockEntity.class);
+        test.setBlock(new BlockPos(1, 1, 6), ModBlocks.PC.get());
+        test.setBlock(new BlockPos(2, 1, 6), ModBlocks.PC.get());
+        var dhcp = test.getBlockEntity(new BlockPos(1, 1, 6), PcBlockEntity.class);
+        var store = test.getBlockEntity(new BlockPos(2, 1, 6), PcBlockEntity.class);
         dhcp.assign(bench.player, Direction.NORTH, Optional.of(ip("192.168.2.10")));
         store.assign(bench.player, Direction.NORTH, Optional.of(ip("192.168.2.11")));
         dhcp.card().setItem(0, new ItemStack(ModItems.DHCP_CARD.get()));
