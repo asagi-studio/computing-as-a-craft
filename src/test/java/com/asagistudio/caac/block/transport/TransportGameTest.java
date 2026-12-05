@@ -183,4 +183,52 @@ public final class TransportGameTest {
                 })
                 .thenSucceed();
     }
+
+    /** An importer sends to a Simple Generator, which runs no application: empty or with coal, nothing breaks. */
+    public static void importerToGenerator(GameTestHelper test) {
+        var bench = new TransportBench(test, 4);
+        var importer = bench.importer(2, "192.168.1.20", Blocks.CHEST);
+        var chest = test.getBlockEntity(bench.behind(2), ChestBlockEntity.class);
+        var generatorPos = new BlockPos(3, 1, 3);
+        test.setBlock(generatorPos, ModBlocks.GENERATOR.get());
+        var generator = test.getBlockEntity(generatorPos, GeneratorBlockEntity.class);
+        generator.assign(bench.player, Direction.NORTH, java.util.Optional.of(ip("192.168.1.40")));
+        importer.setTarget(bench.player, ip("192.168.1.40"), 0);
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(TransportBench.lit(importer), "The importer runs"))
+                .thenIdle(24)
+                .thenExecute(() -> {
+                    test.assertTrue(importer.status() == TransferStatus.IDLE && importer.statusService().isEmpty(),
+                            "Nothing to send, and a generator names no application: " + importer.status());
+                    chest.setItem(0, new ItemStack(Items.COAL));
+                })
+                .thenWaitUntil(() -> test.assertTrue(chest.isEmpty()
+                        && (generator.getItem(0).is(Items.COAL) || generator.core().burnLeft() > 0), "The coal reaches the fuel slot"))
+                .thenSucceed();
+    }
+
+    /** Cutting the cable stops an exporter at once, though its lamp may stay lit for a few seconds. */
+    public static void exporterCableCut(GameTestHelper test) {
+        var bench = new TransportBench(test, 4);
+        var exporter = bench.exporter(2, "192.168.1.21", Blocks.CHEST);
+        var chest = test.getBlockEntity(bench.behind(2), ChestBlockEntity.class);
+        int[] before = new int[1];
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(TransportBench.lit(exporter), "The exporter runs"))
+                .thenExecute(() -> {
+                    for (int i = 0; i < 9; i++) exporter.buffer().setItem(i, new ItemStack(Items.COBBLESTONE, 16));
+                })
+                .thenWaitUntil(() -> test.assertTrue(count(chest, Items.COBBLESTONE) >= 2, "With power it puts items in"))
+                .thenExecute(() -> {
+                    test.setBlock(new BlockPos(2, 1, TransportBench.CABLE_Z), Blocks.AIR);
+                    before[0] = count(chest, Items.COBBLESTONE);
+                })
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    test.assertTrue(count(chest, Items.COBBLESTONE) == before[0],
+                            "Nothing more goes in once the cable is cut: " + before[0] + " -> " + count(chest, Items.COBBLESTONE));
+                    test.assertTrue(exporter.status() == TransferStatus.NO_POWER, "No power: " + exporter.status());
+                })
+                .thenSucceed();
+    }
 }
