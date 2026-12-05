@@ -112,8 +112,9 @@ final class RoutesScreen extends AbstractContainerScreen<RoutesMenu> {
         g.text(font, Component.translatable("caac.routes.router_ip"), ROUTER_IP_X, 21, CaacGui.MUTED, false);
         int rowY = NIC_TOP + 2;
         for (var kind : CableKind.values()) {
-            var nic = menu.view().connected().stream().filter(c -> CableKind.ofKey(c.face()) == kind).findFirst();
-            CaacGui.lamp(g, LIST_LEFT + 4, rowY + 1, nic.isPresent() && nic.get().linked() ? CaacGui.LAMP_ON : CaacGui.LAMP_OFF);
+            // The lamp shows the cable and the columns show the address; either can be there without the other.
+            var nic = menu.view().nic(kind);
+            CaacGui.lamp(g, LIST_LEFT + 4, rowY + 1, menu.view().linked(kind) ? CaacGui.LAMP_ON : CaacGui.LAMP_OFF);
             g.text(font, CaacGui.nicName(kind.key()), LIST_LEFT + 13, rowY, PLAIN, false);
             if (nic.isPresent()) {
                 g.text(font, Component.literal(nic.get().iface().subnet().toString()), SUBNET_X, rowY, PLAIN, false);

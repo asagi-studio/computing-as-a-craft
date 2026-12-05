@@ -7,6 +7,7 @@ import com.asagistudio.caac.block.router.BasicRouterBlockEntity;
 import com.asagistudio.caac.block.router.RouterBlockEntity;
 import com.asagistudio.caac.block.terminal.TerminalBlockEntity;
 import com.asagistudio.caac.item.ModItems;
+import com.asagistudio.caac.menu.RoutesMenu;
 import com.asagistudio.caac.network.address.Ipv4Address;
 import com.asagistudio.caac.network.diagnostics.Diagnostics;
 import com.asagistudio.caac.network.diagnostics.Ping;
@@ -121,6 +122,10 @@ public final class RoutingGameTest {
         test.setBlock(lateRouterPos, ModBlocks.BASIC_ROUTER.get());
         test.setBlock(lateRouterPos.above(), ModBlocks.CABLE.get());
         var lateRouter = test.getBlockEntity(lateRouterPos, BasicRouterBlockEntity.class);
+        // The route table's lamp shows the cable and its columns the address, each without the other.
+        var cableOnly = RoutesMenu.view(lateRouter);
+        test.assertTrue(cableOnly.linked(CableKind.LAN) && cableOnly.nic(CableKind.LAN).isEmpty()
+                && !cableOnly.linked(CableKind.FIBER), "A cable with no address lights the LAN lamp only");
         lateRouter.configure(player, Direction.UP, "192.168.1.2/24");
         test.assertFalse(lateRouter.interfaces().isEmpty(), "Alone on its cable, the router takes the address");
         test.setBlock(bridgePos, ModBlocks.CABLE.get());
@@ -130,8 +135,11 @@ public final class RoutingGameTest {
         test.assertTrue("next_hop_lan".equals(overLan.error()), "Traffic stops at R1: " + overLan.error());
         r1.removeRoute(player, "172.22.0.0/16");
         test.setBlock(bridgePos, Blocks.AIR);
-        test.setBlock(lateRouterPos, Blocks.AIR);
         test.setBlock(lateRouterPos.above(), Blocks.AIR);
+        var addressOnly = RoutesMenu.view(lateRouter);
+        test.assertTrue(!addressOnly.linked(CableKind.LAN) && addressOnly.nic(CableKind.LAN).isPresent(),
+                "Unplugged, the LAN keeps its address with the lamp off");
+        test.setBlock(lateRouterPos, Blocks.AIR);
         var link = Diagnostics.lan(CableNetwork.scan(test.getLevel(), test.absolutePos(linkCable)));
         test.assertTrue(link.problems().isEmpty() && link.gateways().size() == 2
                 && link.gateways().stream().allMatch(gateway -> gateway.forwards()), "The link diagnoses clean");
