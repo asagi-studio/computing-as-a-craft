@@ -8,12 +8,15 @@ public final class Payloads {
     private Payloads() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        // 7: the tester's reports carry power. A client of another version is turned away when it connects.
-        var registrar = event.registrar("7");
+        // 8: application screens for item transport. A client of another version is turned away when it connects.
+        var registrar = event.registrar("8");
         registrar.playToServer(ConfigAction.TYPE, ConfigAction.CODEC, (packet, context) -> {
             if (context.player() instanceof ServerPlayer player) packet.apply(player);
         });
         registrar.playToServer(DhcpScopeEdit.TYPE, DhcpScopeEdit.CODEC, (packet, context) -> {
+            if (context.player() instanceof ServerPlayer player) packet.apply(player);
+        });
+        registrar.playToServer(AppEdit.TYPE, AppEdit.CODEC, (packet, context) -> {
             if (context.player() instanceof ServerPlayer player) packet.apply(player);
         });
         registrar.playToServer(RouteEdit.TYPE, RouteEdit.CODEC, (packet, context) -> {

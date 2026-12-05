@@ -56,16 +56,22 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         event.register(DeviceMenu.DHCP.get(), DhcpScreen::new);
         event.register(DeviceMenu.DIAGNOSTICS.get(), DiagnosticsScreen::new);
         event.register(DeviceMenu.ROUTES.get(), RoutesScreen::new);
+        event.register(DeviceMenu.TRANSPORTER.get(), TransporterScreen::new);
+        event.register(DeviceMenu.CRAFTMQ.get(), CraftMqScreen::new);
+        event.register(DeviceMenu.CONSUMER.get(), ConsumerScreen::new);
         event.register(DeviceMenu.TYPE.get(), DeviceScreen::new);
     }
     DeviceScreen(DeviceMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 214, height(menu));
-        inventoryLabelY = (menu.generator ? DeviceMenu.GENERATOR_INVENTORY_Y : DeviceMenu.inventoryY(menu.cardSlots, routerKind(menu))) - 12;
+        inventoryLabelY = (menu.generator ? DeviceMenu.GENERATOR_INVENTORY_Y : menu.exporter ? DeviceMenu.EXPORTER_INVENTORY_Y
+                : DeviceMenu.inventoryY(menu.cardSlots, routerKind(menu))) - 12;
     }
     private static int routerKind(DeviceMenu menu) { return menu.basicRouter ? 2 : menu.router ? 1 : 0; }
     private static int height(DeviceMenu menu) {
         if (menu.router) return menu.basicRouter ? 236 : 202;
         if (menu.generator) return DeviceMenu.GENERATOR_INVENTORY_Y + 78;
+        if (menu.importer) return IMPORTER_HEIGHT;
+        if (menu.exporter) return DeviceMenu.EXPORTER_INVENTORY_Y + 78;
         return DeviceMenu.inventoryY(menu.cardSlots, 0) + 80;
     }
     private boolean simpleRouter() { return menu.router && !menu.basicRouter; }
@@ -97,6 +103,12 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
             button(108, 32, 40, 18, "set", () -> send("set", address.getValue()));
             button(150, 32, 55, 18, "auto", () -> send("auto", ""));
         }
+        if (menu.importer) {
+            target = input(11, 91, 96, "target");
+            target.setValue(menu.target);
+            applicationPort = portInput(113, 91, menu.targetPort);
+            button(148, 90, 55, 18, "set", () -> send("send", target.getValue()));
+        }
         if (menu.terminal()) {
             target = input(11, 91, 96, "target");
             target.setValue(menu.target);
@@ -108,6 +120,13 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
             button(148, 110, 55, 14, "ping", () -> send("ping", target.getValue()));
         }
         showPort();
+    }
+    private EditBox portInput(int x, int y, int value) {
+        var box = addRenderableWidget(new EditBox(font, leftPos + x, topPos + y, 30, 16, Component.translatable("caac.app_port")));
+        box.setMaxLength(5);
+        box.setFilter(s -> s.matches("[0-9]*"));
+        box.setValue(Integer.toString(value));
+        return box;
     }
     private EditBox prefixInput(int x, int y, int w) {
         var box = addRenderableWidget(new EditBox(font, leftPos + x, topPos + y, w, 16, Component.translatable("caac.prefix_length")));
@@ -189,6 +208,11 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
                 int lit = Mth.ceil(menu.burn() / 1000F * 13) + 1;
                 g.blitSprite(RenderPipelines.GUI_TEXTURED, FLAME, 14, 14, 0, 14 - lit, x + 13, y + 82 + 14 - lit, 14, lit);
             }
+        } else if (menu.importer) {
+            CaacGui.well(g, x + 7, y + 66, x + 207, y + 126);
+            CaacGui.well(g, x + 7, y + 132, x + 207, y + IMPORTER_HEIGHT - 8);
+        } else if (menu.exporter) {
+            CaacGui.well(g, x + 7, y + 66, x + 207, y + 106);
         } else if (menu.terminal()) {
             CaacGui.well(g, x + 7, y + 66, x + 207, y + 126);
         } else if (menu.cardSlots > 0) {
@@ -204,7 +228,7 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
 
     @Override protected void extractLabels(GuiGraphicsExtractor g, int x, int y) {
         g.text(font, title, titleLabelX, titleLabelY, CaacGui.TEXT, false);
-        if (!menu.router) g.text(font, Component.translatable("container.inventory"), inventoryLabelX, inventoryLabelY, CaacGui.TEXT, false);
+        if (!menu.router && !menu.importer) g.text(font, Component.translatable("container.inventory"), inventoryLabelX, inventoryLabelY, CaacGui.TEXT, false);
         CaacGui.status(g, font, imageWidth - 8, statusLabel(), lastLink);
         if (menu.basicRouter) {
             nicLabels(g);
@@ -219,6 +243,8 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         g.text(font, Component.translatable("caac.ip"), 8, 22, CaacGui.TEXT, false);
         lanLabel().ifPresent(lan -> g.text(font, lan, 8, 54, CaacGui.MUTED, false));
         if (menu.terminal()) terminalLabels(g);
+        else if (menu.importer) importerLabels(g);
+        else if (menu.exporter) exporterLabels(g);
         else if (menu.generator) generatorLabels(g);
         else cardLabels(g);
     }
@@ -278,6 +304,41 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         if (saved) menu.targetService().ifPresent(service -> g.text(font,
                 Component.translatable("caac.target_service", serviceName(Optional.of(service)), Integer.toString(menu.targetPort)),
                 11, 112, CaacGui.MUTED, false));
+    }
+    private static final int IMPORTER_HEIGHT = 168;
+    /** The block a plate sticks to, by name, as this side of the game sees it. */
+    private Component attachedName() {
+        var level = minecraft.level;
+        var state = level == null ? null : level.getBlockState(menu.pos);
+        if (state == null || !state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING))
+            return Component.translatable("caac.transfer.nothing");
+        var attached = menu.pos.relative(state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING).getOpposite());
+        var block = level.getBlockState(attached);
+        return block.isAir() ? Component.translatable("caac.transfer.nothing") : block.getBlock().getName();
+    }
+    private void importerLabels(GuiGraphicsExtractor g) {
+        g.text(font, Component.translatable("caac.transfer.send_to"), 11, 70, CaacGui.TEXT, false);
+        g.text(font, Component.translatable("caac.target_ip"), 11, 81, CaacGui.MUTED, false);
+        g.text(font, Component.translatable("caac.app_port"), 113, 81, CaacGui.MUTED, false);
+        g.text(font, Component.literal(":"), 109, 95, CaacGui.TEXT, false);
+        // The application at the saved destination, while the fields still show it.
+        boolean saved = target.getValue().equals(menu.target) && applicationPort.getValue().equals(Integer.toString(menu.targetPort));
+        if (saved) menu.targetService().ifPresent(service -> TransferText.right(g, font, TransferText.service(Optional.of(service)), 203, 70, CaacGui.MUTED));
+        g.text(font, Component.translatable("caac.transfer.takes_from", attachedName()), 11, 112, CaacGui.TEXT, false);
+        var status = menu.transportStatus();
+        TransferText.lampLine(g, font, 11, 137, 192, TransferText.status(status, menu.transportService(),
+                com.asagistudio.caac.network.transfer.TransferSpeed.SIMPLE_MAX.perSecond()), status.fine());
+    }
+    private void exporterLabels(GuiGraphicsExtractor g) {
+        var ip = menu.address(menu.face).isEmpty() ? Component.translatable("caac.transfer.no_ip") : Component.literal(menu.address(menu.face));
+        g.text(font, Component.translatable("caac.transfer.receives_on", ip, "0"), 11, 70, CaacGui.TEXT, false);
+        g.text(font, Component.translatable("caac.transfer.puts_into", attachedName()), 11, 81, CaacGui.TEXT, false);
+        var status = menu.transportStatus();
+        var text = status == com.asagistudio.caac.network.transfer.TransferStatus.SENDING
+                ? Component.translatable("caac.transfer.status.putting") : TransferText.status(status, Optional.empty(), "");
+        TransferText.lampLine(g, font, 11, 93, 192, text, status.fine());
+        if (menu.dropped() > 0) g.text(font, Component.translatable("caac.transfer.overflow", number(menu.dropped())),
+                11, DeviceMenu.EXPORTER_BUFFER_Y + 21, CaacGui.LAMP_OFF_TEXT, false);
     }
     private void cardLabels(GuiGraphicsExtractor g) {
         g.text(font, Component.translatable("caac.cards"), 11, 70, CaacGui.TEXT, false);

@@ -1,0 +1,99 @@
+package com.asagistudio.caac.menu;
+
+import com.asagistudio.caac.application.QueueConsumer;
+import com.asagistudio.caac.block.computer.pc.PcBlockEntity;
+import com.asagistudio.caac.network.transfer.Endpoint;
+import com.asagistudio.caac.network.transfer.TransferSettings;
+import com.asagistudio.caac.network.transfer.TransferStatus;
+import java.util.OptionalInt;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.inventory.SimpleContainerData;
+
+/** A Simple Consumer seen through a terminal: the CraftMQ it reads, and its routes "item → address". */
+public final class ConsumerMenu extends AppMenu {
+    public static final int ROUTES_Y = 76, ROUTE_STEP = 22, INVENTORY_Y = 162;
+    private static final int ROUTES = TransferSettings.CONSUMER_ROUTES;
+    /** Status, source application, then per route: status and destination application. */
+    private static final int FIELDS = 2 + ROUTES * 2;
+    private final QueueConsumer consumer;
+    private final ContainerData data;
+    public final Endpoint source;
+    public final Endpoint[] destinations = new Endpoint[ROUTES];
+
+    ConsumerMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
+        this(id, inventory, null, null, readEndpoint(buf), readRoutes(buf), player -> true, player -> {});
+    }
+    private static Endpoint[] readRoutes(RegistryFriendlyByteBuf buf) {
+        var routes = new Endpoint[ROUTES];
+        for (int i = 0; i < ROUTES; i++) routes[i] = readEndpoint(buf);
+        return routes;
+    }
+    private ConsumerMenu(int id, Inventory inventory, PcBlockEntity pc, QueueConsumer consumer, Endpoint source, Endpoint[] destinations,
+                         Predicate<Player> reachable, Consumer<ServerPlayer> back) {
+        super(DeviceMenu.CONSUMER.get(), id, pc, reachable, back);
+        this.consumer = consumer;
+        this.source = source;
+        System.arraycopy(destinations, 0, this.destinations, 0, ROUTES);
+        Container items = consumer == null ? new SimpleContainer(ROUTES) : consumer.routeItems();
+        for (int i = 0; i < ROUTES; i++) addSlot(new GhostSlot(items, i, 12, ROUTES_Y + i * ROUTE_STEP));
+        playerInventory(inventory, INVENTORY_Y);
+        data = consumer == null ? new SimpleContainerData(FIELDS) : new ContainerData() {
+            private long second = Long.MIN_VALUE;
+            private final int[] apps = new int[ROUTES + 1];
+            @Override public int get(int index) {
+                long now = pc.getLevel().getGameTime() / 20;
+                if (now != second) {
+                    second = now;
+                    apps[0] = probe(consumer.source());
+                    for (int i = 0; i < ROUTES; i++) apps[i + 1] = probe(consumer.destination(i));
+                }
+                if (index == 0) return consumer.status().ordinal();
+                if (index == 1) return apps[0];
+                int route = (index - 2) / 2;
+                return (index - 2) % 2 == 0 ? consumer.routeStatus(route).ordinal() : apps[route + 1];
+            }
+            @Override public void set(int index, int value) {}
+            @Override public int getCount() { return FIELDS; }
+        };
+        addDataSlots(data);
+    }
+
+    public static OptionalInt open(ServerPlayer player, Component title, PcBlockEntity pc, int port,
+                                   Predicate<Player> reachable, Consumer<ServerPlayer> back) {
+        var consumer = pc.consumer(port);
+        var routes = new Endpoint[ROUTES];
+        for (int i = 0; i < ROUTES; i++) routes[i] = consumer.destination(i);
+        return player.openMenu(new SimpleMenuProvider((id, inventory, p) ->
+                new ConsumerMenu(id, inventory, pc, consumer, consumer.source(), routes, reachable, back), title), buf -> {
+            writeEndpoint(buf, consumer.source());
+            for (var route : routes) writeEndpoint(buf, route);
+        });
+    }
+
+    public TransferStatus status() { return TransferStatus.byOrdinal(data.get(0)); }
+    public int sourceApp() { return data.get(1); }
+    public TransferStatus routeStatus(int route) { return TransferStatus.byOrdinal(data.get(2 + route * 2)); }
+    public int routeApp(int route) { return data.get(3 + route * 2); }
+
+    @Override public void edit(ServerPlayer player, String action, String ip, int port) {
+        if (action.equals("source")) endpoint(player, ip, port).ifPresent(consumer::setSource);
+        else if (action.startsWith("route") && action.length() == 6) {
+            int route = action.charAt(5) - '0';
+            if (route < 0 || route >= ROUTES) return;
+            if (ip.isEmpty()) consumer.setDestination(route, Endpoint.NONE);
+            else endpoint(player, ip, port).ifPresent(endpoint -> consumer.setDestination(route, endpoint));
+        } else return;
+        pc.setChanged();
+    }
+    public QueueConsumer consumer() { return consumer; }
+}

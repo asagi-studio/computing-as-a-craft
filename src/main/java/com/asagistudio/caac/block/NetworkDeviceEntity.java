@@ -139,6 +139,11 @@ public abstract class NetworkDeviceEntity extends BlockEntity {
         for (Direction face : Direction.values()) if (connected(face)) return face;
         return initial;
     }
+    /**
+     * What takes items sent to this device at {@code port}, for a device that keeps items of its own but runs no
+     * applications (a generator's fuel). Devices with application ports answer through their applications instead.
+     */
+    public Optional<com.asagistudio.caac.network.transfer.ItemReceiver> itemReceiver(int port) { return Optional.empty(); }
     public Optional<Container> applicationCards() { return Optional.empty(); }
     public int savedApplicationPort() { return 0; }
     public String savedTarget() { return ""; }
@@ -155,6 +160,7 @@ public abstract class NetworkDeviceEntity extends BlockEntity {
             buf.writeEnum(face);
             buf.writeUtf(savedTarget());
             buf.writeVarInt(savedApplicationPort());
+            buf.writeBlockPos(getBlockPos());
         });
     }
 

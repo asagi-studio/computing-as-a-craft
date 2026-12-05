@@ -56,6 +56,8 @@ public record ConfigAction(int menu, Direction face, String action, String ip, i
                 terminal.connect(player, face, address.get(), applicationPort);
             if (action.equals("ping") && device instanceof TerminalBlockEntity terminal)
                 terminal.ping(player, face, address.get());
+            if (action.equals("send") && device instanceof com.asagistudio.caac.block.transport.importer.ItemImporterBlockEntity importer)
+                importer.setTarget(player, address.get(), applicationPort);
         }
     }
 }

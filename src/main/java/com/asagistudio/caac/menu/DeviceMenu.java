@@ -3,6 +3,11 @@ package com.asagistudio.caac.menu;
 import com.asagistudio.caac.block.router.BasicRouterBlockEntity;
 import com.asagistudio.caac.block.router.RouterBlockEntity;
 import com.asagistudio.caac.block.generator.GeneratorBlockEntity;
+import com.asagistudio.caac.block.transport.TransportPlateEntity;
+import com.asagistudio.caac.block.transport.exporter.ItemExporterBlockEntity;
+import com.asagistudio.caac.network.transfer.TransferSettings;
+import com.asagistudio.caac.network.transfer.TransferStatus;
+import net.minecraft.core.BlockPos;
 import com.asagistudio.caac.power.GeneratorCore;
 import com.asagistudio.caac.power.PowerSettings;
 import com.asagistudio.caac.CaaC;
@@ -36,6 +41,9 @@ public final class DeviceMenu extends AbstractContainerMenu {
     public static final Supplier<MenuType<DhcpMenu>> DHCP = MENUS.register("terminal_dhcp", () -> IMenuTypeExtension.create(DhcpMenu::new));
     public static final Supplier<MenuType<RoutesMenu>> ROUTES = MENUS.register("router_routes", () -> IMenuTypeExtension.create(RoutesMenu::new));
     public static final Supplier<MenuType<DiagnosticsMenu>> DIAGNOSTICS = MENUS.register("network_tester", () -> IMenuTypeExtension.create(DiagnosticsMenu::new));
+    public static final Supplier<MenuType<TransporterMenu>> TRANSPORTER = MENUS.register("terminal_transporter", () -> IMenuTypeExtension.create(TransporterMenu::new));
+    public static final Supplier<MenuType<CraftMqMenu>> CRAFTMQ = MENUS.register("terminal_craftmq", () -> IMenuTypeExtension.create(CraftMqMenu::new));
+    public static final Supplier<MenuType<ConsumerMenu>> CONSUMER = MENUS.register("terminal_consumer", () -> IMenuTypeExtension.create(ConsumerMenu::new));
     private static ChestMenu clientStorage(int id, Inventory inventory) {
         return new ChestMenu(STORAGE.get(), id, inventory, new SimpleContainer(54), 6);
     }
@@ -89,6 +97,10 @@ public final class DeviceMenu extends AbstractContainerMenu {
     public final boolean basicRouter;
     /** A generator has a fuel slot and a power well instead of application cards. */
     public final boolean generator;
+    /** A Simple Item Importer sends to an address and port; an Exporter shows its buffer and the player's inventory. */
+    public final boolean importer, exporter;
+    /** Where the device stands, so the screen can name the block a plate sticks to. */
+    public BlockPos pos = BlockPos.ZERO;
     /** The slots of the device itself, before the player's inventory: its cards, or a generator's fuel. */
     private final int ownSlots;
     public int targetPort;
@@ -100,6 +112,7 @@ public final class DeviceMenu extends AbstractContainerMenu {
         face = buf.readEnum(Direction.class);
         target = buf.readUtf();
         targetPort = buf.readVarInt();
+        pos = buf.readBlockPos();
     }
     public DeviceMenu(int id, Inventory inv, NetworkDeviceEntity device) {
         this(id, inv, device, device.applicationCards().map(Container::getContainerSize).orElse(0), device.menuKind());
@@ -111,6 +124,8 @@ public final class DeviceMenu extends AbstractContainerMenu {
         this.router = kind == 1 || kind == 2;
         this.basicRouter = kind == 2;
         this.generator = kind == 3;
+        this.importer = kind == 4;
+        this.exporter = kind == 5;
         this.cardSlots = cardSlots;
         int routerKind = router ? kind : 0;
         portData = device == null ? new SimpleContainerData(18) : new ContainerData() {
@@ -137,6 +152,20 @@ public final class DeviceMenu extends AbstractContainerMenu {
         addDataSlots(lanData);
         powerData = device == null ? new SimpleContainerData(POWER_FIELDS) : new PowerData(device);
         addDataSlots(powerData);
+        transportData = device == null ? new SimpleContainerData(TRANSPORT_FIELDS) : new TransportData(device);
+        addDataSlots(transportData);
+        if (device != null) pos = device.getBlockPos();
+        if (importer) {
+            ownSlots = 0;
+            return;
+        }
+        if (exporter) {
+            Container buffer = device == null ? new SimpleContainer(TransferSettings.BUFFER_SLOTS) : ((TransportPlateEntity) device).buffer();
+            for (int i = 0; i < TransferSettings.BUFFER_SLOTS; i++) addSlot(new Slot(buffer, i, 8 + i * 18 + 18, EXPORTER_BUFFER_Y));
+            ownSlots = TransferSettings.BUFFER_SLOTS;
+            addStandardInventorySlots(inv, 9, EXPORTER_INVENTORY_Y);
+            return;
+        }
         if (generator) {
             Container fuel = device == null ? new SimpleContainer(1) : (Container) device;
             addSlot(new Slot(fuel, 0, FUEL_X, FUEL_Y) {
@@ -213,7 +242,35 @@ public final class DeviceMenu extends AbstractContainerMenu {
         @Override public int getCount() { return LAN_FIELDS; }
     }
     /** A terminal has no card slots and one extra row for its destination and ping. */
-    public boolean terminal() { return !router && !generator && cardSlots == 0; }
+    public boolean terminal() { return !router && !generator && !importer && !exporter && cardSlots == 0; }
+
+    /** Where an exporter's buffer row is, and where the player's inventory starts below it. */
+    public static final int EXPORTER_BUFFER_Y = 112, EXPORTER_INVENTORY_Y = 160;
+    /** An importer's or exporter's state: the status, the application it names (ordinal + 1), and what dropped. */
+    private final ContainerData transportData;
+    private static final int TRANSPORT_FIELDS = 4;
+    public TransferStatus transportStatus() { return TransferStatus.byOrdinal(transportData.get(0)); }
+    public Optional<Service> transportService() {
+        int service = transportData.get(1) - 1;
+        return service < 0 || service >= Service.values().length ? Optional.empty() : Optional.of(Service.values()[service]);
+    }
+    public int dropped() { return (transportData.get(2) << 16) | (transportData.get(3) & 65535); }
+    private static final class TransportData implements ContainerData {
+        private final NetworkDeviceEntity device;
+        TransportData(NetworkDeviceEntity device) { this.device = device; }
+        @Override public int get(int index) {
+            if (!(device instanceof TransportPlateEntity plate)) return 0;
+            int dropped = plate instanceof ItemExporterBlockEntity exporter ? exporter.dropped() : 0;
+            return switch (index) {
+                case 0 -> plate.status().ordinal();
+                case 1 -> plate.statusService().map(s -> s.ordinal() + 1).orElse(0);
+                case 2 -> dropped >>> 16;
+                default -> dropped & 65535;
+            };
+        }
+        @Override public void set(int index, int value) {}
+        @Override public int getCount() { return TRANSPORT_FIELDS; }
+    }
 
     /** Where a generator's fuel slot is, and where its player inventory starts. */
     public static final int FUEL_X = 12, FUEL_Y = 99, GENERATOR_INVENTORY_Y = 140;

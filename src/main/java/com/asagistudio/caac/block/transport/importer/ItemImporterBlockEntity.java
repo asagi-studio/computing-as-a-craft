@@ -33,6 +33,14 @@ public final class ItemImporterBlockEntity extends TransportPlateEntity {
     @Override public String savedTarget() { return target.map(Ipv4Address::toString).orElse(""); }
     @Override public int savedApplicationPort() { return targetPort; }
     public Optional<Ipv4Address> target() { return target; }
+    /** Items sent here (port 0) join the buffer while it has room, and go on like any other. */
+    @Override public Optional<com.asagistudio.caac.network.transfer.ItemReceiver> itemReceiver(int port) {
+        if (port != 0) return Optional.empty();
+        return Optional.of(new com.asagistudio.caac.network.transfer.ItemReceiver() {
+            @Override public boolean hasRoom(ItemStack item) { return buffer.canAddItem(item); }
+            @Override public void receive(ItemStack item) { buffer.addItem(item); }
+        });
+    }
 
     /** Sets where the items go. */
     public void setTarget(ServerPlayer player, Ipv4Address destination, int port) {

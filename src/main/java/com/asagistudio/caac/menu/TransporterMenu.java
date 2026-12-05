@@ -1,0 +1,96 @@
+package com.asagistudio.caac.menu;
+
+import com.asagistudio.caac.application.DataTransporter;
+import com.asagistudio.caac.block.computer.pc.PcBlockEntity;
+import com.asagistudio.caac.network.transfer.Endpoint;
+import com.asagistudio.caac.network.transfer.TransferSettings;
+import com.asagistudio.caac.network.transfer.TransferSpeed;
+import com.asagistudio.caac.network.transfer.TransferStatus;
+import java.util.OptionalInt;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.inventory.SimpleContainerData;
+
+/** A Simple Data Transporter seen through a terminal: From, To, the filter, the speed and what it is doing. */
+public final class TransporterMenu extends AppMenu {
+    public static final int FILTER_Y = 104, INVENTORY_Y = 170;
+    private static final int FIELDS = 5;
+    private final DataTransporter transporter;
+    private final ContainerData data;
+    /** What the fields showed when the screen opened. */
+    public final Endpoint from, to;
+
+    TransporterMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
+        this(id, inventory, null, null, readEndpoint(buf), readEndpoint(buf), player -> true, player -> {});
+    }
+    private TransporterMenu(int id, Inventory inventory, PcBlockEntity pc, DataTransporter transporter, Endpoint from, Endpoint to,
+                            Predicate<Player> reachable, Consumer<ServerPlayer> back) {
+        super(DeviceMenu.TRANSPORTER.get(), id, pc, reachable, back);
+        this.transporter = transporter;
+        this.from = from;
+        this.to = to;
+        Container filter = transporter == null ? new SimpleContainer(TransferSettings.FILTER_SLOTS) : transporter.filter();
+        for (int i = 0; i < TransferSettings.FILTER_SLOTS; i++) addSlot(new GhostSlot(filter, i, 27 + i * 18, FILTER_Y));
+        playerInventory(inventory, INVENTORY_Y);
+        data = transporter == null ? new SimpleContainerData(FIELDS) : new ContainerData() {
+            private long second = Long.MIN_VALUE;
+            private int fromApp, toApp;
+            @Override public int get(int index) {
+                long now = pc.getLevel().getGameTime() / 20;
+                if (now != second) {
+                    second = now;
+                    fromApp = probe(transporter.from());
+                    toApp = probe(transporter.to());
+                }
+                return switch (index) {
+                    case 0 -> transporter.speed().ordinal();
+                    case 1 -> transporter.status().ordinal();
+                    case 2 -> transporter.statusService().map(s -> s.ordinal() + 1).orElse(0);
+                    case 3 -> fromApp;
+                    default -> toApp;
+                };
+            }
+            @Override public void set(int index, int value) {}
+            @Override public int getCount() { return FIELDS; }
+        };
+        addDataSlots(data);
+    }
+
+    public static OptionalInt open(ServerPlayer player, Component title, PcBlockEntity pc, int port,
+                                   Predicate<Player> reachable, Consumer<ServerPlayer> back) {
+        var transporter = pc.transporter(port);
+        return player.openMenu(new SimpleMenuProvider((id, inventory, p) ->
+                new TransporterMenu(id, inventory, pc, transporter, transporter.from(), transporter.to(), reachable, back), title), buf -> {
+            writeEndpoint(buf, transporter.from());
+            writeEndpoint(buf, transporter.to());
+        });
+    }
+
+    public TransferSpeed speed() { return TransferSpeed.byOrdinal(data.get(0)); }
+    public TransferStatus status() { return TransferStatus.byOrdinal(data.get(1)); }
+    public int statusService() { return data.get(2); }
+    public int fromApp() { return data.get(3); }
+    public int toApp() { return data.get(4); }
+
+    @Override public void edit(ServerPlayer player, String action, String ip, int port) {
+        switch (action) {
+            case "faster" -> transporter.setSpeed(transporter.speed().faster());
+            case "slower" -> transporter.setSpeed(transporter.speed().slower());
+            case "from" -> endpoint(player, ip, port).ifPresent(transporter::setFrom);
+            case "to" -> endpoint(player, ip, port).ifPresent(transporter::setTo);
+            default -> { return; }
+        }
+        pc.setChanged();
+    }
+    /** For tests: the transporter this menu edits. */
+    public DataTransporter transporter() { return transporter; }
+}

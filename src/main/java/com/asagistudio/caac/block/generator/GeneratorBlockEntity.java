@@ -173,6 +173,23 @@ public final class GeneratorBlockEntity extends NetworkDeviceEntity implements W
         core.drain(taken);
     }
 
+    /** Coal and charcoal sent over the network go into the fuel slot (port 0), while it has room; anything else is refused. */
+    @Override public Optional<com.asagistudio.caac.network.transfer.ItemReceiver> itemReceiver(int port) {
+        if (port != 0) return Optional.empty();
+        return Optional.of(new com.asagistudio.caac.network.transfer.ItemReceiver() {
+            @Override public boolean hasRoom(ItemStack item) {
+                var held = fuel.getFirst();
+                return isFuel(item) && (held.isEmpty() || ItemStack.isSameItemSameComponents(held, item) && held.getCount() < held.getMaxStackSize());
+            }
+            @Override public void receive(ItemStack item) {
+                var held = fuel.getFirst();
+                if (held.isEmpty()) fuel.set(0, item.copyWithCount(1));
+                else held.grow(1);
+                setChanged();
+            }
+        });
+    }
+
     // ---- Fuel slot: coal and charcoal only, from players and hoppers ----
 
     @Override public int getContainerSize() { return 1; }
