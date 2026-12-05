@@ -36,7 +36,7 @@ public final class TransportGameTest {
         var chest = test.getBlockEntity(bench.behind(2), ChestBlockEntity.class);
         chest.setItem(0, new ItemStack(Items.COBBLESTONE, 3));
         importer.buffer().setItem(0, new ItemStack(Items.DIAMOND));
-        test.assertTrue(importer.pipeSlots(true).size() == com.asagistudio.caac.network.transfer.TransferSettings.BUFFER_SLOTS, "Pipes see the importer's three buffer slots");
+        test.assertTrue(importer.pipeSlots(true).size() == com.asagistudio.caac.network.transfer.TransferSettings.BUFFER_SLOTS, "Pipes see the importer's one buffer slot");
         importer.setTarget(bench.player, ip("192.168.1.10"), 0);
         test.assertTrue(importer.savedTarget().equals("192.168.1.10") && importer.savedApplicationPort() == 0, "The destination is kept");
         test.startSequence()
@@ -348,7 +348,7 @@ public final class TransportGameTest {
         test.succeed();
     }
 
-    /** A plate saved with the old nine-slot buffer keeps three slots and drops the rest above itself: nothing is lost. */
+    /** A plate saved with the old nine-slot buffer keeps what fits its one slot and drops the rest above itself: nothing is lost. */
     public static void oldBufferLoads(GameTestHelper test) {
         var bench = new TransportBench(test, 4);
         var exporter = bench.exporter(2, "192.168.1.21", TransportBench.air());
@@ -367,12 +367,13 @@ public final class TransportGameTest {
         tag.put("buffer", buffer);
         exporter.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
                 net.minecraft.util.ProblemReporter.DISCARDING, registries, tag));
-        test.assertTrue(count(exporter.buffer(), Items.COBBLESTONE) == 192, "The first three slots stay");
+        test.assertTrue(count(exporter.buffer(), Items.COBBLESTONE) == 64, "The first slot stays");
         test.startSequence()
                 .thenWaitUntil(() -> {
-                    int diamonds = test.getEntities(EntityType.ITEM, new BlockPos(2, 2, 3), 1.5).stream()
-                            .filter(entity -> entity.getItem().is(Items.DIAMOND)).mapToInt(entity -> entity.getItem().getCount()).sum();
-                    test.assertTrue(diamonds == 12, "The other six slots drop above it: " + diamonds);
+                    var above = test.getEntities(EntityType.ITEM, new BlockPos(2, 2, 3), 1.5);
+                    int diamonds = above.stream().filter(entity -> entity.getItem().is(Items.DIAMOND)).mapToInt(entity -> entity.getItem().getCount()).sum();
+                    int cobblestone = above.stream().filter(entity -> entity.getItem().is(Items.COBBLESTONE)).mapToInt(entity -> entity.getItem().getCount()).sum();
+                    test.assertTrue(diamonds == 12 && cobblestone == 128, "The other eight slots drop above it: " + diamonds + " diamonds, " + cobblestone + " cobblestone");
                 })
                 .thenSucceed();
     }
