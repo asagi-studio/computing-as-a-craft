@@ -39,4 +39,20 @@ public final class DispatchTest {
         assertEquals(3, Dispatch.unrouted(topic, ROUTES));
         assertTrue(Dispatch.choose(List.of("gold", "dirt"), ROUTES, route -> true).isEmpty());
     }
+
+    @Test
+    public void unroutedCountsManyKindsAsTheSlowWayDoes() {
+        var topic = new Topic<String>(100_000);
+        var random = new java.util.Random(4);
+        for (int i = 0; i < 20_000; i++) topic.offer("item" + random.nextInt(500));
+        topic.take("item7");
+        topic.take("item300");
+        // The plain definition: every kind no route names, counted on its own.
+        int expected = 0;
+        for (var kind : topic.kinds()) if (Dispatch.routeOf(ROUTES, kind) < 0) expected += topic.count(kind);
+        assertEquals(expected, Dispatch.unrouted(topic, ROUTES));
+        var named = List.of(Optional.of("item1"), Optional.<String>empty(), Optional.of("item2"));
+        assertEquals(topic.size() - topic.count("item1") - topic.count("item2"), Dispatch.unrouted(topic, named));
+        assertEquals(topic.size(), Dispatch.unrouted(topic, List.of()));
+    }
 }

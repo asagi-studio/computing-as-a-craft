@@ -74,6 +74,9 @@ public final class Topic<K> {
         return false;
     }
 
+    /** The runs as they are, oldest first, without copying: for reading the whole topic in one pass. */
+    public List<Run<K>> view() { return java.util.Collections.unmodifiableList(runs); }
+
     /** The events as runs, oldest first, for saving and dropping. */
     public List<Run<K>> runs() { return List.copyOf(runs); }
 

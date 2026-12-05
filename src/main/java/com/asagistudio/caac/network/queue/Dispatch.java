@@ -36,10 +36,13 @@ public final class Dispatch {
         return Optional.empty();
     }
 
-    /** How many waiting events no route names: they stay in the topic. */
+    /**
+     * How many waiting events no route names: they stay in the topic. One pass over the runs, each checked against
+     * the few routes, so a topic of many kinds costs no more than its runs (a consumer counts this every move).
+     */
     public static <K> int unrouted(Topic<K> topic, List<Optional<K>> routes) {
         int count = 0;
-        for (var kind : topic.kinds()) if (routeOf(routes, kind) < 0) count += topic.count(kind);
+        for (var run : topic.view()) if (routeOf(routes, run.key()) < 0) count += run.count();
         return count;
     }
 }
