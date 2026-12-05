@@ -402,4 +402,53 @@ public final class TransportGameTest {
         }
         test.succeed();
     }
+
+    /**
+     * A terminal and an importer saved before they kept their cable faces load with none drawn; once loaded, they look
+     * at the cables beside them by themselves, with no cable placed again.
+     */
+    public static void cableSidesAfterLoading(GameTestHelper test) {
+        var sides = com.asagistudio.caac.block.CableSides.SIDES;
+        var places = new java.util.ArrayList<BlockPos>();
+        for (var block : java.util.List.of(ModBlocks.IMPORTER.get(), ModBlocks.TERMINAL.get())) {
+            var pos = new BlockPos(1, block == ModBlocks.IMPORTER.get() ? 1 : 3, 1);
+            test.setBlock(pos.east(), Blocks.STONE);
+            test.setBlock(pos.south(), ModBlocks.CABLE.get());
+            // As an old save loads it: the cable is there, the faces are not.
+            var old = block.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING, Direction.WEST);
+            test.setBlock(pos, old);
+            test.getLevel().setBlock(test.absolutePos(pos), com.asagistudio.caac.block.CableSides.none(old),
+                    net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE);
+            test.assertFalse(test.getBlockState(pos).getValue(sides.get(Direction.SOUTH)), "Loaded without the face");
+            places.add(pos);
+        }
+        test.succeedWhen(() -> {
+            for (var pos : places)
+                test.assertTrue(test.getBlockState(pos).getValue(sides.get(Direction.SOUTH)), "The cable is drawn again at " + pos);
+        });
+    }
+
+    /** Mirrored or turned in a structure, a terminal's and a plate's cable faces move with the block, at once. */
+    public static void cableSidesMirrorAndRotate(GameTestHelper test) {
+        var sides = com.asagistudio.caac.block.CableSides.SIDES;
+        var facing = net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
+        for (var block : java.util.List.of(ModBlocks.IMPORTER.get(), ModBlocks.EXPORTER.get(), ModBlocks.TERMINAL.get())) {
+            var state = block.defaultBlockState().setValue(facing, Direction.NORTH).setValue(sides.get(Direction.EAST), true);
+            for (var mirror : net.minecraft.world.level.block.Mirror.values()) {
+                var mirrored = state.mirror(mirror);
+                test.assertTrue(mirrored.getValue(facing) == mirror.mirror(Direction.NORTH), "Facing mirrored by " + mirror);
+                for (var face : Direction.values())
+                    test.assertTrue(mirrored.getValue(sides.get(face)) == (face == mirror.mirror(Direction.EAST)),
+                            block.getName().getString() + " mirrored by " + mirror + ": cable on " + face + " is " + mirrored.getValue(sides.get(face)));
+            }
+            for (var rotation : net.minecraft.world.level.block.Rotation.values()) {
+                var turned = state.rotate(rotation);
+                test.assertTrue(turned.getValue(facing) == rotation.rotate(Direction.NORTH), "Facing turned by " + rotation);
+                for (var face : Direction.values())
+                    test.assertTrue(turned.getValue(sides.get(face)) == (face == rotation.rotate(Direction.EAST)),
+                            block.getName().getString() + " turned by " + rotation + ": cable on " + face);
+            }
+        }
+        test.succeed();
+    }
 }

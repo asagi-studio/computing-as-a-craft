@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -39,6 +40,24 @@ public final class CableSides {
     public static BlockState side(BlockState state, Direction face, BlockState neighbor) {
         boolean cabled = neighbor.getBlock() instanceof LanCableBlock cable && cable.attaches(state);
         return state.setValue(SIDES.get(face), cabled);
+    }
+    /**
+     * {@code state} with the faces whose neighbours are loaded looked at again: for a block saved before the faces
+     * were kept, which loads with none, or one whose neighbours changed while it was unloaded.
+     */
+    public static BlockState loaded(BlockState state, LevelReader level, BlockPos pos) {
+        if (!state.hasProperty(SIDES.get(Direction.NORTH))) return state;
+        for (Direction face : Direction.values()) {
+            var next = pos.relative(face);
+            if (level.hasChunkAt(next)) state = side(state, face, level.getBlockState(next));
+        }
+        return state;
+    }
+    /** The faces reflected with the block: each face's cable moves to the face the mirror sends it to. */
+    public static BlockState mirror(BlockState original, BlockState mirrored, Mirror mirror) {
+        for (Direction face : Direction.values())
+            mirrored = mirrored.setValue(SIDES.get(mirror.mirror(face)), original.getValue(SIDES.get(face)));
+        return mirrored;
     }
     /** The faces turned with the block. */
     public static BlockState rotate(BlockState original, BlockState rotated, Rotation rotation) {

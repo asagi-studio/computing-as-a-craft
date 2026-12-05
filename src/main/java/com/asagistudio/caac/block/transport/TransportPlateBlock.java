@@ -53,6 +53,7 @@ public abstract class TransportPlateBlock extends NetworkDeviceBlock {
         return com.asagistudio.caac.block.CableSides.side(super.updateShape(state, level, ticks, pos, face, neighbor, other, random), face, other);
     }
     @Override protected BlockState mirror(BlockState state, Mirror mirror) {
-        return rotate(state, mirror.getRotation(state.getValue(BlockStateProperties.FACING)));
+        return com.asagistudio.caac.block.CableSides.mirror(state,
+                state.setValue(BlockStateProperties.FACING, mirror.mirror(state.getValue(BlockStateProperties.FACING))), mirror);
     }
 }
