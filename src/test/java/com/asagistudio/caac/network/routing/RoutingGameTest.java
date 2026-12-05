@@ -115,6 +115,23 @@ public final class RoutingGameTest {
         lanRouter.configure(player, Direction.SOUTH, "192.168.1.2/24");
         test.assertTrue(lanRouter.interfaces().isEmpty(), "A second router on a LAN is refused");
         test.setBlock(lanRouterPos, Blocks.AIR);
+        // A router configured on its own cable and joined to the LAN afterwards is still no next hop: routers forward over WAN only.
+        var bridgePos = pcPos.east().above();
+        var lateRouterPos = bridgePos.above();
+        test.setBlock(lateRouterPos, ModBlocks.BASIC_ROUTER.get());
+        test.setBlock(lateRouterPos.above(), ModBlocks.CABLE.get());
+        var lateRouter = test.getBlockEntity(lateRouterPos, BasicRouterBlockEntity.class);
+        lateRouter.configure(player, Direction.UP, "192.168.1.2/24");
+        test.assertFalse(lateRouter.interfaces().isEmpty(), "Alone on its cable, the router takes the address");
+        test.setBlock(bridgePos, ModBlocks.CABLE.get());
+        test.assertTrue(r1.addRoute(player, "172.22.0.0/16", "192.168.1.2"), "A LAN-side next hop can be entered");
+        test.assertTrue("next_hop_lan".equals(Routing.nextHop(r1, ip("192.168.1.2")).error()), "A router over LAN cable is no next hop");
+        var overLan = Ping.probe(terminal, Direction.EAST, ip("172.22.0.1"));
+        test.assertTrue("next_hop_lan".equals(overLan.error()), "Traffic stops at R1: " + overLan.error());
+        r1.removeRoute(player, "172.22.0.0/16");
+        test.setBlock(bridgePos, Blocks.AIR);
+        test.setBlock(lateRouterPos, Blocks.AIR);
+        test.setBlock(lateRouterPos.above(), Blocks.AIR);
         var link = Diagnostics.lan(CableNetwork.scan(test.getLevel(), test.absolutePos(linkCable)));
         test.assertTrue(link.problems().isEmpty() && link.gateways().size() == 2
                 && link.gateways().stream().allMatch(gateway -> gateway.forwards()), "The link diagnoses clean");

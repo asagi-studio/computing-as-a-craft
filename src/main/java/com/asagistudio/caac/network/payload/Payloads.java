@@ -8,7 +8,7 @@ public final class Payloads {
     private Payloads() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("5");
+        var registrar = event.registrar("6");
         registrar.playToServer(ConfigAction.TYPE, ConfigAction.CODEC, (packet, context) -> {
             if (context.player() instanceof ServerPlayer player) packet.apply(player);
         });

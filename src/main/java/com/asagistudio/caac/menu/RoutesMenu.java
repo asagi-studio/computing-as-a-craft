@@ -7,6 +7,7 @@ import com.asagistudio.caac.network.routing.RouteTable;
 import com.asagistudio.caac.network.routing.RouterInterface;
 import com.asagistudio.caac.network.routing.Routing;
 import com.asagistudio.caac.network.routing.StaticRoute;
+import com.asagistudio.caac.network.topology.CableKind;
 import io.netty.handler.codec.DecoderException;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,7 +29,8 @@ import net.minecraft.world.item.ItemStack;
  * router it names as next hop. Edits reopen the menu with the router's new table.
  */
 public final class RoutesMenu extends AbstractContainerMenu {
-    public record Connected(Direction face, RouterInterface iface) {}
+    /** {@code linked} is whether a cable of the NIC's kind is plugged in now; the saved address stays either way. */
+    public record Connected(Direction face, RouterInterface iface, boolean linked) {}
     /** {@code problem} is the {@code caac.*} key that stops the next hop, or empty when the next hop is a reachable Basic Router. */
     public record Entry(StaticRoute route, String problem) {}
     public record View(List<Connected> connected, List<Entry> routes) {
@@ -57,7 +59,8 @@ public final class RoutesMenu extends AbstractContainerMenu {
     /** Opens the table of {@code router}; Back runs {@code back}, and edits reopen the table from {@code face}. */
     public static OptionalInt open(ServerPlayer player, BasicRouterBlockEntity router, Direction face, Consumer<ServerPlayer> back) {
         var connected = new ArrayList<Connected>();
-        router.interfaces().forEach((side, iface) -> connected.add(new Connected(side, iface)));
+        router.interfaces().forEach((side, iface) ->
+                connected.add(new Connected(side, iface, router.cabledFace(CableKind.ofKey(side)).isPresent())));
         var entries = new ArrayList<Entry>();
         for (var route : router.routes().routes()) {
             var next = Routing.nextHop(router, route.nextHop());
@@ -91,6 +94,7 @@ public final class RoutesMenu extends AbstractContainerMenu {
             buf.writeEnum(connected.face());
             buf.writeInt(connected.iface().address().bits());
             writeSubnet(buf, connected.iface().subnet());
+            buf.writeBoolean(connected.linked());
         }
         buf.writeVarInt(view.routes().size());
         for (var entry : view.routes()) {
@@ -104,7 +108,8 @@ public final class RoutesMenu extends AbstractContainerMenu {
         for (int i = 0, n = count(buf, 6); i < n; i++) {
             var face = buf.readEnum(Direction.class);
             var address = new Ipv4Address(buf.readInt());
-            connected.add(new Connected(face, new RouterInterface(address, readSubnet(buf))));
+            var subnet = readSubnet(buf);
+            connected.add(new Connected(face, new RouterInterface(address, subnet), buf.readBoolean()));
         }
         var routes = new ArrayList<Entry>();
         for (int i = 0, n = count(buf, RouteTable.MAX_ROUTES); i < n; i++) {
