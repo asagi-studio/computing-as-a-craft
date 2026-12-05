@@ -152,10 +152,14 @@ public final class NamingGameTest {
                 .thenSucceed();
     }
 
-    /** A name given by the DHCP server of another LAN is not known on this one. */
+    /**
+     * A name given by the DHCP server of another LAN is not known on this one. A name counts only within its LAN, so
+     * this LAN may then give the same name to one of its own addresses, and each LAN finds its own.
+     */
     public static void otherLanName(GameTestHelper test) {
         var bench = new TransportBench(test, 4);
-        bench.pc(1, false, "192.168.1.10", new ItemStack(ModItems.DHCP_CARD.get()));
+        var here = bench.pc(1, false, "192.168.1.10", new ItemStack(ModItems.DHCP_CARD.get()));
+        var mine = bench.pc(2, false, "192.168.1.11", new ItemStack(ModItems.CARD.get()));
         var importer = bench.importer(3, "192.168.1.20", Blocks.CHEST);
         var chest = test.getBlockEntity(bench.behind(3), ChestBlockEntity.class);
         // A second LAN along z = 5, one block clear of the neighbouring test (tests sit 8 blocks apart): its own router, DHCP server and storage named store.local.
@@ -184,6 +188,13 @@ public final class NamingGameTest {
                     test.assertTrue(count(chest, Items.COAL) == 2 && store.storage(0).isEmpty(), "The coal stays in the chest");
                     var there = LanNames.resolve(CableNetwork.scan(store, Direction.NORTH), HostName.local("store").name());
                     test.assertTrue(ip("192.168.2.11").equals(there.address()), "The other LAN knows the name: " + there);
+                    name(here, "192.168.1.11", "store");
+                })
+                .thenWaitUntil(() -> test.assertTrue(count(mine.storage(0), Items.COAL) == 2, "store.local on this LAN takes the coal"))
+                .thenExecute(() -> {
+                    test.assertTrue(store.storage(0).isEmpty(), "Nothing goes to the other LAN's store.local");
+                    var there = LanNames.resolve(CableNetwork.scan(store, Direction.NORTH), HostName.local("store").name());
+                    test.assertTrue(ip("192.168.2.11").equals(there.address()), "The other LAN still finds its own: " + there);
                 })
                 .thenSucceed();
     }
