@@ -123,4 +123,8 @@ abstract class AppScreen<M extends AppMenu> extends AbstractContainerScreen<M> {
         decorate(g);
         for (var slot : menu.slots) CaacGui.slot(g, leftPos + slot.x, topPos + slot.y);
     }
+
+    @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        return CaacGui.typing(getFocused(), event) || super.keyPressed(event);
+    }
 }

@@ -129,4 +129,8 @@ final class DhcpScreen extends AbstractContainerScreen<DhcpMenu> {
         else CaacGui.fitted(g, font, Component.translatable("caac.name.hint", Integer.toString(HostName.MAX_LABEL)), NAME_X, NOTE_Y,
                 CaacGui.RIGHT - NAME_X, CaacGui.MUTED, mouse);
     }
+
+    @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        return CaacGui.typing(getFocused(), event) || super.keyPressed(event);
+    }
 }

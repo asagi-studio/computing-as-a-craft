@@ -453,4 +453,8 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     private static Component serviceName(Optional<Service> service) {
         return Component.translatable(service.map(s -> "caac.service." + s.name().toLowerCase(Locale.ROOT)).orElse("caac.service.none"));
     }
+
+    @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        return CaacGui.typing(getFocused(), event) || super.keyPressed(event);
+    }
 }
