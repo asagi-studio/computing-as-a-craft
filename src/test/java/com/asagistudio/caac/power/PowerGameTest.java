@@ -19,7 +19,7 @@ import net.minecraft.world.item.Items;
 
 /**
  * How power moves through the world: a Simple Generator feeds the routers on its LAN cables, a router runs its LAN
- * from its battery, stops when the battery is empty and runs again at 10 percent. Each test lays out its own row:
+ * from its battery, stops when the battery is empty and runs again at 1 percent. Each test lays out its own row:
  * generator, cable, router, cable, devices.
  */
 public final class PowerGameTest {
@@ -129,7 +129,7 @@ public final class PowerGameTest {
                 .thenSucceed();
     }
 
-    /** A stopped router waits for 10 percent of its battery and then runs at once, with no starting state. */
+    /** A stopped router waits for 1 percent of its battery and then runs at once, with no starting state. */
     public static void restart(GameTestHelper test) {
         var generator = generator(test, new BlockPos(0, 1, 2), 0);
         test.setBlock(new BlockPos(1, 1, 2), ModBlocks.CABLE.get());
@@ -142,15 +142,15 @@ public final class PowerGameTest {
         router.battery().load(level - 100, false);
         test.startSequence()
                 .thenExecuteAfter(PowerSettings.WINDOW, () -> {
-                    test.assertTrue(level == PowerSettings.SIMPLE_ROUTER_BATTERY / 10, "The restart level is 10 percent: " + level);
-                    test.assertFalse(router.running(), "Below 10 percent the router stays stopped");
+                    test.assertTrue(level == PowerSettings.SIMPLE_ROUTER_BATTERY / 100, "The restart level is 1 percent: " + level);
+                    test.assertFalse(router.running(), "Below 1 percent the router stays stopped");
                     test.assertTrue(router.battery().stored() == level - 100, "A stopped router and its LAN use nothing");
                     generator.setItem(0, new ItemStack(Items.COAL));
                 })
-                .thenWaitUntil(() -> test.assertTrue(router.running(), "The router runs again at 10 percent"))
+                .thenWaitUntil(() -> test.assertTrue(router.running(), "The router runs again at 1 percent"))
                 .thenExecute(() -> test.assertTrue(router.battery().stored() >= level
                         && router.battery().stored() < level + 2 * PowerSettings.GENERATOR_RATE,
-                        "It restarted as soon as it reached 10 percent: " + router.battery().stored()))
+                        "It restarted as soon as it reached 1 percent: " + router.battery().stored()))
                 .thenWaitUntil(() -> test.assertTrue(lit(test, new BlockPos(4, 1, 2)), "The terminal has power again"))
                 .thenSucceed();
     }
@@ -304,6 +304,30 @@ public final class PowerGameTest {
         var host = terminal.ping(player, Direction.WEST, Ipv4Address.parse("192.168.1.10").orElseThrow());
         test.assertTrue("router_stopped".equals(host.error()), "A real host address is told the router is stopped");
         test.succeed();
+    }
+
+    /**
+     * A PC saved lit keeps its lamp for a while after loading, until its routers have spoken. A stopped router it
+     * never heard from does not put it out; the last router it knew stopping does, at once.
+     */
+    public static void loadedLit(GameTestHelper test) {
+        var pcPos = new BlockPos(2, 1, 2);
+        test.setBlock(pcPos, ModBlocks.PC.get().defaultBlockState().setValue(NetworkDeviceBlock.LIT, true));
+        var pc = test.getBlockEntity(pcPos, com.asagistudio.caac.block.computer.pc.PcBlockEntity.class);
+        var running = test.absolutePos(new BlockPos(0, 1, 2));
+        var stopped = test.absolutePos(new BlockPos(4, 1, 2));
+        test.startSequence()
+                .thenExecuteAfter(1, () -> {
+                    test.assertTrue(lit(test, pcPos), "Just loaded, the PC shows what was saved");
+                    pc.powerNotice(stopped, false);
+                    test.assertTrue(lit(test, pcPos), "A stopped router it never heard from does not put it out");
+                    pc.powerNotice(running, true);
+                    pc.powerNotice(stopped, false);
+                    test.assertTrue(lit(test, pcPos), "Nor after a running router has spoken");
+                    pc.powerNotice(running, false);
+                    test.assertFalse(lit(test, pcPos), "The last router it knew stopping puts it out at once");
+                })
+                .thenSucceed();
     }
 
     /** Fiber carries data between Basic Routers but no power, and a WAN side uses none. */

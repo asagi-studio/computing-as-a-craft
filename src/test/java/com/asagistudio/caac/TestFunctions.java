@@ -39,6 +39,7 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "power_uneven_load"), PowerGameTest::unevenLoad);
             registry.register(Identifier.fromNamespaceAndPath("caac", "power_conflict_first"), PowerGameTest::conflictFirst);
             registry.register(Identifier.fromNamespaceAndPath("caac", "power_last_router_stops"), PowerGameTest::lastRouterStops);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "power_loaded_lit"), PowerGameTest::loadedLit);
             registry.register(Identifier.fromNamespaceAndPath("caac", "power_invalid_host_first"), PowerGameTest::invalidHostFirst);
             registry.register(Identifier.fromNamespaceAndPath("caac", "power_workflow"), PowerAcceptance::run);
         });

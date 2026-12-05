@@ -23,7 +23,7 @@ public final class PowerSettings {
     public static final int TERMINAL_USE = 1;
 
     /** A stopped router runs again once its battery holds this share of its capacity, in percent. */
-    public static final int RESTART_PERCENT = 10;
+    public static final int RESTART_PERCENT = 1;
     /** How many ticks a router averages what it receives over, and how often routers and devices look again at their LAN. */
     public static final int WINDOW = 20;
 }

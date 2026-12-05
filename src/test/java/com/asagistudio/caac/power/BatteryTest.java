@@ -13,17 +13,18 @@ public final class BatteryTest {
     }
 
     @Test
-    public void runsAgainAtTenPercent() {
+    public void runsAgainAtOnePercent() {
         var battery = new Battery(20_000);
-        assertEquals(2_000, battery.restartLevel());
-        battery.accept(1_999);
-        assertFalse("one short of 10%", battery.tick(2));
-        assertEquals("a stopped router uses nothing", 1_999, battery.stored());
+        assertEquals(200, battery.restartLevel());
+        assertEquals(500, new Battery(50_000).restartLevel());
+        battery.accept(199);
+        assertFalse("one short of 1%", battery.tick(2));
+        assertEquals("a stopped router uses nothing", 199, battery.stored());
         battery.accept(1);
-        assertTrue("10% restarts it", battery.tick(2));
-        assertEquals("restarting takes no tick of use", 2_000, battery.stored());
+        assertTrue("1% restarts it", battery.tick(2));
+        assertEquals("restarting takes no tick of use", 200, battery.stored());
         assertTrue(battery.tick(2));
-        assertEquals(1_998, battery.stored());
+        assertEquals(198, battery.stored());
     }
 
     @Test
@@ -45,8 +46,8 @@ public final class BatteryTest {
         assertEquals(1, battery.stored());
         assertFalse("1 FE cannot cover 4", battery.tick(4));
         assertEquals("a stopped router's battery is empty", 0, battery.stored());
-        battery.accept(1_500);
-        assertFalse("stays stopped below 10%, with no starting state", battery.tick(4));
+        battery.accept(150);
+        assertFalse("stays stopped below 1%, with no starting state", battery.tick(4));
     }
 
     @Test

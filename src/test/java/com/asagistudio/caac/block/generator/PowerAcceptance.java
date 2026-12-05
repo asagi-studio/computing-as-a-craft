@@ -23,7 +23,7 @@ import net.minecraft.world.item.Items;
 
 /**
  * A player builds a powered LAN: a router, a storage PC and a terminal, which do nothing until the player puts coal
- * in a Simple Generator cabled to the router. Once the router's battery reaches 10 percent the terminal opens the
+ * in a Simple Generator cabled to the router. Once the router's battery reaches 1 percent the terminal opens the
  * storage. When the fuel runs out and the battery empties, the router stops: ping names it, and the storage is out
  * of reach.
  */
@@ -90,9 +90,9 @@ public final class PowerAcceptance {
                 .thenExecuteAfter(2, () -> {
                     test.assertTrue(generator.state() == GeneratorCore.State.GENERATING, "The generator burns the coal");
                     test.assertTrue(generator.getItem(0).getCount() == 1, "It burns one coal at a time");
-                    test.assertFalse(router.running(), "The router waits for 10 percent before it runs");
+                    test.assertFalse(router.running(), "The router waits for 1 percent before it runs");
                 })
-                .thenWaitUntil(() -> test.assertTrue(router.running(), "The router runs at 10 percent"))
+                .thenWaitUntil(() -> test.assertTrue(router.running(), "The router runs at 1 percent"))
                 .thenWaitUntil(() -> test.assertTrue(lit(test, routerPos) && lit(test, pcPos) && lit(test, terminalPos)
                         && lit(test, generatorPos), "Router, PC, terminal and generator show they run"))
                 .thenExecute(() -> {
@@ -121,8 +121,8 @@ public final class PowerAcceptance {
                 })
                 .thenWaitUntil(() -> test.assertFalse(lit(test, routerPos) || lit(test, pcPos) || lit(test, terminalPos)
                         || lit(test, generatorPos), "Everything goes dark"))
-                .thenExecute(() -> test.assertTrue(router.battery().restartLevel() == PowerSettings.SIMPLE_ROUTER_BATTERY / 10,
-                        "It will run again at 10 percent"))
+                .thenExecute(() -> test.assertTrue(router.battery().restartLevel() == PowerSettings.SIMPLE_ROUTER_BATTERY / 100,
+                        "It will run again at 1 percent"))
                 .thenSucceed();
     }
 }

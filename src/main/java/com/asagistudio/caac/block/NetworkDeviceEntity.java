@@ -86,9 +86,8 @@ public abstract class NetworkDeviceEntity extends BlockEntity {
     public void powerNotice(BlockPos router, boolean running) {
         if (level == null || powerUse() <= 0) return;
         if (running) poweredBy.put(router.immutable(), level.getGameTime());
-        else {
-            poweredBy.remove(router);
-            // Whoever lit it before the save has now spoken, or another router has: the save no longer counts.
+        else if (poweredBy.remove(router) != null) {
+            // A router it knew has stopped: from now on only the routers it has heard from count, not the save.
             loadedUntil = Long.MIN_VALUE / 2;
         }
         setLit(powered());
