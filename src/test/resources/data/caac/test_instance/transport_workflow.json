@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:transport_workflow",
+  "max_ticks": 1500,
+  "structure": "minecraft:empty"
+}

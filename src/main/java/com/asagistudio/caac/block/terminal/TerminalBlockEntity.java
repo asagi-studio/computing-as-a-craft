@@ -5,6 +5,9 @@ import com.asagistudio.caac.menu.DeviceMenu;
 import com.asagistudio.caac.block.computer.pc.PcBlockEntity;
 import com.asagistudio.caac.network.address.Ipv4Address;
 import com.asagistudio.caac.menu.DhcpMenu;
+import com.asagistudio.caac.menu.TransporterMenu;
+import com.asagistudio.caac.menu.CraftMqMenu;
+import com.asagistudio.caac.menu.ConsumerMenu;
 import com.asagistudio.caac.network.diagnostics.Ping;
 import com.asagistudio.caac.network.service.Service;
 import com.asagistudio.caac.network.service.ServiceHost;
@@ -41,7 +44,7 @@ public final class TerminalBlockEntity extends NetworkDeviceEntity {
         if (located.error() != null) return new Resolution(null, null, null, located.error(), located.details());
         return located.host() instanceof PcBlockEntity pc
                 ? new Resolution(pc, located.service(), located.lan(), null, List.of())
-                : new Resolution(null, null, null, "unreachable", List.of());
+                : new Resolution(null, null, null, "no_terminal_app", List.of());
     }
 
     @Override public void open(ServerPlayer player, Direction preferred) {
@@ -99,6 +102,14 @@ public final class TerminalBlockEntity extends NetworkDeviceEntity {
         var opened = switch (result.service()) {
             case STORAGE -> openStorage(player, face, destination, port, result);
             case DHCP -> openDhcp(player, face, destination, port, result);
+            case TRANSPORTER -> TransporterMenu.open(player, Component.translatable("caac.transporter.title", destination.toString(), Integer.toString(port)),
+                    result.pc(), port, viewer -> stillReaches(viewer, face, destination, port, result), viewer -> openSettings(viewer, face));
+            case CRAFTMQ -> CraftMqMenu.open(player, Component.translatable("caac.craftmq.title", destination.toString(), Integer.toString(port)),
+                    result.pc(), port, viewer -> stillReaches(viewer, face, destination, port, result), viewer -> openSettings(viewer, face));
+            case CONSUMER -> ConsumerMenu.open(player, Component.translatable("caac.consumer.title", destination.toString(), Integer.toString(port)),
+                    result.pc(), port, viewer -> stillReaches(viewer, face, destination, port, result), viewer -> openSettings(viewer, face));
+            // An exporter is no PC: resolve() has already turned it away.
+            case EXPORTER -> OptionalInt.empty();
         };
         if (opened.isEmpty()) return false;
         if (port != targetPort || face != targetFace || !target.equals(Optional.of(destination))) {

@@ -59,8 +59,46 @@ public final class CableNetwork {
     private static CableNetwork scan(Level level, BlockPos first, boolean addresses) {
         CableNetwork network = new CableNetwork();
         if (!level.hasChunkAt(first) || !(level.getBlockState(first).getBlock() instanceof LanCableBlock)) return network;
+        network.fiber = level.getBlockState(first).getBlock() == ModBlocks.FIBER_CABLE.get();
+        network.cables = walk(level, first, port -> {
+            network.ports.add(port);
+            if (port.device() instanceof RouterBlockEntity router)
+                router.routerInterface(port.face()).ifPresent(face ->
+                        network.gateways.add(new Gateway(router, port.face(), face.subnet(), face.address())));
+            return false;
+        });
+        if (!addresses) return network;
+        // Addresses last: a device may hold its address only on the LAN whose router subnet takes it (a generator).
+        for (var port : network.ports) {
+            port.device().addressOn(port.face(), network).ifPresent(ip -> {
+                network.portAddress.put(port, ip);
+                network.byAddress.computeIfAbsent(ip, ignored -> new ArrayList<>()).add(port);
+            });
+        }
+        return network;
+    }
+
+    /**
+     * Whether a running router is on the LAN that {@code from} plugs into: whether its LAN has power right now. Only
+     * follows the cables to the first running router; it asks no device for its address.
+     */
+    public static boolean poweredAt(NetworkDeviceEntity from) {
+        for (Direction face : Direction.values()) {
+            if (!from.connected(face)) continue;
+            BlockPos first = from.getBlockPos().relative(face);
+            if (!(from.getLevel().getBlockState(first).getBlock() instanceof LanCableBlock)) continue;
+            // A simple device joins all its cables into one LAN, so the first cable tells.
+            return walk(from.getLevel(), first, port -> port.device() instanceof RouterBlockEntity router && router.running()) < 0;
+        }
+        return false;
+    }
+
+    /**
+     * Follows the cables of one kind from {@code first}, through devices as if they were cable, and shows each device
+     * port once to {@code onPort}. Answers the number of cables, or -1 when {@code onPort} said to stop.
+     */
+    private static int walk(Level level, BlockPos first, java.util.function.Predicate<Port> onPort) {
         Block cableBlock = level.getBlockState(first).getBlock();
-        network.fiber = cableBlock == ModBlocks.FIBER_CABLE.get();
         var pending = new ArrayDeque<BlockPos>();
         var visited = new HashSet<BlockPos>();
         var bridged = new HashSet<Port>();
@@ -81,23 +119,11 @@ public final class CableNetwork {
                         BlockPos beyond = next.relative(out);
                         if (device.connected(out) && device.nic(out) == side && visited.add(beyond)) pending.add(beyond);
                     }
-                    network.ports.add(port);
-                    if (device instanceof RouterBlockEntity router)
-                        router.routerInterface(side).ifPresent(face ->
-                                network.gateways.add(new Gateway(router, side, face.subnet(), face.address())));
+                    if (onPort.test(port)) return -1;
                 }
             }
         }
-        network.cables = visited.size();
-        if (!addresses) return network;
-        // Addresses last: a device may hold its address only on the LAN whose router subnet takes it (a generator).
-        for (var port : network.ports) {
-            port.device().addressOn(port.face(), network).ifPresent(ip -> {
-                network.portAddress.put(port, ip);
-                network.byAddress.computeIfAbsent(ip, ignored -> new ArrayList<>()).add(port);
-            });
-        }
-        return network;
+        return visited.size();
     }
 
     private final Map<Port, Ipv4Address> portAddress = new HashMap<>();

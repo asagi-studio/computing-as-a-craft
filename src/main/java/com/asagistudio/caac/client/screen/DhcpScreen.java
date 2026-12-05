@@ -16,7 +16,7 @@ final class DhcpScreen extends AbstractContainerScreen<DhcpMenu> {
     private DhcpScopeList list;
 
     DhcpScreen(DhcpMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title, 214, 200);
+        super(menu, inventory, title, CaacGui.W, 200);
     }
 
     @Override protected void init() {

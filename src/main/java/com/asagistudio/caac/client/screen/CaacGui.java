@@ -28,6 +28,17 @@ final class CaacGui {
     static final int LAMP_OFF = 0xffc98a1e;
     static final int LAMP_OFF_TEXT = 0xff7a4f0c;
 
+    /** Every device and application screen is this wide: the route table's and the diagnostics' width. */
+    static final int W = com.asagistudio.caac.menu.DeviceMenu.SCREEN_WIDTH;
+    /** Wells end here; right-aligned labels, lamps and buttons end at {@link #RIGHT}, the title row's at {@link #TITLE_RIGHT}. */
+    static final int WELL_RIGHT = W - 7, RIGHT = W - 11, TITLE_RIGHT = W - 8;
+    /** Every IPv4 field is this wide, so "255.255.255.255" fits; the port is a field of its own, {@link #PORT_GAP} to the right. */
+    static final int IP_W = 104, PORT_W = 30, PORT_GAP = 6;
+    /** A host's address row: the field, then Set and Auto IP beside it. */
+    static final int IP_X = 8, SET_X = 116, SET_W = 50, AUTO_X = 170, AUTO_W = 70;
+    /** The Set button on the right of an "IP : port" row. */
+    static final int ROW_SET_W = 57, ROW_SET_X = RIGHT - ROW_SET_W;
+
     private CaacGui() {}
 
     /** The panel of {@code w} x {@code h} at screen position {@code x, y}. */
@@ -81,4 +92,30 @@ final class CaacGui {
     static void centered(GuiGraphicsExtractor g, Font font, Component text, int centerX, int y, int color) {
         g.text(font, text, centerX - font.width(text) / 2, y, color, false);
     }
+
+    /** The mouse, on the screen and relative to the panel at {@code left, top}, where labels are drawn. */
+    record Mouse(int x, int y, int left, int top) {
+        boolean over(int labelX, int labelY, int w, int h) {
+            int mx = x - left, my = y - top;
+            return mx >= labelX && mx < labelX + w && my >= labelY && my < labelY + h;
+        }
+    }
+    /** {@code text} on one line within {@code width}: cut with "…" when it is longer, the whole text shown on hover. */
+    static void fitted(GuiGraphicsExtractor g, Font font, Component text, int x, int y, int width, int color, Mouse mouse) {
+        if (font.width(text) <= width) {
+            g.text(font, text, x, y, color, false);
+            return;
+        }
+        g.text(font, cut(font, text, width), x, y, color, false);
+        hover(g, font, text, x, y - 1, width, font.lineHeight + 1, mouse);
+    }
+    /** The head of {@code text} that fits {@code width} with "…" after it. */
+    static Component cut(Font font, Component text, int width) {
+        return Component.literal(font.substrByWidth(text, width - font.width(ELLIPSIS)).getString() + ELLIPSIS);
+    }
+    /** Shows {@code text} as a tooltip while the mouse is over the area at {@code x, y} (label coordinates). */
+    static void hover(GuiGraphicsExtractor g, Font font, Component text, int x, int y, int w, int h, Mouse mouse) {
+        if (mouse.over(x, y, w, h)) g.setTooltipForNextFrame(font, text, mouse.x(), mouse.y());
+    }
+    static final String ELLIPSIS = "…";
 }

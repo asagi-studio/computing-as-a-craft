@@ -99,6 +99,10 @@ public abstract class NetworkDeviceEntity extends BlockEntity {
     }
     /** Runs on the server every tick. A device that uses power lights up while a router on its LAN says it runs. */
     public void serverTick() {
+        if (!sidesChecked) {
+            sidesChecked = true;
+            checkCableSides();
+        }
         if (powerUse() <= 0) return;
         if (!heard) {
             // Just loaded: keep what the save shows until the routers have had a window to speak.
@@ -107,6 +111,16 @@ public abstract class NetworkDeviceEntity extends BlockEntity {
                 loadedUntil = level.getGameTime() + POWER_GRACE;
         }
         if (onPowerBeat()) setLit(powered());
+    }
+    private boolean sidesChecked;
+    /**
+     * Once after loading: a small device draws the cables beside it again, as it does when placed, since a block saved
+     * before it kept its cable faces (or whose neighbours changed while unloaded) does not get a neighbour update.
+     */
+    public void checkCableSides() {
+        var state = getBlockState();
+        var checked = CableSides.loaded(state, level, getBlockPos());
+        if (checked != state) level.setBlock(getBlockPos(), checked, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
     }
     /** Shows the device on (lamps lit, a faint glow) or off. */
     public void setLit(boolean on) {
@@ -139,6 +153,11 @@ public abstract class NetworkDeviceEntity extends BlockEntity {
         for (Direction face : Direction.values()) if (connected(face)) return face;
         return initial;
     }
+    /**
+     * What takes items sent to this device at {@code port}, for a device that keeps items of its own but runs no
+     * applications (a generator's fuel). Devices with application ports answer through their applications instead.
+     */
+    public Optional<com.asagistudio.caac.network.transfer.ItemReceiver> itemReceiver(int port) { return Optional.empty(); }
     public Optional<Container> applicationCards() { return Optional.empty(); }
     public int savedApplicationPort() { return 0; }
     public String savedTarget() { return ""; }
@@ -155,6 +174,7 @@ public abstract class NetworkDeviceEntity extends BlockEntity {
             buf.writeEnum(face);
             buf.writeUtf(savedTarget());
             buf.writeVarInt(savedApplicationPort());
+            buf.writeBlockPos(getBlockPos());
         });
     }
 

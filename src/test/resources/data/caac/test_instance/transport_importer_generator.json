@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:transport_importer_generator",
+  "max_ticks": 300,
+  "structure": "minecraft:empty"
+}

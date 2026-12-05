@@ -9,6 +9,10 @@ import com.asagistudio.caac.block.terminal.*;
 import com.asagistudio.caac.block.router.*;
 import com.asagistudio.caac.block.generator.GeneratorBlock;
 import com.asagistudio.caac.block.generator.GeneratorBlockEntity;
+import com.asagistudio.caac.block.transport.exporter.ItemExporterBlock;
+import com.asagistudio.caac.block.transport.exporter.ItemExporterBlockEntity;
+import com.asagistudio.caac.block.transport.importer.ItemImporterBlock;
+import com.asagistudio.caac.block.transport.importer.ItemImporterBlockEntity;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.registries.Registries;
@@ -44,6 +48,13 @@ public final class ModBlocks {
             p -> p.strength(3.5F).lightLevel(state -> state.getValue(NetworkDeviceBlock.LIT) ? GeneratorBlock.FIRE_LIGHT : 0));
     public static final Supplier<BlockEntityType<GeneratorBlockEntity>> GENERATOR_ENTITY = ENTITIES.register("simple_generator",
             () -> new BlockEntityType<>(GeneratorBlockEntity::new, GENERATOR.get()));
+
+    public static final DeferredBlock<ItemImporterBlock> IMPORTER = BLOCKS.registerBlock("simple_item_importer", ItemImporterBlock::new, p -> device(p).noOcclusion());
+    public static final Supplier<BlockEntityType<ItemImporterBlockEntity>> IMPORTER_ENTITY = ENTITIES.register("simple_item_importer",
+            () -> new BlockEntityType<>(ItemImporterBlockEntity::new, IMPORTER.get()));
+    public static final DeferredBlock<ItemExporterBlock> EXPORTER = BLOCKS.registerBlock("simple_item_exporter", ItemExporterBlock::new, p -> device(p).noOcclusion());
+    public static final Supplier<BlockEntityType<ItemExporterBlockEntity>> EXPORTER_ENTITY = ENTITIES.register("simple_item_exporter",
+            () -> new BlockEntityType<>(ItemExporterBlockEntity::new, EXPORTER.get()));
 
     public static void register(IEventBus bus) {
         BLOCKS.register(bus);

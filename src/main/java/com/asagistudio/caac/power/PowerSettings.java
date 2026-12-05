@@ -21,6 +21,8 @@ public final class PowerSettings {
     public static final int PC_USE = 4;
     public static final int HIGH_SPEC_PC_USE = 8;
     public static final int TERMINAL_USE = 1;
+    /** A Simple Item Importer or Exporter. */
+    public static final int TRANSPORT_PLATE_USE = 1;
 
     /** A stopped router runs again once its battery holds this share of its capacity, in percent. */
     public static final int RESTART_PERCENT = 1;
