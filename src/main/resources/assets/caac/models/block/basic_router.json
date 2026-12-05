@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "caac:block/case",
+    "side": "caac:block/basic_router"
+  }
+}

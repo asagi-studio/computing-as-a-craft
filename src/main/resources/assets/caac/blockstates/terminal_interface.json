@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "caac:block/terminal_interface"
+    },
+    "facing=south": {
+      "model": "caac:block/terminal_interface",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "caac:block/terminal_interface",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "caac:block/terminal_interface",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "caac:block/terminal_interface",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "caac:block/terminal_interface",
+      "x": 90
+    }
+  }
+}

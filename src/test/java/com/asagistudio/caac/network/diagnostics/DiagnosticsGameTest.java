@@ -1,0 +1,131 @@
+package com.asagistudio.caac.network.diagnostics;
+
+import com.asagistudio.caac.GameTestPlayers;
+import com.asagistudio.caac.block.ModBlocks;
+import com.asagistudio.caac.block.computer.pc.PcBlockEntity;
+import com.asagistudio.caac.block.router.RouterBlockEntity;
+import com.asagistudio.caac.block.terminal.TerminalBlockEntity;
+import com.asagistudio.caac.item.ModItems;
+import com.asagistudio.caac.menu.DeviceMenu;
+import com.asagistudio.caac.menu.DiagnosticsMenu;
+import com.asagistudio.caac.network.address.Ipv4Address;
+import com.asagistudio.caac.network.address.Ipv4Subnet;
+import com.asagistudio.caac.network.payload.ConfigAction;
+import com.asagistudio.caac.network.service.Service;
+import java.util.List;
+import java.util.Optional;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+
+/** The network tester's LAN and device reports, refreshing them, and ping from a terminal. */
+public final class DiagnosticsGameTest {
+    private static Optional<Ipv4Address> ip(String value) { return Ipv4Address.parse(value); }
+    private static Ipv4Address address(String value) { return ip(value).orElseThrow(); }
+    private static BlockHitResult hit(GameTestHelper test, BlockPos pos) {
+        var absolute = test.absolutePos(pos);
+        return new BlockHitResult(absolute.getCenter(), Direction.UP, absolute, false);
+    }
+    private static DiagnosticsMenu inspect(GameTestHelper test, ServerPlayer player, BlockPos pos) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.TESTER.get()));
+        ModItems.TESTER.get().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit(test, pos)));
+        test.assertTrue(player.containerMenu instanceof DiagnosticsMenu, "Tester opens a report at " + pos);
+        return (DiagnosticsMenu) player.containerMenu;
+    }
+    private static List<String> codes(LanReport lan) { return lan.problems().stream().map(LanReport.Problem::code).toList(); }
+
+    public static void run(GameTestHelper test) {
+        // West LAN: terminal, DHCP PC, and a PC on a separate cable that is joined later. East LAN: a High-Spec PC.
+        var routerPos = new BlockPos(2, 1, 2);
+        test.setBlock(routerPos, ModBlocks.ROUTER.get());
+        test.setBlock(routerPos.west(), ModBlocks.CABLE.get());
+        test.setBlock(routerPos.east(), ModBlocks.CABLE.get());
+        test.setBlock(routerPos.west(2), ModBlocks.TERMINAL.get());
+        test.setBlock(routerPos.west().north(), ModBlocks.PC.get());
+        test.setBlock(routerPos.east(2), ModBlocks.HIGH_SPEC_PC.get());
+        var latePos = new BlockPos(0, 1, 4);
+        test.setBlock(latePos, ModBlocks.PC.get());
+        test.setBlock(latePos.east(), ModBlocks.CABLE.get());
+        var router = test.getBlockEntity(routerPos, RouterBlockEntity.class);
+        var terminal = test.getBlockEntity(routerPos.west(2), TerminalBlockEntity.class);
+        var dhcp = test.getBlockEntity(routerPos.west().north(), PcBlockEntity.class);
+        var high = test.getBlockEntity(routerPos.east(2), PcBlockEntity.class);
+        var late = test.getBlockEntity(latePos, PcBlockEntity.class);
+        var player = GameTestPlayers.player(test);
+        player.setPos(router.getBlockPos().getCenter());
+
+        router.configure(player, Direction.WEST, "192.168.0.0/24");
+        router.configure(player, Direction.EAST, "192.168.1.0/24");
+        dhcp.card().setItem(0, new ItemStack(ModItems.DHCP_CARD.get()));
+        dhcp.assign(player, Direction.SOUTH, ip("192.168.0.10"));
+        terminal.assign(player, Direction.EAST, Optional.empty());
+        high.card().setItem(0, new ItemStack(ModItems.CARD.get()));
+        late.assign(player, Direction.EAST, ip("192.168.0.2"));
+        test.setBlock(routerPos.west().south(), ModBlocks.CABLE.get());
+
+        // The cable report finds the duplicate that the late PC brought in.
+        var report = inspect(test, player, routerPos.west());
+        test.assertTrue(report.device().isEmpty() && report.lan().isPresent(), "A cable shows one LAN");
+        var lan = report.lan().get();
+        test.assertTrue(lan.cables() == 3 && lan.gateways().size() == 1
+                && lan.gateways().getFirst().subnet().equals(Ipv4Subnet.parse("192.168.0.0/24").orElseThrow()), "Cables and router subnet");
+        test.assertTrue(lan.nodes().size() == 4 && lan.nodes().getFirst().address().equals(ip("192.168.0.1")),
+                "Router, terminal, DHCP PC and the late PC, in address order");
+        test.assertTrue(codes(lan).equals(List.of("conflict")) && lan.problems().getFirst().args().equals(List.of("192.168.0.2", "2")),
+                "The duplicate is the only problem");
+        var dhcpNode = lan.nodes().stream().filter(node -> node.address().equals(ip("192.168.0.10"))).findFirst().orElseThrow();
+        test.assertTrue(dhcpNode.ports().equals(List.of(Optional.of(Service.DHCP))) && dhcpNode.block().equals("block.caac.pc"),
+                "Each node lists what its ports run");
+        test.assertTrue("conflict".equals(Ping.probe(terminal, Direction.EAST, address("192.168.0.10")).error()),
+                "Ping fails while the terminal's own address is duplicated");
+
+        late.assign(player, Direction.EAST, ip("192.168.0.20"));
+        test.assertTrue(report.clickMenuButton(player, 0) && player.containerMenu instanceof DiagnosticsMenu, "Refresh reopens the report");
+        var refreshed = (DiagnosticsMenu) player.containerMenu;
+        test.assertTrue(refreshed != report && refreshed.lan().orElseThrow().problems().isEmpty(), "Fixed LAN has no problems");
+
+        // A device report lists each face; the High-Spec PC's cabled face still lacks an address.
+        test.assertTrue(test.getBlockState(routerPos.east(2)).useItemOn(new ItemStack(ModItems.TESTER.get()), test.getLevel(), player,
+                InteractionHand.MAIN_HAND, hit(test, routerPos.east(2))) == InteractionResult.PASS, "The tester does not open the device");
+        test.assertTrue(test.getBlockState(routerPos.east(2)).useItemOn(new ItemStack(Items.DIAMOND), test.getLevel(), player,
+                InteractionHand.MAIN_HAND, hit(test, routerPos.east(2))) != InteractionResult.PASS, "Other items still open the device");
+        var device = inspect(test, player, routerPos.east(2)).device().orElseThrow();
+        test.assertTrue(device.block().equals("block.caac.high_spec_pc") && device.faces().size() == 6, "Six faces");
+        var west = device.faces().stream().filter(face -> face.face() == Direction.WEST).findFirst().orElseThrow();
+        test.assertTrue(west.address().isEmpty() && west.lan() >= 0
+                && device.faces().stream().filter(face -> face.lan() >= 0).count() == 1, "Only the west face is cabled");
+        var eastLan = device.lans().get(west.lan());
+        test.assertTrue(codes(eastLan).equals(List.of("unaddressed")) && eastLan.gateways().getFirst().subnet()
+                .equals(Ipv4Subnet.parse("192.168.1.0/24").orElseThrow()), "The face's LAN reports the missing address");
+        high.assign(player, Direction.WEST, ip("192.168.1.10"));
+        player.containerMenu.clickMenuButton(player, 0);
+        var fixed = ((DiagnosticsMenu) player.containerMenu).device().orElseThrow();
+        test.assertTrue(fixed.lans().getFirst().problems().isEmpty()
+                && fixed.faces().stream().anyMatch(face -> face.address().equals(ip("192.168.1.10"))), "Refreshed device report");
+
+        // Ping reports the host, and the router interface it left through.
+        var local = Ping.probe(terminal, Direction.EAST, address("192.168.0.10"));
+        test.assertTrue(local.error() == null && local.host() == dhcp && local.hops().isEmpty(), "Same-LAN reply");
+        var routed = terminal.ping(player, Direction.EAST, address("192.168.1.10"));
+        test.assertTrue(routed.error() == null && routed.host() == high && routed.hops().equals(List.of(address("192.168.0.1"))),
+                "Routed reply names the gateway");
+        test.assertTrue(Ping.probe(terminal, Direction.EAST, address("192.168.1.1")).host() == router, "A router interface answers");
+        test.assertTrue("unreachable".equals(Ping.probe(terminal, Direction.EAST, address("192.168.0.99")).error()), "Nobody at .99");
+        terminal.open(player, Direction.EAST);
+        new ConfigAction(player.containerMenu.containerId, Direction.EAST, "ping", "192.168.1.10", 0).apply(player);
+        test.assertTrue(player.containerMenu instanceof DeviceMenu, "Ping from the settings screen keeps the screen open");
+
+        var cableReport = inspect(test, player, routerPos.west());
+        test.setBlock(routerPos.west(), Blocks.AIR);
+        test.assertFalse(cableReport.stillValid(player), "Breaking the inspected cable closes its report");
+        test.succeed();
+    }
+}

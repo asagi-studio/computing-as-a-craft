@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "RCR",
+    "III"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:repeater",
+    "C": "caac:lan_cable"
+  },
+  "result": {
+    "id": "caac:simple_router",
+    "count": 1
+  }
+}

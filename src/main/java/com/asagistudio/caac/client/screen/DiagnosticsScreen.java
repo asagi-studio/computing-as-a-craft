@@ -1,0 +1,168 @@
+package com.asagistudio.caac.client.screen;
+
+import com.asagistudio.caac.client.screen.ReportList.Row;
+import com.asagistudio.caac.menu.DiagnosticsMenu;
+import com.asagistudio.caac.network.address.Ipv4Address;
+import com.asagistudio.caac.network.diagnostics.DeviceReport;
+import com.asagistudio.caac.network.diagnostics.LanReport;
+import com.asagistudio.caac.network.service.Service;
+import java.util.*;
+import java.util.stream.Collectors;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.entity.player.Inventory;
+
+/**
+ * The network tester's report. A cable shows its LAN: problems first, then every attached device face.
+ * A device shows its six faces; choosing a cabled face shows that face's LAN, and Back returns to the faces.
+ */
+final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
+    private static final int TEXT = 0xff253537;
+    private static final int PLAIN = 0xffe6eeed;
+    private static final int HEADER = 0xffffffff;
+    private static final int GOOD = 0xff9be79b;
+    private static final int BAD = 0xffff8a80;
+    private static final int WARN = 0xffffcc66;
+    private final List<LanReport> lans;
+    /** Index into {@link #lans}, or -1 for a device's faces. */
+    private int shown;
+
+    DiagnosticsScreen(DiagnosticsMenu menu, Inventory inventory, Component title) {
+        super(menu, inventory, title, 248, 222);
+        lans = menu.device().map(DeviceReport::lans).orElseGet(() -> menu.lan().map(List::of).orElse(List.of()));
+        shown = menu.device().isPresent() || lans.isEmpty() ? -1 : 0;
+    }
+
+    @Override protected void init() {
+        super.init();
+        addRenderableWidget(Button.builder(Component.translatable("caac.diag.refresh"), button ->
+                minecraft.gameMode.handleInventoryButtonClick(menu.containerId, 0))
+            .bounds(leftPos + imageWidth - 50, topPos + 3, 44, 14).build());
+        if (menu.device().isPresent() && shown >= 0) {
+            addRenderableWidget(Button.builder(Component.translatable("gui.back"), button -> show(-1))
+                .bounds(leftPos + imageWidth - 96, topPos + 3, 44, 14).build());
+        }
+        List<Row> rows = shown >= 0 ? lanRows(lans.get(shown)) : menu.device().map(this::faceRows).orElse(List.of());
+        addRenderableWidget(new ReportList(leftPos + 8, topPos + 42, imageWidth - 16, imageHeight - 50, font, rows));
+    }
+
+    private void show(int lan) {
+        shown = lan;
+        rebuildWidgets();
+    }
+
+    private List<Row> faceRows(DeviceReport device) {
+        var rows = new ArrayList<Row>();
+        for (var face : device.faces()) {
+            var heading = Component.translatable("caac.diag.face", faceName(face.face()), address(face.address()));
+            if (face.lan() < 0) {
+                rows.add(new Row(heading, Component.translatable("caac.diag.unplugged"), PLAIN, null));
+                continue;
+            }
+            var lan = lans.get(face.lan());
+            var summary = Component.translatable("caac.diag.face_summary", router(lan),
+                    Integer.toString(lan.nodes().size() + lan.omittedNodes()), Integer.toString(lan.problems().size()));
+            int index = face.lan();
+            rows.add(new Row(heading, summary, lan.problems().isEmpty() ? PLAIN : WARN, () -> show(index)));
+        }
+        if (!device.routes().isEmpty() || device.block().equals("block.caac.basic_router")) {
+            rows.add(Row.plain(Component.translatable("caac.diag.route_table", Integer.toString(device.routes().size())), HEADER));
+            if (device.routes().isEmpty()) rows.add(Row.plain(Component.translatable("caac.diag.no_routes"), PLAIN));
+            for (var route : device.routes()) {
+                boolean ok = route.problem().isEmpty();
+                var detail = ok ? Component.translatable("caac.diag.route_ok")
+                        : Component.translatable("caac.diag.route_problem." + route.problem(), route.nextHop());
+                rows.add(new Row(Component.translatable("caac.diag.route", route.destination(), route.nextHop()), detail, ok ? PLAIN : BAD, null));
+            }
+        }
+        return rows;
+    }
+
+    private List<Row> lanRows(LanReport lan) {
+        var rows = new ArrayList<Row>();
+        if (lan.problems().isEmpty()) {
+            rows.add(Row.plain(Component.translatable("caac.diag.no_problems"), GOOD));
+        } else {
+            rows.add(Row.plain(Component.translatable("caac.diag.problems", Integer.toString(lan.problems().size())), HEADER));
+            for (var problem : lan.problems())
+                rows.add(Row.plain(Component.translatable("caac.diag.problem." + problem.code(), problem.args().toArray()), BAD));
+        }
+        rows.add(Row.plain(Component.translatable("caac.diag.nodes", Integer.toString(lan.nodes().size() + lan.omittedNodes())), HEADER));
+        var duplicated = lan.nodes().stream().map(LanReport.Node::address).flatMap(Optional::stream)
+                .collect(Collectors.groupingBy(ip -> ip, Collectors.counting()));
+        for (var node : lan.nodes()) {
+            boolean conflict = node.address().map(ip -> duplicated.get(ip) > 1).orElse(false);
+            var heading = Component.translatable("caac.diag.node", address(node.address()), Component.translatable(node.block()));
+            rows.add(new Row(heading, nodeDetail(node), conflict ? BAD : node.address().isEmpty() ? WARN : PLAIN, null));
+        }
+        if (lan.omittedNodes() > 0)
+            rows.add(Row.plain(Component.translatable("caac.diag.omitted", Integer.toString(lan.omittedNodes())), PLAIN));
+        return rows;
+    }
+
+    private static MutableComponent nodeDetail(LanReport.Node node) {
+        var pos = node.pos();
+        var detail = Component.translatable("caac.diag.node_detail", faceName(node.face()),
+                Integer.toString(pos.getX()), Integer.toString(pos.getY()), Integer.toString(pos.getZ()));
+        for (int port = 0; port < node.ports().size(); port++) {
+            detail.append(Component.translatable("caac.diag.port", Integer.toString(port), service(node.ports().get(port))));
+        }
+        return detail;
+    }
+
+    private static Component service(Optional<Service> service) {
+        return Component.translatable(service.map(s -> "caac.service." + s.name().toLowerCase(Locale.ROOT)).orElse("caac.service.none"));
+    }
+    private static Component faceName(Direction face) { return Component.translatable("caac." + face.getSerializedName()); }
+    private static Component address(Optional<Ipv4Address> address) {
+        return address.<Component>map(ip -> Component.literal(ip.toString())).orElseGet(() -> Component.translatable("caac.diag.no_ip"));
+    }
+    private static Component router(LanReport lan) {
+        var gateways = lan.gateways();
+        if (gateways.isEmpty()) return Component.translatable("caac.diag.no_router");
+        if (gateways.size() > 1) {
+            var subnet = gateways.getFirst().subnet();
+            boolean transit = gateways.stream().allMatch(gateway -> gateway.forwards() && gateway.subnet().equals(subnet));
+            return transit ? Component.translatable("caac.diag.transit", subnet.toString(), Integer.toString(gateways.size()))
+                    : Component.translatable("caac.diag.routers", Integer.toString(gateways.size()));
+        }
+        var gateway = gateways.getFirst();
+        return Component.translatable("caac.diag.router", gateway.address().toString(), gateway.subnet().toString());
+    }
+
+    @Override public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+        for (var child : children()) {
+            if (child instanceof ReportList list && list.isMouseOver(x, y)) return list.mouseScrolled(x, y, scrollX, scrollY);
+        }
+        return super.mouseScrolled(x, y, scrollX, scrollY);
+    }
+
+    @Override public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractBackground(g, mouseX, mouseY, partialTick);
+        g.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight, 0xffbdcbc9);
+    }
+
+    @Override protected void extractLabels(GuiGraphicsExtractor g, int x, int y) {
+        g.text(font, title, titleLabelX, titleLabelY, TEXT, false);
+        if (shown < 0) {
+            menu.device().ifPresent(device -> {
+                var pos = device.pos();
+                g.text(font, Component.translatable("caac.diag.position", Integer.toString(pos.getX()),
+                        Integer.toString(pos.getY()), Integer.toString(pos.getZ())), 8, 18, TEXT, false);
+                g.text(font, Component.translatable("caac.diag.choose_face"), 8, 29, TEXT, false);
+            });
+            return;
+        }
+        var lan = lans.get(shown);
+        g.text(font, router(lan), 8, 18, TEXT, false);
+        var size = Component.translatable("caac.diag.size", Integer.toString(lan.cables()),
+                Integer.toString(lan.nodes().size() + lan.omittedNodes()));
+        var face = menu.device().flatMap(device -> device.faces().stream().filter(f -> f.lan() == shown).findFirst());
+        g.text(font, face.<Component>map(f -> Component.translatable("caac.diag.face_size", faceName(f.face()), size)).orElse(size),
+                8, 29, TEXT, false);
+    }
+}

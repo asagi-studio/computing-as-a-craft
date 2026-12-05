@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IGI",
+    "CSC",
+    "IGI"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "G": "minecraft:gold_ingot",
+    "C": "minecraft:comparator",
+    "S": "caac:simple_router"
+  },
+  "result": {
+    "id": "caac:basic_router",
+    "count": 1
+  }
+}

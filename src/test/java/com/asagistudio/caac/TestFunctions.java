@@ -1,0 +1,33 @@
+package com.asagistudio.caac;
+
+import com.asagistudio.caac.CaaC;
+import com.asagistudio.caac.block.computer.pc.StorageGameTest;
+import com.asagistudio.caac.block.router.BasicRoutingAcceptance;
+import com.asagistudio.caac.block.router.RouterGameTest;
+import com.asagistudio.caac.block.terminal.RoutedStorageAcceptance;
+import com.asagistudio.caac.item.tool.TroubleshootingAcceptance;
+import com.asagistudio.caac.network.dhcp.DhcpGameTest;
+import com.asagistudio.caac.network.diagnostics.DiagnosticsGameTest;
+import com.asagistudio.caac.network.routing.RoutingGameTest;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.registries.RegisterEvent;
+
+@EventBusSubscriber(modid = CaaC.MOD_ID)
+public final class TestFunctions {
+    @SubscribeEvent
+    public static void register(RegisterEvent event) {
+        event.register(Registries.TEST_FUNCTION, registry -> {
+            registry.register(Identifier.fromNamespaceAndPath("caac", "terminal_storage"), StorageGameTest::run);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "router_lans"), RouterGameTest::run);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "routed_storage_workflow"), RoutedStorageAcceptance::run);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "dhcp_leases"), DhcpGameTest::run);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "network_diagnostics"), DiagnosticsGameTest::run);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "troubleshooting_workflow"), TroubleshootingAcceptance::run);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "basic_routing"), RoutingGameTest::run);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "basic_routing_workflow"), BasicRoutingAcceptance::run);
+        });
+    }
+}

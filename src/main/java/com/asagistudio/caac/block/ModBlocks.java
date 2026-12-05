@@ -1,0 +1,34 @@
+package com.asagistudio.caac.block;
+
+import com.asagistudio.caac.CaaC;
+import com.asagistudio.caac.block.cable.lan.LanCableBlock;
+import com.asagistudio.caac.block.cable.lan.CableConnections;
+import com.asagistudio.caac.block.computer.pc.*;
+import com.asagistudio.caac.block.terminal.*;
+import com.asagistudio.caac.block.router.*;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.*;
+import java.util.function.Supplier;
+
+public final class ModBlocks {
+    private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(CaaC.MOD_ID);
+    private static final DeferredRegister<BlockEntityType<?>> ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, CaaC.MOD_ID);
+    public static final DeferredBlock<PcBlock> PC = BLOCKS.registerBlock("pc", PcBlock::new, p -> p.strength(2));
+    public static final DeferredBlock<PcBlock> HIGH_SPEC_PC = BLOCKS.registerBlock("high_spec_pc", PcBlock::new, p -> p.strength(2));
+    public static final DeferredBlock<RouterBlock> ROUTER = BLOCKS.registerBlock("simple_router", RouterBlock::new, p -> p.strength(2));
+    public static final Supplier<BlockEntityType<RouterBlockEntity>> ROUTER_ENTITY = ENTITIES.register("simple_router", () -> new BlockEntityType<>(RouterBlockEntity::new, ROUTER.get()));
+    public static final DeferredBlock<BasicRouterBlock> BASIC_ROUTER = BLOCKS.registerBlock("basic_router", BasicRouterBlock::new, p -> p.strength(2));
+    public static final Supplier<BlockEntityType<BasicRouterBlockEntity>> BASIC_ROUTER_ENTITY = ENTITIES.register("basic_router", () -> new BlockEntityType<>(BasicRouterBlockEntity::new, BASIC_ROUTER.get()));
+    public static final DeferredBlock<TerminalBlock> TERMINAL = BLOCKS.registerBlock("terminal_interface", TerminalBlock::new, p -> p.strength(2).noOcclusion());
+    public static final DeferredBlock<LanCableBlock> CABLE = BLOCKS.registerBlock("lan_cable", LanCableBlock::new, p -> p.strength(0.4F).noOcclusion());
+    public static final Supplier<BlockEntityType<CableConnections>> CABLE_CONNECTIONS = ENTITIES.register("cable_connections", () -> new BlockEntityType<>(CableConnections::new, CABLE.get()));
+    public static final Supplier<BlockEntityType<PcBlockEntity>> PC_ENTITY = ENTITIES.register("pc", () -> new BlockEntityType<>(PcBlockEntity::new, PC.get(), HIGH_SPEC_PC.get()));
+    public static final Supplier<BlockEntityType<TerminalBlockEntity>> TERMINAL_ENTITY = ENTITIES.register("terminal_interface", () -> new BlockEntityType<>(TerminalBlockEntity::new, TERMINAL.get()));
+
+    public static void register(IEventBus bus) {
+        BLOCKS.register(bus);
+        ENTITIES.register(bus);
+    }
+}

@@ -1,0 +1,115 @@
+package com.asagistudio.caac.network.diagnostics;
+
+import com.asagistudio.caac.network.address.Ipv4Address;
+import com.asagistudio.caac.network.address.Ipv4Subnet;
+import com.asagistudio.caac.network.service.Service;
+import io.netty.handler.codec.DecoderException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.FriendlyByteBuf;
+
+/**
+ * One LAN as the network tester reports it: its cables, router interfaces, the device faces attached to it,
+ * and the problems found. {@code omittedNodes} counts faces left out beyond {@link #MAX_NODES}.
+ */
+public record LanReport(int cables, List<Gateway> gateways, List<Node> nodes, int omittedNodes, List<Problem> problems) {
+    public static final int MAX_NODES = 1024;
+    public static final int MAX_PROBLEMS = 256;
+
+    /** A configured router face: {@code forwards} marks a Basic Router, which may share a LAN with other Basic Routers. */
+    public record Gateway(BlockPos router, Direction face, Ipv4Subnet subnet, Ipv4Address address, boolean forwards) {}
+    /**
+     * A device face attached to the LAN. {@code block} is the block's translation key. {@code ports} lists what each
+     * application port runs, and is empty for devices without card slots.
+     */
+    public record Node(String block, BlockPos pos, Direction face, Optional<Ipv4Address> address, List<Optional<Service>> ports) {}
+    /** A finding shown as {@code caac.diag.problem.<code>} with {@code args}. */
+    public record Problem(String code, List<String> args) {}
+
+    public LanReport {
+        gateways = List.copyOf(gateways);
+        nodes = List.copyOf(nodes);
+        problems = List.copyOf(problems);
+    }
+
+    public static void write(FriendlyByteBuf buf, LanReport report) {
+        buf.writeVarInt(report.cables);
+        buf.writeVarInt(report.gateways.size());
+        for (var gateway : report.gateways) {
+            buf.writeBlockPos(gateway.router());
+            buf.writeEnum(gateway.face());
+            buf.writeInt(gateway.subnet().network().bits());
+            buf.writeByte(gateway.subnet().prefix());
+            buf.writeInt(gateway.address().bits());
+            buf.writeBoolean(gateway.forwards());
+        }
+        buf.writeVarInt(report.nodes.size());
+        for (var node : report.nodes) {
+            buf.writeUtf(node.block());
+            buf.writeBlockPos(node.pos());
+            buf.writeEnum(node.face());
+            writeAddress(buf, node.address());
+            buf.writeVarInt(node.ports().size());
+            for (var service : node.ports()) buf.writeVarInt(service.map(s -> s.ordinal() + 1).orElse(0));
+        }
+        buf.writeVarInt(report.omittedNodes);
+        buf.writeVarInt(report.problems.size());
+        for (var problem : report.problems) {
+            buf.writeUtf(problem.code());
+            buf.writeVarInt(problem.args().size());
+            for (var arg : problem.args()) buf.writeUtf(arg);
+        }
+    }
+
+    public static LanReport read(FriendlyByteBuf buf) {
+        int cables = buf.readVarInt();
+        var gateways = new ArrayList<Gateway>();
+        for (int i = 0, n = count(buf, MAX_NODES); i < n; i++) {
+            var pos = buf.readBlockPos();
+            var face = buf.readEnum(Direction.class);
+            var network = new Ipv4Address(buf.readInt());
+            int prefix = buf.readUnsignedByte();
+            var subnet = Ipv4Subnet.parse(network + "/" + prefix).orElseThrow(() -> new DecoderException("Invalid subnet"));
+            gateways.add(new Gateway(pos, face, subnet, new Ipv4Address(buf.readInt()), buf.readBoolean()));
+        }
+        var nodes = new ArrayList<Node>();
+        for (int i = 0, n = count(buf, MAX_NODES); i < n; i++) {
+            var block = buf.readUtf();
+            var pos = buf.readBlockPos();
+            var face = buf.readEnum(Direction.class);
+            var address = readAddress(buf);
+            var ports = new ArrayList<Optional<Service>>();
+            for (int p = 0, portCount = count(buf, 16); p < portCount; p++) {
+                int value = buf.readVarInt();
+                if (value < 0 || value > Service.values().length) throw new DecoderException("Unknown service " + value);
+                ports.add(value == 0 ? Optional.empty() : Optional.of(Service.values()[value - 1]));
+            }
+            nodes.add(new Node(block, pos, face, address, ports));
+        }
+        int omitted = buf.readVarInt();
+        var problems = new ArrayList<Problem>();
+        for (int i = 0, n = count(buf, MAX_PROBLEMS); i < n; i++) {
+            var code = buf.readUtf();
+            var args = new ArrayList<String>();
+            for (int a = 0, m = count(buf, 8); a < m; a++) args.add(buf.readUtf());
+            problems.add(new Problem(code, args));
+        }
+        return new LanReport(cables, gateways, nodes, omitted, problems);
+    }
+
+    static void writeAddress(FriendlyByteBuf buf, Optional<Ipv4Address> address) {
+        buf.writeBoolean(address.isPresent());
+        address.ifPresent(ip -> buf.writeInt(ip.bits()));
+    }
+    static Optional<Ipv4Address> readAddress(FriendlyByteBuf buf) {
+        return buf.readBoolean() ? Optional.of(new Ipv4Address(buf.readInt())) : Optional.empty();
+    }
+    static int count(FriendlyByteBuf buf, int limit) {
+        int count = buf.readVarInt();
+        if (count < 0 || count > limit) throw new DecoderException("Too many entries: " + count);
+        return count;
+    }
+}

@@ -1,0 +1,54 @@
+package com.asagistudio.caac.item;
+
+import com.asagistudio.caac.CaaC;
+import com.asagistudio.caac.item.tool.NetworkTester;
+import com.asagistudio.caac.item.tool.WiringWrench;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.Registries;
+import java.util.function.Supplier;
+import com.asagistudio.caac.block.ModBlocks;
+import com.asagistudio.caac.item.application.DhcpServerCard;
+import com.asagistudio.caac.item.application.SimpleStorageCard;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.registries.*;
+
+public final class ModItems {
+    private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(CaaC.MOD_ID);
+    private static final DeferredRegister<DataComponentType<?>> COMPONENTS = DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, CaaC.MOD_ID);
+    // Keep the old selection component readable on wrenches saved before single-click targeting.
+    public static final Supplier<DataComponentType<GlobalPos>> WRENCH_SELECTION = COMPONENTS.register("wrench_selection",
+            () -> DataComponentType.<GlobalPos>builder().persistent(GlobalPos.CODEC).networkSynchronized(GlobalPos.STREAM_CODEC).build());
+    public static final DeferredItem<WiringWrench> WRENCH = ITEMS.registerItem("wiring_wrench", WiringWrench::new, p -> p.stacksTo(1));
+    public static final DeferredItem<NetworkTester> TESTER = ITEMS.registerItem("network_tester", NetworkTester::new, p -> p.stacksTo(1));
+    public static final DeferredItem<SimpleStorageCard> CARD = ITEMS.registerItem("simple_storage_card", SimpleStorageCard::new, p -> p.stacksTo(1));
+    public static final DeferredItem<DhcpServerCard> DHCP_CARD = ITEMS.registerItem("dhcp_server_card", DhcpServerCard::new, p -> p.stacksTo(1));
+
+    public static void register(IEventBus bus) {
+        ITEMS.registerSimpleBlockItem(ModBlocks.PC);
+        ITEMS.registerSimpleBlockItem(ModBlocks.ROUTER);
+        ITEMS.registerSimpleBlockItem(ModBlocks.BASIC_ROUTER);
+        ITEMS.registerSimpleBlockItem(ModBlocks.HIGH_SPEC_PC);
+        ITEMS.registerSimpleBlockItem(ModBlocks.TERMINAL);
+        ITEMS.registerSimpleBlockItem(ModBlocks.CABLE);
+        COMPONENTS.register(bus);
+        ITEMS.register(bus);
+        bus.addListener(ModItems::creative);
+    }
+    private static void creative(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == CreativeModeTabs.REDSTONE_BLOCKS) {
+            event.accept(ModBlocks.PC.get());
+            event.accept(ModBlocks.ROUTER.get());
+            event.accept(ModBlocks.BASIC_ROUTER.get());
+            event.accept(ModBlocks.HIGH_SPEC_PC.get());
+            event.accept(ModBlocks.CABLE.get());
+            event.accept(ModBlocks.TERMINAL.get());
+            event.accept(CARD.get());
+            event.accept(DHCP_CARD.get());
+            event.accept(WRENCH.get());
+            event.accept(TESTER.get());
+        }
+    }
+}

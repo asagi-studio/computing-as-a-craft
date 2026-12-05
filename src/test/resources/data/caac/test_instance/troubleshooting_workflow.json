@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:troubleshooting_workflow",
+  "max_ticks": 40,
+  "structure": "minecraft:empty"
+}
