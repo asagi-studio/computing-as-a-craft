@@ -1,0 +1,62 @@
+package com.asagistudio.caac.network.transfer;
+
+import java.util.List;
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public final class TransferRuleTest {
+    @Test
+    public void aReceiverThatKeepsDataTakesOnlyWhatFits() {
+        assertEquals(TransferRule.Outcome.SEND, TransferRule.decide(true, true));
+        assertEquals("a full storage or queue leaves the item with the sender",
+                TransferRule.Outcome.KEEP, TransferRule.decide(true, false));
+    }
+
+    @Test
+    public void anExporterTakesEverythingAndDropsTheRest() {
+        assertEquals(TransferRule.Outcome.SEND, TransferRule.decide(false, false));
+        assertEquals(TransferRule.Landing.STORED, TransferRule.land(true));
+        assertEquals(TransferRule.Landing.DROPPED, TransferRule.land(false));
+    }
+
+    @Test
+    public void anEmptyFilterPassesEverything() {
+        assertTrue(TransferRule.passes(List.of(), "coal"));
+        assertTrue(TransferRule.passes(List.of("coal", "iron"), "iron"));
+        assertFalse(TransferRule.passes(List.of("coal"), "iron"));
+    }
+
+    @Test
+    public void speedsStepWithinTheSimpleLimit() {
+        assertEquals(8, TransferSpeed.SIMPLE_MAX.interval());
+        assertEquals(10, TransferSpeed.FAST.interval());
+        assertEquals(20, TransferSpeed.SLOW.interval());
+        assertEquals(40, TransferSpeed.SLOWEST.interval());
+        assertEquals("2.5 items a second is the top", TransferSpeed.SIMPLE_MAX, TransferSpeed.SIMPLE_MAX.faster());
+        assertEquals(TransferSpeed.SLOWEST, TransferSpeed.SLOWEST.slower());
+        assertEquals(TransferSpeed.FAST, TransferSpeed.SLOW.faster());
+        assertEquals("1.0", TransferSpeed.SLOW.perSecond());
+        assertEquals(TransferSpeed.SIMPLE_MAX, TransferSpeed.byOrdinal(99));
+    }
+
+    @Test
+    public void thePacerLetsOneItemGoPerInterval() {
+        var pacer = new Pacer();
+        int sent = 0;
+        for (int tick = 0; tick < 80; tick++) if (pacer.tick(8)) sent++;
+        assertEquals("80 ticks at 8 ticks an item", 10, sent);
+        var first = new Pacer();
+        assertTrue("the first item goes at once", first.tick(40));
+        assertFalse(first.tick(40));
+    }
+
+    @Test
+    public void locateErrorsReadAsStatuses() {
+        assertEquals(TransferStatus.NO_APP, TransferStatus.ofLocateError("no_card"));
+        assertEquals(TransferStatus.NO_APP, TransferStatus.ofLocateError("invalid_port"));
+        assertEquals(TransferStatus.NETWORK_DOWN, TransferStatus.ofLocateError("router_stopped"));
+        assertEquals(TransferStatus.UNREACHABLE, TransferStatus.ofLocateError("no_route"));
+        assertFalse(TransferStatus.FULL.fine());
+        assertTrue(TransferStatus.SENDING.fine());
+    }
+}

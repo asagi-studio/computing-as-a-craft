@@ -99,6 +99,7 @@ public final class TerminalBlockEntity extends NetworkDeviceEntity {
         var opened = switch (result.service()) {
             case STORAGE -> openStorage(player, face, destination, port, result);
             case DHCP -> openDhcp(player, face, destination, port, result);
+            default -> OptionalInt.empty();
         };
         if (opened.isEmpty()) return false;
         if (port != targetPort || face != targetFace || !target.equals(Optional.of(destination))) {
