@@ -10,10 +10,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
 
 /**
- * A device's six faces as the network tester reports them, with a {@link LanReport} for each cabled face, and for a
- * Basic Router its static routes.
+ * A device's NICs as the network tester reports them, with a {@link LanReport} for each cabled one, and for a Basic
+ * Router its static routes. A single-address device has one NIC, listed once; {@code perFace} marks a device whose six
+ * faces are separate NICs.
  */
-public record DeviceReport(String block, BlockPos pos, List<Face> faces, List<LanReport> lans, List<RouteCheck> routes) {
+public record DeviceReport(String block, BlockPos pos, boolean perFace, List<Face> faces, List<LanReport> lans,
+                           List<RouteCheck> routes) {
     /** {@code lan} indexes {@link DeviceReport#lans()} when the face is cabled, and is -1 otherwise. */
     public record Face(Direction face, Optional<Ipv4Address> address, int lan) {}
     /** A static route and the {@code caac.*} problem that stops its next hop, or an empty problem when it works. */
@@ -28,6 +30,7 @@ public record DeviceReport(String block, BlockPos pos, List<Face> faces, List<La
     public static void write(FriendlyByteBuf buf, DeviceReport report) {
         buf.writeUtf(report.block);
         buf.writeBlockPos(report.pos);
+        buf.writeBoolean(report.perFace);
         buf.writeVarInt(report.faces.size());
         for (var face : report.faces) {
             buf.writeEnum(face.face());
@@ -47,6 +50,7 @@ public record DeviceReport(String block, BlockPos pos, List<Face> faces, List<La
     public static DeviceReport read(FriendlyByteBuf buf) {
         var block = buf.readUtf();
         var pos = buf.readBlockPos();
+        boolean perFace = buf.readBoolean();
         var faces = new ArrayList<Face>();
         for (int i = 0, n = LanReport.count(buf, 6); i < n; i++)
             faces.add(new Face(buf.readEnum(Direction.class), LanReport.readAddress(buf), buf.readVarInt() - 1));
@@ -57,6 +61,6 @@ public record DeviceReport(String block, BlockPos pos, List<Face> faces, List<La
         }
         var routes = new ArrayList<RouteCheck>();
         for (int i = 0, n = LanReport.count(buf, 64); i < n; i++) routes.add(new RouteCheck(buf.readUtf(), buf.readUtf(), buf.readUtf()));
-        return new DeviceReport(block, pos, faces, lans, routes);
+        return new DeviceReport(block, pos, perFace, faces, lans, routes);
     }
 }

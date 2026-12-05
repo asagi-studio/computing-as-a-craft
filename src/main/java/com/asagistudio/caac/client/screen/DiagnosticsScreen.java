@@ -17,8 +17,9 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.player.Inventory;
 
 /**
- * The network tester's report. A cable shows its LAN: problems first, then every attached device face.
- * A device shows its six faces; choosing a cabled face shows that face's LAN, and Back returns to the faces.
+ * The network tester's report. A cable shows its LAN: problems first, then every attached device NIC.
+ * A device shows its NICs (one for a single-address device, six faces for a Basic Router); choosing a cabled one
+ * shows its LAN, and Back returns to the NICs.
  */
 final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
     private static final int TEXT = 0xff253537;
@@ -58,7 +59,8 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
     private List<Row> faceRows(DeviceReport device) {
         var rows = new ArrayList<Row>();
         for (var face : device.faces()) {
-            var heading = Component.translatable("caac.diag.face", faceName(face.face()), address(face.address()));
+            var heading = device.perFace() ? Component.translatable("caac.diag.face", faceName(face.face()), address(face.address()))
+                    : Component.translatable("caac.diag.nic", address(face.address()));
             if (face.lan() < 0) {
                 rows.add(new Row(heading, Component.translatable("caac.diag.unplugged"), PLAIN, null));
                 continue;
@@ -106,8 +108,11 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
 
     private static MutableComponent nodeDetail(LanReport.Node node) {
         var pos = node.pos();
-        var detail = Component.translatable("caac.diag.node_detail", faceName(node.face()),
-                Integer.toString(pos.getX()), Integer.toString(pos.getY()), Integer.toString(pos.getZ()));
+        var x = Integer.toString(pos.getX());
+        var y = Integer.toString(pos.getY());
+        var z = Integer.toString(pos.getZ());
+        var detail = node.perFace() ? Component.translatable("caac.diag.node_detail", faceName(node.face()), x, y, z)
+                : Component.translatable("caac.diag.node_position", x, y, z);
         for (int port = 0; port < node.ports().size(); port++) {
             detail.append(Component.translatable("caac.diag.port", Integer.toString(port), service(node.ports().get(port))));
         }
@@ -153,7 +158,8 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
                 var pos = device.pos();
                 g.text(font, Component.translatable("caac.diag.position", Integer.toString(pos.getX()),
                         Integer.toString(pos.getY()), Integer.toString(pos.getZ())), 8, 18, TEXT, false);
-                g.text(font, Component.translatable("caac.diag.choose_face"), 8, 29, TEXT, false);
+                g.text(font, Component.translatable(device.perFace() ? "caac.diag.choose_face" : "caac.diag.choose_lan"),
+                        8, 29, TEXT, false);
             });
             return;
         }
@@ -161,7 +167,8 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
         g.text(font, router(lan), 8, 18, TEXT, false);
         var size = Component.translatable("caac.diag.size", Integer.toString(lan.cables()),
                 Integer.toString(lan.nodes().size() + lan.omittedNodes()));
-        var face = menu.device().flatMap(device -> device.faces().stream().filter(f -> f.lan() == shown).findFirst());
+        var face = menu.device().filter(DeviceReport::perFace)
+                .flatMap(device -> device.faces().stream().filter(f -> f.lan() == shown).findFirst());
         g.text(font, face.<Component>map(f -> Component.translatable("caac.diag.face_size", faceName(f.face()), size)).orElse(size),
                 8, 29, TEXT, false);
     }

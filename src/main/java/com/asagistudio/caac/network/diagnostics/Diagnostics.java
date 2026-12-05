@@ -17,7 +17,7 @@ import net.minecraft.core.Direction;
 
 /** Builds network tester reports from scanned LANs. */
 public final class Diagnostics {
-    /** Addressed faces first in address order, then unaddressed faces by position. */
+    /** Addressed NICs first in address order, then unaddressed NICs by position. */
     private static final Comparator<LanReport.Node> NODE_ORDER = Comparator
             .comparing((LanReport.Node node) -> node.address().isEmpty())
             .thenComparing(node -> node.address().orElse(null), Comparator.nullsLast(Comparator.naturalOrder()))
@@ -44,7 +44,7 @@ public final class Diagnostics {
             }
             nics.add(new LanDiagnosis.Nic(device, device instanceof RouterBlockEntity, address, scopes));
             nodes.add(new LanReport.Node(device.getBlockState().getBlock().getDescriptionId(), device.getBlockPos(),
-                    port.face(), address, services));
+                    port.face(), !device.singleAddress(), address, services));
         }
         nodes.sort(NODE_ORDER);
         var problems = LanDiagnosis.problems(nics,
@@ -56,7 +56,8 @@ public final class Diagnostics {
     public static DeviceReport device(NetworkDeviceEntity device) {
         var faces = new ArrayList<DeviceReport.Face>();
         var lans = new ArrayList<LanReport>();
-        for (Direction face : Direction.values()) {
+        var nics = device.singleAddress() ? List.of(device.nic(Direction.DOWN)) : List.of(Direction.values());
+        for (Direction face : nics) {
             int lan = -1;
             if (device.connected(face)) {
                 lans.add(lan(CableNetwork.scan(device, face)));
@@ -72,6 +73,7 @@ public final class Diagnostics {
                         next.error() == null ? "" : next.error()));
             }
         }
-        return new DeviceReport(device.getBlockState().getBlock().getDescriptionId(), device.getBlockPos(), faces, lans, routes);
+        return new DeviceReport(device.getBlockState().getBlock().getDescriptionId(), device.getBlockPos(),
+                !device.singleAddress(), faces, lans, routes);
     }
 }

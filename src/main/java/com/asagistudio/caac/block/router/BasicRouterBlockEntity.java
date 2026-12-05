@@ -24,6 +24,7 @@ public final class BasicRouterBlockEntity extends RouterBlockEntity {
     private RouteTable routes = RouteTable.EMPTY;
     public BasicRouterBlockEntity(BlockPos pos, BlockState state) { super(ModBlocks.BASIC_ROUTER_ENTITY.get(), pos, state); }
 
+    @Override public boolean singleAddress() { return false; }
     @Override public boolean forwardsToRouters() { return true; }
     @Override public RouteTable routes() { return routes; }
     @Override protected Optional<RouterInterface> parseInterface(String text) { return RouterInterface.parse(text); }

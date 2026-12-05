@@ -19,8 +19,8 @@ import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.*;
 
 /**
- * A player routes two LANs, runs a DHCP server on the terminal's LAN, narrows what it leases from a terminal,
- * and stores items on the other LAN.
+ * A player gives a Simple Router its gateway, cables devices to it on two sides (one LAN, since the router has one
+ * address), runs a DHCP server, narrows what it leases from a terminal, and stores items across the router.
  */
 public final class RoutedStorageAcceptance {
     private static void act(ServerPlayer player, Direction face, String action, String ip, int port) {
@@ -53,8 +53,11 @@ public final class RoutedStorageAcceptance {
         var player = GameTestPlayers.player(test);
         player.setPos(router.getBlockPos().getCenter());
         router.open(player, Direction.EAST);
-        act(player, Direction.EAST, "set", new RouterSubnetFields("192.168.1.0", "24").cidr(), 0);
-        act(player, Direction.WEST, "set", new RouterSubnetFields("192.168.2.0", "24").cidr(), 0);
+        act(player, Direction.EAST, "set", new RouterSubnetFields("192.168.1.1", "24").cidr(), 0);
+        test.assertTrue(router.address(Direction.WEST).equals(Ipv4Address.parse("192.168.1.1")),
+                "The router's one gateway serves the cables on both sides");
+        test.assertTrue(((DeviceMenu) player.containerMenu).configuration(Direction.NORTH).equals("192.168.1.1/24"),
+                "The settings screen shows the gateway as typed, whatever face it was opened from");
         pc.open(player, Direction.WEST);
         act(player, Direction.WEST, "set", "192.168.1.10", 0);
         install(player, ModItems.CARD.get());
@@ -63,21 +66,21 @@ public final class RoutedStorageAcceptance {
         act(player, Direction.EAST, "auto", "", 0);
         test.assertTrue(terminal.address(Direction.EAST).isEmpty(), "Auto IP needs a DHCP server on the terminal LAN");
         dhcp.open(player, Direction.SOUTH);
-        act(player, Direction.SOUTH, "set", "192.168.2.10", 0);
+        act(player, Direction.SOUTH, "set", "192.168.1.20", 0);
         install(player, ModItems.DHCP_CARD.get());
         terminal.open(player, Direction.EAST);
         act(player, Direction.EAST, "auto", "", 0);
-        test.assertTrue(terminal.address(Direction.EAST).equals(Ipv4Address.parse("192.168.2.2")),
+        test.assertTrue(terminal.address(Direction.EAST).equals(Ipv4Address.parse("192.168.1.2")),
                 "The DHCP server leases the first free host");
-        act(player, Direction.EAST, "connect", "192.168.2.10", 0);
+        act(player, Direction.EAST, "connect", "192.168.1.20", 0);
         test.assertTrue(player.containerMenu instanceof DhcpMenu, "Connecting to the DHCP port opens its admin screen");
         edit(player, DhcpMenu.Edit.OFFER_NONE, "0.0.0.0");
-        edit(player, DhcpMenu.Edit.TOGGLE, "192.168.2.5");
+        edit(player, DhcpMenu.Edit.TOGGLE, "192.168.1.5");
         test.assertTrue(player.containerMenu.clickMenuButton(player, 0) && player.containerMenu instanceof DeviceMenu,
                 "Back leaves the admin screen");
         second.open(player, Direction.NORTH);
         act(player, Direction.NORTH, "auto", "", 0);
-        test.assertTrue(second.address(Direction.NORTH).equals(Ipv4Address.parse("192.168.2.5")),
+        test.assertTrue(second.address(Direction.NORTH).equals(Ipv4Address.parse("192.168.1.5")),
                 "Another terminal receives the only address left checked");
 
         terminal.open(player, Direction.EAST);

@@ -40,16 +40,21 @@ public final class DeviceMenu extends AbstractContainerMenu {
         if ((portData.get(index) & 2) == 0) return "";
         return new Ipv4Address((portData.get(index + 1) << 16) | (portData.get(index + 2) & 65535)).toString();
     }
-    /** What the face's input shows: a host's address, a Simple Router's "network/prefix", or a Basic Router's "address/prefix". */
+    /** What the input shows: a host's address, or a router's "address/prefix" (a Simple Router's is its gateway). */
     public String configuration(Direction side) {
         if (!router) return address(side);
         int index = side.ordinal() * 3;
         int prefix = (portData.get(index) >>> 2) - 1;
         if (prefix < 0) return "";
         int address = (portData.get(index + 1) << 16) | (portData.get(index + 2) & 65535);
-        return new Ipv4Address(basicRouter ? address : address - 1) + "/" + prefix;
+        return new Ipv4Address(address) + "/" + prefix;
     }
     public boolean connected(Direction side) { return (portData.get(side.ordinal() * 3) & 1) != 0; }
+    /** Whether any face has a cable: all a single-address device needs to show. */
+    public boolean cabled() {
+        for (Direction side : Direction.values()) if (connected(side)) return true;
+        return false;
+    }
     public final int cardSlots;
     public final boolean router;
     /** A Basic Router types each face's own address and keeps static routes. */

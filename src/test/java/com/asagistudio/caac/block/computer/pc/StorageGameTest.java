@@ -68,12 +68,19 @@ public final class StorageGameTest {
                 && restored.address(Direction.EAST).equals(pcIp), "Restored inventory, card and port");
 
         test.setBlock(start.above(), ModBlocks.CABLE.get());
-        pc.assign(player, Direction.UP, pcIp);
-        test.assertTrue(pc.address(Direction.UP).equals(pcIp) && remote.stillValid(player), "Isolated LANs can reuse an address");
+        test.assertTrue(pc.address(Direction.UP).equals(pcIp) && remote.stillValid(player),
+                "A second cable on the PC joins the same LAN with the same address");
+        var otherPos = start.above().east(2);
+        test.setBlock(otherPos, ModBlocks.PC.get());
+        test.setBlock(otherPos.above(), ModBlocks.CABLE.get());
+        var other = test.getBlockEntity(otherPos, PcBlockEntity.class);
+        other.assign(player, Direction.WEST, pcIp);
+        test.assertTrue(other.address(Direction.UP).equals(pcIp) && remote.stillValid(player), "Isolated LANs can reuse an address");
         test.setBlock(start.above().east(), ModBlocks.CABLE.get());
         test.assertFalse(remote.stillValid(player), "Merged LAN address conflict");
         test.setBlock(start.above().east(), Blocks.AIR);
         test.assertTrue(remote.stillValid(player), "Separating LANs restores reachability");
+        test.setBlock(otherPos, Blocks.AIR);
 
         pc.card().removeItem(0, 1);
         test.assertFalse(remote.stillValid(player), "Revoked access when card is removed");

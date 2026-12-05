@@ -16,6 +16,10 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
+/**
+ * A device's settings. Simple devices (PCs, terminals, Simple Routers) have one address whatever face their cables
+ * touch, so their screen has no face to choose. Only a Basic Router, whose faces are separate NICs, cycles faces.
+ */
 @EventBusSubscriber(modid = CaaC.MOD_ID, value = Dist.CLIENT)
 public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     private EditBox address;
@@ -40,12 +44,14 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     }
     @Override protected void init() {
         super.init();
-        side = button(8, 22, 196, "port", () -> {
-            menu.face = Direction.values()[(menu.face.ordinal() + 1) % Direction.values().length];
-            showPort();
-        });
+        if (menu.basicRouter) {
+            side = button(8, 22, 196, "port", () -> {
+                menu.face = Direction.values()[(menu.face.ordinal() + 1) % Direction.values().length];
+                showPort();
+            });
+        }
         if (menu.router) {
-            address = input(8, 56, menu.basicRouter ? "ip" : "network_address");
+            address = input(8, 56, menu.basicRouter ? "face_ip" : "gateway_ip");
             prefix = addRenderableWidget(new EditBox(font, leftPos + 124, topPos + 56, 32, 16,
                     Component.translatable("caac.prefix_length")));
             prefix.setMaxLength(2);
@@ -91,7 +97,7 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     }
     private void showPort() {
         lastAddress = menu.configuration(menu.face);
-        lastLink = menu.connected(menu.face);
+        lastLink = link();
         if (menu.router) {
             var fields = RouterSubnetFields.fromSaved(lastAddress);
             address.setValue(fields.address());
@@ -99,12 +105,15 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         } else {
             address.setValue(lastAddress);
         }
-        side.setMessage(Component.translatable("caac.port", Component.translatable("caac." + menu.face.getSerializedName()),
+        if (side != null) side.setMessage(Component.translatable("caac.port",
+                Component.translatable("caac." + menu.face.getSerializedName()),
                 Component.translatable(lastLink ? "caac.link" : "caac.offline")));
     }
+    /** A Basic Router shows the chosen face's cable; any other device is linked when any face has a cable. */
+    private boolean link() { return menu.basicRouter ? menu.connected(menu.face) : menu.cabled(); }
     @Override protected void containerTick() {
         super.containerTick();
-        if (!menu.configuration(menu.face).equals(lastAddress) || menu.connected(menu.face) != lastLink) showPort();
+        if (!menu.configuration(menu.face).equals(lastAddress) || link() != lastLink) showPort();
     }
     private void send(String action, String ip) {
         ClientPacketDistributor.sendToServer(new ConfigAction(menu.containerId, menu.face, action, ip,
@@ -121,13 +130,18 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     }
     @Override protected void extractLabels(GuiGraphicsExtractor g, int x, int y) {
         super.extractLabels(g, x, y);
+        if (!menu.basicRouter) {
+            g.text(font, Component.translatable(lastLink ? "caac.link" : "caac.offline"), 8, 24,
+                    lastLink ? 0xff2f6b35 : 0xff7a4a00, false);
+        }
         if (menu.router) {
-            g.text(font, Component.translatable(menu.basicRouter ? "caac.ip" : "caac.network_address"), 8, 44, 0xff253537);
+            g.text(font, Component.translatable(menu.basicRouter ? "caac.face_ip" : "caac.gateway_ip"), 8, 44, 0xff253537);
             g.text(font, Component.translatable("caac.prefix_length"), 124, 44, 0xff253537);
-            if (!menu.basicRouter) {
-                g.text(font, Component.translatable("caac.nic_ip", ""), 8, 78, 0xff253537);
-                g.text(font, Component.literal(menu.address(menu.face)), 8, 90, 0xff253537);
-            }
+            new RouterSubnetFields(address.getValue(), prefix.getValue()).preview().ifPresent(preview ->
+                    g.text(font, Component.translatable("caac.subnet_preview", preview.subnet().toString(), preview.hosts()),
+                            8, 98, 0xff3c5052, false));
+        } else {
+            g.text(font, Component.translatable("caac.ip"), 8, 37, 0xff253537, false);
         }
         if (!menu.router && menu.cardSlots == 0) {
             g.text(font, Component.translatable("caac.target"), 8, 72, 0xff253537);

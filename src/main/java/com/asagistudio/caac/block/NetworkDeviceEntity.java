@@ -17,10 +17,30 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.*;
 
 public abstract class NetworkDeviceEntity extends BlockEntity {
-    private final EnumMap<Direction, Ipv4Address> ports = new EnumMap<>(Direction.class);
+    /** A host's one address, whatever face its cables touch. */
+    private Ipv4Address address;
 
     protected NetworkDeviceEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) { super(type, pos, state); }
-    public Optional<Ipv4Address> address(Direction face) { return Optional.ofNullable(ports.get(face)); }
+    /**
+     * Simple devices hold one address whatever face their cables touch, and every cabled face joins one LAN.
+     * Only a device whose faces are separate NICs (the Basic Router) answers false.
+     */
+    public boolean singleAddress() { return true; }
+    /**
+     * The face that stands for the NIC reached through {@code face}. A single-address device answers its first
+     * cabled face, so every face of it names the same NIC; other devices answer {@code face} itself.
+     */
+    public Direction nic(Direction face) {
+        if (!singleAddress()) return face;
+        for (Direction side : Direction.values()) if (connected(side)) return side;
+        return face;
+    }
+    /** Whether any face has a cable. */
+    public boolean cabled() {
+        for (Direction side : Direction.values()) if (connected(side)) return true;
+        return false;
+    }
+    public Optional<Ipv4Address> address(Direction face) { return Optional.ofNullable(address); }
     public boolean connected(Direction face) {
         BlockPos adjacent = getBlockPos().relative(face);
         return level.hasChunkAt(adjacent) && level.getBlockState(adjacent).is(ModBlocks.CABLE.get());
@@ -49,14 +69,14 @@ public abstract class NetworkDeviceEntity extends BlockEntity {
         });
     }
 
-    /** Sets this face's address from a typed address, or from the LAN's DHCP server when none is given. */
+    /** Sets the device's address from a typed address, or from the LAN's DHCP server when none is given. */
     public AddressAssignment.Result assign(ServerPlayer player, Direction face, Optional<Ipv4Address> requested) {
         var result = AddressAssignment.decide(this, face, requested);
         if (result.error() != null) {
             message(player, result.error());
             return result;
         }
-        ports.put(face, result.address());
+        address = result.address();
         setChanged();
         if (result.dhcpServer() != null) {
             player.sendSystemMessage(Component.translatable("caac.dhcp_assigned",
@@ -70,13 +90,15 @@ public abstract class NetworkDeviceEntity extends BlockEntity {
     }
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
-        ports.forEach((side, ip) -> out.putString(side.getSerializedName(), ip.toString()));
+        if (address != null) out.putString("ip", address.toString());
     }
     @Override protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
-        ports.clear();
+        address = Ipv4Address.parse(in.getStringOr("ip", "")).orElse(null);
+        // Older saves kept an address per face. The first one, in face order, becomes the device's address.
         for (Direction side : Direction.values()) {
-            Ipv4Address.parse(in.getStringOr(side.getSerializedName(), "")).ifPresent(ip -> ports.put(side, ip));
+            if (address != null) break;
+            address = Ipv4Address.parse(in.getStringOr(side.getSerializedName(), "")).orElse(null);
         }
     }
 }

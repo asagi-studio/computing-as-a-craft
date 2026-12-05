@@ -10,7 +10,11 @@ import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.world.level.Level;
 
-/** A snapshot of the ports on one connected component of loaded cables. */
+/**
+ * A snapshot of the ports on one connected component of loaded cables. A single-address device passes the LAN
+ * through: every cable on any of its faces belongs to the same LAN, and the device is one port named by its
+ * {@link NetworkDeviceEntity#nic NIC face}.
+ */
 public final class CableNetwork {
     public record Port(NetworkDeviceEntity device, Direction face) {}
     /** A configured router face on this LAN: the router answers on {@code address} and serves {@code subnet}. */
@@ -29,6 +33,7 @@ public final class CableNetwork {
     public int cables() { return cables; }
 
     public static CableNetwork scan(NetworkDeviceEntity from, Direction face) {
+        face = from.nic(face);
         if (!from.connected(face)) return new CableNetwork();
         return scan(from.getLevel(), from.getBlockPos().relative(face));
     }
@@ -39,6 +44,7 @@ public final class CableNetwork {
         if (!level.hasChunkAt(first) || !level.getBlockState(first).is(ModBlocks.CABLE.get())) return network;
         var pending = new ArrayDeque<BlockPos>();
         var visited = new HashSet<BlockPos>();
+        var bridges = new HashSet<NetworkDeviceEntity>();
         visited.add(first);
         pending.add(first);
         while (!pending.isEmpty()) {
@@ -49,7 +55,14 @@ public final class CableNetwork {
                 if (level.getBlockState(next).is(ModBlocks.CABLE.get())) {
                     if (!visited.contains(next) && CableConnections.linked(level, cable, direction, next) && visited.add(next)) pending.add(next);
                 } else if (level.getBlockEntity(next) instanceof NetworkDeviceEntity device) {
-                    Direction side = direction.getOpposite();
+                    Direction side = device.nic(direction.getOpposite());
+                    if (device.singleAddress()) {
+                        if (!bridges.add(device)) continue;
+                        for (Direction out : Direction.values()) {
+                            BlockPos beyond = next.relative(out);
+                            if (device.connected(out) && visited.add(beyond)) pending.add(beyond);
+                        }
+                    }
                     network.ports.add(new Port(device, side));
                     if (device instanceof RouterBlockEntity router)
                         router.routerInterface(side).ifPresent(face ->
