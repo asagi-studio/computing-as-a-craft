@@ -2,7 +2,6 @@ package com.asagistudio.caac.block.transport;
 
 import com.asagistudio.caac.block.NetworkDeviceBlock;
 import com.asagistudio.caac.block.NetworkDeviceEntity;
-import com.asagistudio.caac.block.router.RouterBlockEntity;
 import com.asagistudio.caac.network.service.Service;
 import com.asagistudio.caac.network.topology.CableNetwork;
 import com.asagistudio.caac.network.transfer.Pacer;
@@ -68,27 +67,25 @@ public abstract class TransportPlateEntity extends NetworkDeviceEntity {
     }
     /** Whether the LAN's router powers the plate, as its lamp shows. The lamp lags a cut cable by a few seconds. */
     public boolean powered() { return getBlockState().getValue(NetworkDeviceBlock.LIT); }
+    /** How many times the plate has asked its LAN for power: tests read it to see that idle plates never ask. */
+    private int supplyChecks;
+    public int supplyChecks() { return supplyChecks; }
     /**
-     * Whether a running router powers the plate right now, judged from its LAN rather than the lamp: items stop the
-     * moment its cable is cut. A simple device joins all its cables into one LAN, so the first cable tells.
+     * Whether a running router powers the plate right now, asked of its LAN rather than read from the lamp: items stop
+     * the moment its cable is cut. Moves ask this only when they have an item to move, right before moving it; when
+     * the answer is no, the status says so.
      */
-    public boolean suppliedNow() {
-        if (level == null) return false;
-        for (Direction face : Direction.values()) {
-            if (!connected(face)) continue;
-            for (var port : CableNetwork.scan(this, face).ports())
-                if (port.device() instanceof RouterBlockEntity router && router.running()) return true;
-            return false;
-        }
+    protected boolean supplied() {
+        supplyChecks++;
+        if (CableNetwork.poweredAt(this)) return true;
+        status(TransferStatus.NO_POWER);
         return false;
     }
 
     @Override public void serverTick() {
         super.serverTick();
         if (!powered()) { status(TransferStatus.NO_POWER); return; }
-        if (!pacer.tick(TransferSettings.SIMPLE_INTERVAL)) return;
-        if (!suppliedNow()) { status(TransferStatus.NO_POWER); return; }
-        move();
+        if (pacer.tick(TransferSettings.SIMPLE_INTERVAL)) move();
     }
     /** Moves one item, or sets the status that says why not. */
     protected abstract void move();

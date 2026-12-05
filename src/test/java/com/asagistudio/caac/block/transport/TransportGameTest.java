@@ -231,4 +231,30 @@ public final class TransportGameTest {
                 })
                 .thenSucceed();
     }
+
+    /** Idle plates do not search the network: an empty exporter and an importer with nothing to send never ask for power. */
+    public static void idlePlatesStayQuiet(GameTestHelper test) {
+        var bench = new TransportBench(test, 4);
+        var pc = bench.pc(1, false, "192.168.1.10", new ItemStack(ModItems.CARD.get()));
+        var importer = bench.importer(2, "192.168.1.20", Blocks.CHEST);
+        var exporter = bench.exporter(3, "192.168.1.21", Blocks.CHEST);
+        var chest = test.getBlockEntity(bench.behind(2), ChestBlockEntity.class);
+        importer.setTarget(bench.player, ip("192.168.1.10"), 0);
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(TransportBench.lit(pc, importer, exporter), "Everything runs"))
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    test.assertTrue(importer.supplyChecks() == 0 && exporter.supplyChecks() == 0,
+                            "No search while idle: importer " + importer.supplyChecks() + ", exporter " + exporter.supplyChecks());
+                    test.assertTrue(importer.status() == TransferStatus.IDLE && exporter.status() == TransferStatus.IDLE, "Both idle");
+                    chest.setItem(0, new ItemStack(Items.COBBLESTONE));
+                    exporter.buffer().setItem(0, new ItemStack(Items.COBBLESTONE));
+                })
+                .thenWaitUntil(() -> test.assertTrue(pc.storage(0).getItem(0).is(Items.COBBLESTONE)
+                        && count(test.getBlockEntity(bench.behind(3), ChestBlockEntity.class), Items.COBBLESTONE) == 1,
+                        "With an item each, both move it"))
+                .thenExecute(() -> test.assertTrue(importer.supplyChecks() > 0 && exporter.supplyChecks() > 0,
+                        "They ask for power before they move"))
+                .thenSucceed();
+    }
 }

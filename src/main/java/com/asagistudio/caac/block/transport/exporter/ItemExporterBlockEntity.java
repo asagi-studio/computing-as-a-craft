@@ -59,18 +59,19 @@ public final class ItemExporterBlockEntity extends TransportPlateEntity implemen
     @Override protected void move() {
         var slots = attachedSlots();
         if (slots == null) { status(TransferStatus.NO_BLOCK); return; }
-        boolean any = false;
+        // Nothing to put in: the LAN is not asked for power.
+        if (buffer.isEmpty()) { status(TransferStatus.IDLE); return; }
+        if (!supplied()) return;
         for (int slot = 0; slot < buffer.getContainerSize(); slot++) {
             var item = buffer.getItem(slot);
             if (item.isEmpty()) continue;
-            any = true;
             if (ResourceHandlerUtil.insertStacking(slots, ItemResource.of(item), 1, null) == 1) {
                 buffer.removeItem(slot, 1);
                 status(TransferStatus.SENDING);
                 return;
             }
         }
-        status(any ? TransferStatus.BLOCKED : TransferStatus.IDLE);
+        status(TransferStatus.BLOCKED);
     }
 
     @Override protected void saveAdditional(ValueOutput out) {

@@ -52,6 +52,11 @@ public final class ItemImporterBlockEntity extends TransportPlateEntity {
     }
 
     @Override protected void move() {
+        if (target.isEmpty()) { status(TransferStatus.NO_TARGET); return; }
+        // Nothing to send, in the buffer or the attached block: the network is not searched at all.
+        var slots = attachedSlots();
+        if (firstBufferSlot() < 0 && peek(slots).isEmpty()) { status(TransferStatus.IDLE); return; }
+        if (!supplied()) return;
         var to = ItemTransfer.target(this, target, targetPort);
         if (to.problem() != null) { status(to.problem(), Optional.ofNullable(to.service())); return; }
         var receiver = to.receiver();
@@ -65,7 +70,6 @@ public final class ItemImporterBlockEntity extends TransportPlateEntity {
             status(TransferStatus.SENDING, service);
             return;
         }
-        var slots = attachedSlots();
         var next = peek(slots);
         if (next.isEmpty()) { status(TransferStatus.IDLE, service); return; }
         if (!receiver.keepsData() || receiver.hasRoom(next)) {
