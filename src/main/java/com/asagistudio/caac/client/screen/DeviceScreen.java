@@ -308,18 +308,29 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         g.text(font, Component.literal(":"), 11 + CaacGui.IP_W + 2, 95, CaacGui.TEXT, false);
         // What runs at the saved destination, while the fields still show it. A name says what it stands for there
         // instead, and the application moves up beside the heading.
-        boolean saved = target.getValue().equals(menu.target) && applicationPort.getValue().equals(Integer.toString(menu.targetPort));
+        boolean saved = showsSavedTarget();
         if (!saved) return;
         var note = menu.targetNote();
-        var said = TransferText.nameNote(menu.target, note);
+        var said = TransferText.nameNote(savedTargetText(), note);
         if (said.isPresent()) {
             CaacGui.fitted(g, font, said.get(), 11, 112, CaacGui.ROW_SET_X - 4 - 11, TransferText.nameNoteColor(note), mouse);
             menu.targetService().ifPresent(service -> rightName(g, serviceName(Optional.of(service)), 80, 70));
             return;
         }
         menu.targetService().ifPresent(service -> CaacGui.fitted(g, font,
-                Component.translatable("caac.target_service", serviceName(Optional.of(service)), Integer.toString(menu.targetPort)),
+                Component.translatable("caac.target_service", serviceName(Optional.of(service)), Integer.toString(com.asagistudio.caac.menu.SavedField.port(applicationPort.getValue()))),
                 11, 112, CaacGui.ROW_SET_X - 4 - 11, CaacGui.MUTED, mouse));
+    }
+    /**
+     * Whether the destination fields name what the terminal or importer has saved now, also just after a Set, so
+     * what the server tells about it fits. "kiln1" names what was saved as "kiln1.local".
+     */
+    private boolean showsSavedTarget() {
+        return menu.targetShows(target.getValue(), com.asagistudio.caac.menu.SavedField.port(applicationPort.getValue()));
+    }
+    /** The destination as the server saves it: "kiln1" reads "kiln1.local". */
+    private String savedTargetText() {
+        return com.asagistudio.caac.network.transfer.Endpoint.parse(target.getValue(), 0).text();
     }
     private static final int IMPORTER_HEIGHT = 162;
     /** An application name right-aligned on a heading row at {@code y}, cut with "…" when it would reach {@code left}. */
@@ -341,12 +352,12 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         g.text(font, Component.translatable("caac.transfer.send_to"), 11, 70, CaacGui.TEXT, false);
         g.text(font, Component.literal(":"), 11 + CaacGui.IP_W + 2, 85, CaacGui.TEXT, false);
         // The application at the saved destination, while the fields still show it.
-        boolean saved = target.getValue().equals(menu.target) && applicationPort.getValue().equals(Integer.toString(menu.targetPort));
+        boolean saved = showsSavedTarget();
         if (saved) {
             menu.targetService().ifPresent(service -> rightName(g, TransferText.service(Optional.of(service)), 80, 70));
             // Under the field: what the saved name stands for now, or why it stands for nothing.
             var note = menu.targetNote();
-            TransferText.nameNote(menu.target, note).ifPresent(said ->
+            TransferText.nameNote(savedTargetText(), note).ifPresent(said ->
                     CaacGui.fitted(g, font, said, 11, 102, CaacGui.RIGHT - 11, TransferText.nameNoteColor(note), mouse));
         }
         CaacGui.fitted(g, font, Component.translatable("caac.transfer.takes_from", attachedName()), 11, 118,

@@ -24,11 +24,13 @@ final class ConsumerScreen extends AppScreen<ConsumerMenu> {
 
     @Override protected void init() {
         super.init();
-        source = fields(11, 34, 14, CaacGui.PORT_W, menu.source);
+        source = fields(11, 34, 14, CaacGui.PORT_W, menu.source, menu::sourceShows);
         button(CaacGui.ROW_SET_X, 33, CaacGui.ROW_SET_W, 16, Component.translatable("caac.set"), () -> send("source", source));
         for (int i = 0; i < TransferSettings.CONSUMER_ROUTES; i++) {
             int y = ConsumerMenu.ROUTES_Y + i * ConsumerMenu.ROUTE_STEP;
-            var route = routes[i] = fields(ROUTE_X, y + 1, 14, ROUTE_PORT_W, menu.destinations[i]);
+            int index = i;
+            var route = routes[i] = fields(ROUTE_X, y + 1, 14, ROUTE_PORT_W, menu.destinations[i],
+                    (typed, port) -> menu.routeShows(index, typed, port));
             String action = "route" + i;
             button(ROUTE_SET_X, y + 1, ROUTE_SET_W, 14, Component.translatable("caac.set"), () -> send(action, route));
         }
@@ -52,7 +54,7 @@ final class ConsumerScreen extends AppScreen<ConsumerMenu> {
             // A route has no room for a line under it: hovering its field tells what its name stands for.
             var note = menu.routeNote(i);
             var field = routes[i];
-            if (field.showsSaved()) TransferText.nameNote(field.saved(), note).ifPresent(text -> fieldHover(g, field, text, mouse));
+            if (field.showsSaved()) TransferText.nameNote(field.savedText(), note).ifPresent(text -> fieldHover(g, field, text, mouse));
             String word = switch (status) {
                 case SENDING -> "sent";
                 case FULL -> "full";

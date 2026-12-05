@@ -23,9 +23,9 @@ final class TransporterScreen extends AppScreen<TransporterMenu> {
 
     @Override protected void init() {
         super.init();
-        from = fields(11, FROM_Y + 10, 16, CaacGui.PORT_W, menu.from);
+        from = fields(11, FROM_Y + 10, 16, CaacGui.PORT_W, menu.from, menu::fromShows);
         button(CaacGui.ROW_SET_X, FROM_Y + 9, CaacGui.ROW_SET_W, 18, Component.translatable("caac.set"), () -> send("from", from));
-        to = fields(11, TO_Y + 10, 16, CaacGui.PORT_W, menu.to);
+        to = fields(11, TO_Y + 10, 16, CaacGui.PORT_W, menu.to, menu::toShows);
         button(CaacGui.ROW_SET_X, TO_Y + 9, CaacGui.ROW_SET_W, 18, Component.translatable("caac.set"), () -> send("to", to));
         modeButton = button(CaacGui.RIGHT - MODE_W, FILTER_TOP + 1, MODE_W, 14, modeLabel(), () -> send("mode", "", 0));
         button(60, SPEED_Y - 4, 18, 16, Component.literal("−"), () -> send("slower", "", 0));

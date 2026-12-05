@@ -31,6 +31,9 @@ public final class TransporterMenu extends AppMenu {
     private final ContainerData data;
     /** What the fields showed when the screen opened. */
     public final Endpoint from, to;
+    /** Whether the From and To fields, holding {@code typed} and {@code port}, name what the transporter has saved now. */
+    public boolean fromShows(String typed, int port) { return shows(data, HEAD, typed, port); }
+    public boolean toShows(String typed, int port) { return shows(data, HEAD + Probe.VALUES, typed, port); }
 
     TransporterMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
         this(id, inventory, null, null, readEndpoint(buf), readEndpoint(buf), player -> true, player -> {});
@@ -49,7 +52,8 @@ public final class TransporterMenu extends AppMenu {
             private Probe fromProbe = Probe.NONE, toProbe = Probe.NONE;
             @Override public int get(int index) {
                 long now = pc.getLevel().getGameTime() / 20;
-                if (now != second) {
+                // Once a second, and at once after a Set, so the screen shows what a new destination reaches.
+                if (now != second || !fromProbe.saved().equals(transporter.from()) || !toProbe.saved().equals(transporter.to())) {
                     second = now;
                     fromProbe = probe(transporter.from());
                     toProbe = probe(transporter.to());

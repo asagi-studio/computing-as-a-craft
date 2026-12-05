@@ -5,6 +5,7 @@ import com.asagistudio.caac.block.router.RouterBlockEntity;
 import com.asagistudio.caac.block.generator.GeneratorBlockEntity;
 import com.asagistudio.caac.block.transport.TransportPlateEntity;
 import com.asagistudio.caac.block.transport.exporter.ItemExporterBlockEntity;
+import com.asagistudio.caac.network.transfer.Endpoint;
 import com.asagistudio.caac.network.transfer.TransferSettings;
 import com.asagistudio.caac.network.transfer.TransferStatus;
 import net.minecraft.core.BlockPos;
@@ -80,10 +81,14 @@ public final class DeviceMenu extends AbstractContainerMenu {
      * The LAN behind a single-address device, refreshed once a second on the server: whether a cable is attached,
      * the router subnet (prefix + 1, then the network address in two halves), the number of devices, and the
      * application at the saved destination of a terminal or importer (ordinal + 1), and what that destination's name
-     * stands for. A Basic Router shows its two NICs instead.
+     * stands for, then the {@link SavedField} of that destination. A Basic Router shows its two NICs instead.
      */
     private final ContainerData lanData;
-    private static final int LAN_FIELDS = 6 + NameNote.VALUES;
+    private static final int SAVED_AT = 6 + NameNote.VALUES, LAN_FIELDS = SAVED_AT + SavedField.VALUES;
+    /** Whether the destination fields, holding {@code typed} and {@code port}, name what the terminal or importer has saved now. */
+    public boolean targetShows(String typed, int port) {
+        return SavedField.shows(lanData.get(SAVED_AT), lanData.get(SAVED_AT + 1), typed, port);
+    }
     public boolean lanCabled() { return lanData.get(0) != 0; }
     public Optional<Ipv4Subnet> lanSubnet() {
         int prefix = lanData.get(1) - 1;
@@ -218,12 +223,14 @@ public final class DeviceMenu extends AbstractContainerMenu {
         private final NetworkDeviceEntity device;
         private final int[] values = new int[LAN_FIELDS];
         private long refreshed = Long.MIN_VALUE;
+        private Endpoint saved = Endpoint.NONE;
 
         LanData(NetworkDeviceEntity device) { this.device = device; }
 
         @Override public int get(int index) {
             long second = device.getLevel().getGameTime() / 20;
-            if (second != refreshed) {
+            // Once a second, and at once after a Set, so the screen shows what a new destination reaches.
+            if (second != refreshed || !saved.equals(Endpoint.parse(device.savedTarget(), device.savedApplicationPort()))) {
                 refreshed = second;
                 refresh();
             }
@@ -249,6 +256,8 @@ public final class DeviceMenu extends AbstractContainerMenu {
                 }
             }
             for (int i = 0; i < NameNote.VALUES; i++) values[6 + i] = note.value(i);
+            this.saved = Endpoint.parse(device.savedTarget(), device.savedApplicationPort());
+            for (int i = 0; i < SavedField.VALUES; i++) values[SAVED_AT + i] = SavedField.value(this.saved, i);
         }
         @Override public void set(int index, int value) {}
         @Override public int getCount() { return LAN_FIELDS; }

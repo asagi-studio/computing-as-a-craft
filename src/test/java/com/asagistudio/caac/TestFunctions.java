@@ -77,6 +77,7 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "naming_two_dhcp"), NamingGameTest::twoDhcpServers);
             registry.register(Identifier.fromNamespaceAndPath("caac", "naming_other_lan"), NamingGameTest::otherLanName);
             registry.register(Identifier.fromNamespaceAndPath("caac", "naming_workflow"), NamingAcceptance::run);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "naming_screen_sync"), NamingGameTest::screensFollowTheServer);
         });
     }
 }

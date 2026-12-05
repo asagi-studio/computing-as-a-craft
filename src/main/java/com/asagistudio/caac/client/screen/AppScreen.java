@@ -1,6 +1,7 @@
 package com.asagistudio.caac.client.screen;
 
 import com.asagistudio.caac.menu.AppMenu;
+import com.asagistudio.caac.menu.SavedField;
 import com.asagistudio.caac.network.naming.NameNote;
 import com.asagistudio.caac.network.payload.AppEdit;
 import com.asagistudio.caac.network.transfer.Endpoint;
@@ -32,19 +33,26 @@ abstract class AppScreen<M extends AppMenu> extends AbstractContainerScreen<M> {
             .bounds(leftPos + imageWidth - 48, topPos + 3, 42, 14).build());
     }
 
-    /** An "address : port" pair of fields; {@code saved} is what the address field showed when the screen opened. */
-    record Fields(EditBox ip, EditBox port, String saved) {
+    /** How a screen asks its menu whether fields holding an address text and a port name what the server has saved. */
+    @FunctionalInterface interface SavedNow { boolean shows(String typed, int port); }
+    /** An "address : port" pair of fields; {@code saved} tells whether they name what the server has saved now. */
+    record Fields(EditBox ip, EditBox port, SavedNow saved) {
         String address() { return ip.getValue(); }
-        int portNumber() { return port.getValue().isEmpty() ? 0 : Integer.parseInt(port.getValue()); }
-        /** Whether the address field still shows what is saved, so what the server tells about it fits. */
-        boolean showsSaved() { return ip.getValue().equals(saved); }
+        int portNumber() { return SavedField.port(port.getValue()); }
+        /**
+         * Whether the fields name what the server has saved, also just after a Set, so what the server tells about
+         * it fits. "kiln1" names what was saved as "kiln1.local".
+         */
+        boolean showsSaved() { return saved.shows(address(), portNumber()); }
+        /** The address as the server saves it: "kiln1" reads "kiln1.local". */
+        String savedText() { return Endpoint.parse(address(), portNumber()).text(); }
     }
     /**
      * An "address : port" pair at {@code x, y}, {@code h} tall, showing {@code saved}: the address field is
      * {@link CaacGui#IP_W} wide and takes an IPv4 address or a name, the port {@code portWidth} wide {@link CaacGui#PORT_GAP} to its right. An unset
      * endpoint leaves both empty with a faint hint.
      */
-    Fields fields(int x, int y, int h, int portWidth, Endpoint saved) {
+    Fields fields(int x, int y, int h, int portWidth, Endpoint saved, SavedNow savedNow) {
         int ipWidth = CaacGui.IP_W;
         colons.add(new int[] {x + ipWidth + 2, y + (h - 8) / 2});
         var ip = destinationBox(font, leftPos + x, topPos + y, ipWidth, h);
@@ -56,7 +64,7 @@ abstract class AppScreen<M extends AppMenu> extends AbstractContainerScreen<M> {
         port.setHint(Component.translatable("caac.port_hint"));
         port.setValue(saved.set() ? Integer.toString(saved.port()) : "");
         addRenderableWidget(port);
-        return new Fields(ip, port, saved.text());
+        return new Fields(ip, port, savedNow);
     }
     /** A field for another device's address: an IPv4 address or a name, such as {@code kiln1.local}. */
     static EditBox destinationBox(net.minecraft.client.gui.Font font, int x, int y, int w, int h) {
@@ -99,7 +107,7 @@ abstract class AppScreen<M extends AppMenu> extends AbstractContainerScreen<M> {
      */
     void fieldState(GuiGraphicsExtractor g, Fields fields, int app, NameNote note, int left, int y, CaacGui.Mouse mouse) {
         if (!fields.showsSaved()) return;
-        var said = TransferText.nameNote(fields.saved(), note);
+        var said = TransferText.nameNote(fields.savedText(), note);
         if (said.isPresent() && !note.resolvedNow()) {
             int width = Math.min(font.width(said.get()), CaacGui.RIGHT - left);
             CaacGui.fitted(g, font, said.get(), CaacGui.RIGHT - width, y, width, CaacGui.LAMP_OFF_TEXT, mouse);

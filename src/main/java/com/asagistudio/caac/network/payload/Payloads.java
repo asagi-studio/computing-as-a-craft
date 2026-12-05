@@ -3,12 +3,12 @@ package com.asagistudio.caac.network.payload;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-/** Registers the client-to-server requests of CaaC's device screens. */
+/** Registers the requests of CaaC's device screens, and what the server sends back to them. */
 public final class Payloads {
     private Payloads() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        // 9: names in DHCP, and fields that take them. A client of another version is turned away when it connects.
+        // 9: names in DHCP (and the names the server sends back to its screens), and fields that take them. A client of another version is turned away when it connects.
         var registrar = event.registrar("9");
         registrar.playToServer(ConfigAction.TYPE, ConfigAction.CODEC, (packet, context) -> {
             if (context.player() instanceof ServerPlayer player) packet.apply(player);
@@ -22,6 +22,7 @@ public final class Payloads {
         registrar.playToServer(DhcpNameEdit.TYPE, DhcpNameEdit.CODEC, (packet, context) -> {
             if (context.player() instanceof ServerPlayer player) packet.apply(player);
         });
+        registrar.playToClient(DhcpNamesSync.TYPE, DhcpNamesSync.CODEC, (packet, context) -> packet.apply(context.player()));
         registrar.playToServer(RouteEdit.TYPE, RouteEdit.CODEC, (packet, context) -> {
             if (context.player() instanceof ServerPlayer player) packet.apply(player);
         });

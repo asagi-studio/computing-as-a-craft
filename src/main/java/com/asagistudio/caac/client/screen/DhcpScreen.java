@@ -31,6 +31,8 @@ final class DhcpScreen extends AbstractContainerScreen<DhcpMenu> {
     private Ipv4Address selected;
     /** Why the last name was refused, shown on the note line until the name is edited. */
     private Component refusal;
+    /** What the screen last put in the name field, so a name the server sends never overwrites what the player is typing. */
+    private String shown = "";
 
     DhcpScreen(DhcpMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, CaacGui.W, HEIGHT);
@@ -57,6 +59,7 @@ final class DhcpScreen extends AbstractContainerScreen<DhcpMenu> {
                     .bounds(leftPos + CLEAR_X, topPos + NAME_Y - 1, NAME_BUTTON_W, 18).build());
             select(selected);
         });
+        menu.onSynced(this::synced);
     }
 
     private void toggle(Ipv4Address address) { send(DhcpMenu.Edit.TOGGLE, address); }
@@ -73,14 +76,28 @@ final class DhcpScreen extends AbstractContainerScreen<DhcpMenu> {
     private void select(Ipv4Address address) {
         selected = address;
         boolean any = address != null;
-        name.setValue(any ? menu.names().label(address).orElse("") : "");
+        show(any ? menu.names().label(address).orElse("") : "");
         name.setEditable(any);
         name.active = any;
         set.active = any;
         clear.active = any;
         refusal = null;
     }
-    /** Names the selected address, or clears its name, unless this side already sees why the name cannot be. */
+    /**
+     * The server has answered a name: the list now shows the names it holds. A refused name stays in the field with
+     * the reason under it, so it can be changed; an accepted one shows as the server keeps it.
+     */
+    private void synced(Optional<DhcpMenu.Refusal> refused) {
+        if (refused.isPresent()) {
+            refusal = Component.translatable("caac." + refused.get().error(), refused.get().args().toArray());
+        } else if (selected != null && name != null && name.getValue().equals(shown)) {
+            show(menu.names().label(selected).orElse(""));
+        }
+    }
+    /**
+     * Names the selected address, or clears its name, unless this side already sees why the name cannot be. The
+     * list changes at once; the server then sends the names it holds ({@link #synced}).
+     */
     private void rename(String typed) {
         if (selected == null) return;
         var refused = menu.rename(selected, typed);
@@ -89,8 +106,12 @@ final class DhcpScreen extends AbstractContainerScreen<DhcpMenu> {
             return;
         }
         ClientPacketDistributor.sendToServer(new DhcpNameEdit(menu.containerId, selected.bits(), typed));
-        name.setValue(menu.names().label(selected).orElse(""));
+        show(menu.names().label(selected).orElse(""));
         refusal = null;
+    }
+    private void show(String label) {
+        name.setValue(label);
+        shown = label;
     }
 
     @Override public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {

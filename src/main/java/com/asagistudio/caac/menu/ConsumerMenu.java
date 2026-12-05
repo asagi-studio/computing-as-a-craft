@@ -30,6 +30,9 @@ public final class ConsumerMenu extends AppMenu {
     private final ContainerData data;
     public final Endpoint source;
     public final Endpoint[] destinations = new Endpoint[ROUTES];
+    /** Whether the source fields, or a route's, holding {@code typed} and {@code port}, name what the consumer has saved now. */
+    public boolean sourceShows(String typed, int port) { return shows(data, HEAD, typed, port); }
+    public boolean routeShows(int route, String typed, int port) { return shows(data, HEAD + (route + 1) * Probe.VALUES, typed, port); }
 
     ConsumerMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
         this(id, inventory, null, null, readEndpoint(buf), readRoutes(buf), player -> true, player -> {});
@@ -54,7 +57,10 @@ public final class ConsumerMenu extends AppMenu {
             { java.util.Arrays.fill(probes, Probe.NONE); }
             @Override public int get(int index) {
                 long now = pc.getLevel().getGameTime() / 20;
-                if (now != second) {
+                // Once a second, and at once after a Set, so the screen shows what a new destination reaches.
+                boolean changed = !probes[0].saved().equals(consumer.source());
+                for (int i = 0; i < ROUTES; i++) changed |= !probes[i + 1].saved().equals(consumer.destination(i));
+                if (now != second || changed) {
                     second = now;
                     probes[0] = probe(consumer.source());
                     for (int i = 0; i < ROUTES; i++) probes[i + 1] = probe(consumer.destination(i));

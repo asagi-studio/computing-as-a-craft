@@ -7,6 +7,11 @@ import com.asagistudio.caac.block.ModBlocks;
 import com.asagistudio.caac.block.computer.pc.PcBlockEntity;
 import com.asagistudio.caac.block.router.RouterBlockEntity;
 import com.asagistudio.caac.item.ModItems;
+import com.asagistudio.caac.menu.DeviceMenu;
+import com.asagistudio.caac.menu.DhcpMenu;
+import com.asagistudio.caac.menu.TransporterMenu;
+import com.asagistudio.caac.network.payload.ConfigAction;
+import net.minecraft.network.chat.Component;
 import com.asagistudio.caac.network.address.Ipv4Subnet;
 import com.asagistudio.caac.network.naming.Destination;
 import com.asagistudio.caac.network.naming.HostName;
@@ -182,4 +187,54 @@ public final class NamingGameTest {
                 })
                 .thenSucceed();
     }
+
+    /**
+     * Two players have the DHCP screen open: the second names another address with the first one's name, and the
+     * server refuses it, so the second screen keeps the name on the first address. A destination just set by name
+     * shows at once what it stands for, on the transporter's and the importer's screens.
+     */
+    public static void screensFollowTheServer(GameTestHelper test) {
+        var bench = new TransportBench(test, 4);
+        var dhcp = bench.pc(1, true, "192.168.1.10", new ItemStack(ModItems.DHCP_CARD.get()), new ItemStack(ModItems.TRANSPORTER_CARD.get()));
+        var importer = bench.importer(3, "192.168.1.20", Blocks.CHEST);
+        var view = new DhcpMenu.View(ip("192.168.1.10"), Optional.of(LAN), java.util.Set.of());
+        var first = bench.player;
+        var second = com.asagistudio.caac.GameTestPlayers.player(test);
+        second.setPos(first.position());
+        DhcpMenu.open(second, Component.empty(), view, dhcp, 0, p -> true, p -> {});
+        var late = (DhcpMenu) second.containerMenu;
+        DhcpMenu.open(first, Component.empty(), view, dhcp, 0, p -> true, p -> {});
+        var early = (DhcpMenu) first.containerMenu;
+        early.name(first, ip("192.168.1.11"), "kiln");
+        test.assertTrue(late.names().label(ip("192.168.1.11")).isEmpty(), "The second screen opened before the name");
+        var refused = late.rename(ip("192.168.1.12"), "kiln");
+        test.assertTrue(refused.map(DhcpMenu.Refusal::args).orElse(java.util.List.of()).equals(java.util.List.of("kiln.local", "192.168.1.11")),
+                "The server refuses the name the other screen gave: " + refused);
+        test.assertTrue(late.names().label(ip("192.168.1.12")).isEmpty() && late.names().label(ip("192.168.1.11")).orElse("").equals("kiln"),
+                "The refusing screen now shows the name where the server keeps it");
+        test.assertTrue(dhcp.dhcpNames(0).label(ip("192.168.1.12")).isEmpty(), "The PC keeps one kiln");
+
+        first.closeContainer();
+        TransporterMenu.open(first, Component.empty(), dhcp, 1, p -> true, p -> {});
+        var transporter = (TransporterMenu) first.containerMenu;
+        test.assertTrue(transporter.fromShows("", 0), "Nothing is set yet");
+        transporter.edit(first, "from", "kiln1", 0);
+        test.assertTrue(transporter.fromShows("kiln1", 0) && transporter.fromShows("KILN1.local", 0) && !transporter.fromShows("", 0),
+                "Right after Set the screen knows its field holds what is saved");
+        test.assertTrue(transporter.fromNote().problem().orElse(null) == NameLookup.Problem.NOT_FOUND,
+                "and that the name stands for nothing: " + transporter.fromNote());
+        transporter.edit(first, "from", "kiln", 0);
+        test.assertTrue(transporter.fromNote().resolvedNow() && ip("192.168.1.11").equals(transporter.fromNote().address()),
+                "A known name shows its address at once: " + transporter.fromNote());
+
+        first.closeContainer();
+        bench.near(importer);
+        importer.open(first, Direction.NORTH);
+        var plate = (DeviceMenu) first.containerMenu;
+        new ConfigAction(plate.containerId, Direction.NORTH, "send", "kiln2", 0).apply(first);
+        test.assertTrue(plate.targetShows("kiln2", 0) && plate.targetNote().problem().orElse(null) == NameLookup.Problem.NOT_FOUND,
+                "The importer's screen shows at once that kiln2 stands for nothing: " + plate.targetNote());
+        test.succeed();
+    }
+
 }

@@ -104,7 +104,9 @@ public final class DhcpMenu extends AbstractContainerMenu {
 
     /**
      * Gives {@code address} the name typed as {@code typed} ("kiln1", read as {@code kiln1.local}), or clears its
-     * name when {@code typed} is blank. Applies to this menu's copy and, on the server, to the PC.
+     * name when {@code typed} is blank. On the client it changes this menu's copy, so the screen answers at once; on
+     * the server it is checked against the PC's own table, which may have changed since the screen opened, and this
+     * menu's copy becomes what the PC holds.
      * @return why the name was refused, or empty when it was taken
      */
     public Optional<Refusal> rename(Ipv4Address address, String typed) {
@@ -112,30 +114,51 @@ public final class DhcpMenu extends AbstractContainerMenu {
         var subnet = view.subnet().get();
         var label = HostName.fold(typed);
         if (label.endsWith("." + HostName.LOCAL)) label = label.substring(0, label.length() - HostName.LOCAL.length() - 1);
+        var current = host == null ? names : host.dhcpNames(port);
+        Optional<Refusal> refusal = Optional.empty();
         if (label.isEmpty()) {
-            names = names.clear(address);
-            if (host != null) host.setDhcpNames(port, host.dhcpNames(port).clear(address));
-            return Optional.empty();
-        }
-        var parsed = HostName.local(label);
-        if (!parsed.ok()) return Optional.of(new Refusal(parsed.problem().key(), List.of()));
-        var assigned = names.assign(address, parsed.name(), subnet);
-        if (assigned.ok() && host != null) assigned = host.dhcpNames(port).assign(address, parsed.name(), subnet);
-        if (!assigned.ok()) {
-            return Optional.of(assigned.taken() == null ? new Refusal(assigned.error(), List.of(Integer.toString(NameTable.MAX_NAMES)))
+            current = current.clear(address);
+        } else {
+            var parsed = HostName.local(label);
+            if (!parsed.ok()) return Optional.of(new Refusal(parsed.problem().key(), List.of()));
+            var assigned = current.assign(address, parsed.name(), subnet);
+            if (assigned.ok()) current = assigned.table();
+            else refusal = Optional.of(assigned.taken() == null ? new Refusal(assigned.error(), List.of(Integer.toString(NameTable.MAX_NAMES)))
                     : new Refusal(assigned.error(), List.of(parsed.name().fqdn(), assigned.taken().toString())));
         }
-        if (host != null) {
-            host.setDhcpNames(port, assigned.table());
-            names = assigned.table().within(subnet);
-        } else {
-            names = assigned.table();
+        if (host == null) {
+            if (refusal.isEmpty()) names = current;
+            return refusal;
         }
-        return Optional.empty();
+        if (refusal.isEmpty()) host.setDhcpNames(port, current);
+        names = host.dhcpNames(port).within(subnet);
+        return refusal;
     }
-    /** Names an address for {@code player}, who is told why when the name is refused. */
+    /**
+     * Names an address for {@code player}. Every screen open on this DHCP server then gets the names the PC holds, so
+     * none keeps a name the server refused or one another player has since taken; {@code player}'s also gets why a
+     * refused name was refused.
+     */
     public void name(ServerPlayer player, Ipv4Address address, String typed) {
-        rename(address, typed).ifPresent(refusal -> NetworkDeviceEntity.message(player, refusal.error(), refusal.args().toArray()));
+        var refusal = rename(address, typed);
+        var players = new java.util.ArrayList<ServerPlayer>(player.level().getServer().getPlayerList().getPlayers());
+        if (!players.contains(player)) players.add(player);
+        for (var other : players) {
+            if (!(other.containerMenu instanceof DhcpMenu open) || open.host != host || open.port != port) continue;
+            open.names = names;
+            var told = other == player ? refusal : Optional.<Refusal>empty();
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(other,
+                    new com.asagistudio.caac.network.payload.DhcpNamesSync(open.containerId, names, told));
+        }
+    }
+
+    private Consumer<Optional<Refusal>> synced = refusal -> {};
+    /** The screen asks to hear when the server sends the names it holds. */
+    public void onSynced(Consumer<Optional<Refusal>> listener) { synced = listener; }
+    /** On the client: the names the server holds now, and why the last name this player set was refused. */
+    public void synced(NameTable names, Optional<Refusal> refusal) {
+        this.names = view.subnet().map(names::within).orElse(NameTable.EMPTY);
+        synced.accept(refusal);
     }
 
     @Override public boolean clickMenuButton(Player player, int button) {
@@ -174,14 +197,14 @@ public final class DhcpMenu extends AbstractContainerMenu {
         boolean offerByDefault = buf.readBoolean();
         return new DhcpScope(offerByDefault, readAddresses(buf, DhcpScope.MAX_EXCEPTIONS));
     }
-    private static void writeNames(RegistryFriendlyByteBuf buf, NameTable names) {
+    public static void writeNames(net.minecraft.network.FriendlyByteBuf buf, NameTable names) {
         buf.writeVarInt(names.labels().size());
         names.labels().forEach((ip, label) -> {
             buf.writeInt(ip.bits());
             buf.writeUtf(label, HostName.MAX_LABEL);
         });
     }
-    private static NameTable readNames(RegistryFriendlyByteBuf buf) {
+    public static NameTable readNames(net.minecraft.network.FriendlyByteBuf buf) {
         int count = buf.readVarInt();
         if (count < 0 || count > NameTable.MAX_NAMES) throw new DecoderException("Too many names: " + count);
         var labels = new HashMap<Ipv4Address, String>();

@@ -104,17 +104,27 @@ public abstract class AppMenu extends AbstractContainerMenu {
      * buffer belongs to as {@link #DEVICE}), 0 when nothing is reached.
      */
     protected Probe probe(Endpoint endpoint) {
-        if (pc == null || !endpoint.set()) return Probe.NONE;
+        if (pc == null || !endpoint.set()) return new Probe(0, NameNote.NONE, endpoint);
         var target = ItemTransfer.target(pc, endpoint);
         int app = target.service() != null ? target.service().ordinal() + 1 : target.receiver() != null ? DEVICE : 0;
-        return new Probe(app, NameNote.of(endpoint.destination().get(), target.address(), target.nameProblem()));
+        return new Probe(app, NameNote.of(endpoint.destination().get(), target.address(), target.nameProblem()), endpoint);
     }
-    /** What a field's saved endpoint reaches: the application code, and what its name stands for. */
-    protected record Probe(int app, NameNote note) {
-        static final Probe NONE = new Probe(0, NameNote.NONE);
-        /** The values a menu sends for it: the application code, then the {@link NameNote}'s. */
-        int value(int index) { return index == 0 ? app : note.value(index - 1); }
-        static final int VALUES = 1 + NameNote.VALUES;
+    /** What a field's saved endpoint reaches: the application code, what its name stands for, and the endpoint itself. */
+    protected record Probe(int app, NameNote note, Endpoint saved) {
+        static final Probe NONE = new Probe(0, NameNote.NONE, Endpoint.NONE);
+        /** The values a menu sends for it: the application code, the {@link NameNote}'s, then the {@link SavedField}'s. */
+        int value(int index) {
+            if (index == 0) return app;
+            if (index <= NameNote.VALUES) return note.value(index - 1);
+            return SavedField.value(saved, index - 1 - NameNote.VALUES);
+        }
+        static final int VALUES = 1 + NameNote.VALUES + SavedField.VALUES;
+        /** Where the {@link SavedField} values start. */
+        static final int SAVED = 1 + NameNote.VALUES;
+    }
+    /** Whether fields holding {@code typed} and {@code port} name the endpoint whose probe starts at {@code at} in {@code data}. */
+    protected static boolean shows(net.minecraft.world.inventory.ContainerData data, int at, String typed, int port) {
+        return SavedField.shows(data.get(at + Probe.SAVED), data.get(at + Probe.SAVED + 1), typed, port);
     }
     /** A field label code for a device that takes items without an application. */
     public static final int DEVICE = 1000;
