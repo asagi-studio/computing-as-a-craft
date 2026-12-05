@@ -70,31 +70,44 @@ public abstract class NetworkDeviceEntity extends BlockEntity {
         return level.getGameTime() % PowerSettings.WINDOW == Math.floorMod(getBlockPos().hashCode(), PowerSettings.WINDOW);
     }
     /**
-     * When a running router last told this device it has power, by game time. The router tells every device on its
-     * LAN once a {@link PowerSettings#WINDOW} from the scan it makes anyway, so a device never scans its LAN itself.
+     * The running routers that power this device, by position, with when each last said so. A router tells every
+     * device on its LAN once a {@link PowerSettings#WINDOW} from the scan it makes anyway, so a device never scans
+     * its LAN itself. A router that stops says so at once and is dropped then; one that falls silent (broken, or its
+     * cable cut) is dropped after {@link #POWER_GRACE}.
      */
-    private long poweredAt = Long.MIN_VALUE / 2;
+    private final Map<BlockPos, Long> poweredBy = new HashMap<>();
+    /** Until when a device that was saved lit stays lit without a word from a router: what the save showed. */
+    private long loadedUntil = Long.MIN_VALUE / 2;
     private boolean heard;
-    /** How long a device stays on after its router last said so: two windows, so one late notice is no flicker. */
+    /** How long a router's word lasts: two windows, so one late notice is no flicker. */
     static final int POWER_GRACE = PowerSettings.WINDOW * 2 + 1;
 
-    /** A router on this device's LAN tells whether it runs. With several routers on a LAN, any running one powers it. */
-    public void powerNotice(boolean running) {
+    /** The router at {@code router} on this device's LAN tells whether it runs. Any running router powers it. */
+    public void powerNotice(BlockPos router, boolean running) {
         if (level == null || powerUse() <= 0) return;
+        if (running) poweredBy.put(router.immutable(), level.getGameTime());
+        else {
+            poweredBy.remove(router);
+            // Whoever lit it before the save has now spoken, or another router has: the save no longer counts.
+            loadedUntil = Long.MIN_VALUE / 2;
+        }
+        setLit(powered());
+    }
+    private boolean powered() {
         long now = level.getGameTime();
-        if (running) poweredAt = now;
-        setLit(now - poweredAt <= POWER_GRACE);
+        poweredBy.values().removeIf(at -> now - at > POWER_GRACE);
+        return !poweredBy.isEmpty() || now <= loadedUntil;
     }
     /** Runs on the server every tick. A device that uses power lights up while a router on its LAN says it runs. */
     public void serverTick() {
         if (powerUse() <= 0) return;
-        long now = level.getGameTime();
         if (!heard) {
             // Just loaded: keep what the save shows until the routers have had a window to speak.
             heard = true;
-            if (getBlockState().hasProperty(NetworkDeviceBlock.LIT) && getBlockState().getValue(NetworkDeviceBlock.LIT)) poweredAt = now;
+            if (getBlockState().hasProperty(NetworkDeviceBlock.LIT) && getBlockState().getValue(NetworkDeviceBlock.LIT))
+                loadedUntil = level.getGameTime() + POWER_GRACE;
         }
-        if (onPowerBeat() && now - poweredAt > POWER_GRACE) setLit(false);
+        if (onPowerBeat()) setLit(powered());
     }
     /** Shows the device on (lamps lit, a faint glow) or off. */
     public void setLit(boolean on) {

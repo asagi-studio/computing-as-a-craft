@@ -145,7 +145,7 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
         if (now != was) setChanged();
         setLit(now);
         if (beat || now != was) {
-            for (var device : consumers) if (!device.isRemoved()) device.powerNotice(now);
+            for (var device : consumers) if (!device.isRemoved()) device.powerNotice(getBlockPos(), now);
         }
     }
 

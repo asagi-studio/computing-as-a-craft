@@ -245,6 +245,67 @@ public final class PowerGameTest {
         test.succeed();
     }
 
+    /**
+     * A PC powered by two routers on its LAN stays lit while either runs, and goes dark as soon as the last one
+     * stops, without waiting out the grace given to a router that falls silent.
+     */
+    public static void lastRouterStops(GameTestHelper test) {
+        var firstPos = new BlockPos(0, 1, 2);
+        var secondPos = new BlockPos(3, 1, 2);
+        var pcPos = new BlockPos(2, 1, 1);
+        test.setBlock(firstPos, ModBlocks.ROUTER.get());
+        test.setBlock(new BlockPos(1, 1, 2), ModBlocks.CABLE.get());
+        test.setBlock(new BlockPos(2, 1, 2), ModBlocks.CABLE.get());
+        test.setBlock(secondPos, ModBlocks.ROUTER.get());
+        test.setBlock(pcPos, ModBlocks.PC.get());
+        var first = test.getBlockEntity(firstPos, RouterBlockEntity.class);
+        var second = test.getBlockEntity(secondPos, RouterBlockEntity.class);
+        com.asagistudio.caac.TestPower.charge(first, second);
+        test.startSequence()
+                // A full window, so that each router has told the PC once.
+                .thenIdle(PowerSettings.WINDOW + 1)
+                .thenExecute(() -> test.assertTrue(lit(test, pcPos), "Both routers power the PC"))
+                // Too little for one more tick: the router stops on its next tick and says so.
+                .thenExecute(() -> first.battery().load(1, true))
+                .thenExecuteAfter(2, () -> {
+                    test.assertFalse(first.running(), "The first router has stopped");
+                    test.assertTrue(lit(test, pcPos), "The second router still powers the PC");
+                    second.battery().load(1, true);
+                })
+                .thenExecuteAfter(2, () -> {
+                    test.assertFalse(second.running(), "The second router has stopped too");
+                    test.assertFalse(lit(test, pcPos), "The PC goes dark as soon as its last router stops");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * On a LAN whose router is stopped, ping to the subnet's broadcast address tells that it is no host before it
+     * tells of the power: a typing mistake stays one whether or not the power comes back.
+     */
+    public static void invalidHostFirst(GameTestHelper test) {
+        var routerPos = new BlockPos(0, 1, 0);
+        test.setBlock(routerPos, ModBlocks.ROUTER.get());
+        test.setBlock(new BlockPos(1, 1, 0), ModBlocks.CABLE.get());
+        test.setBlock(new BlockPos(2, 1, 0), ModBlocks.TERMINAL.get());
+        var router = test.getBlockEntity(routerPos, RouterBlockEntity.class);
+        var terminal = test.getBlockEntity(new BlockPos(2, 1, 0), TerminalBlockEntity.class);
+        var player = GameTestPlayers.player(test);
+        player.setPos(test.absolutePos(new BlockPos(1, 1, 1)).getCenter());
+        router.configure(player, Direction.EAST, "192.168.1.1/24");
+        terminal.open(player, Direction.WEST);
+        new ConfigAction(player.containerMenu.containerId, Direction.WEST, "set", "192.168.1.2", 0).apply(player);
+        test.assertTrue(terminal.address(Direction.WEST).equals(Ipv4Address.parse("192.168.1.2")), "The terminal is 192.168.1.2/24");
+        test.assertFalse(router.running(), "The router has no power");
+        var broadcast = terminal.ping(player, Direction.WEST, Ipv4Address.parse("192.168.1.255").orElseThrow());
+        test.assertTrue("invalid_host".equals(broadcast.error()), "Ping to the broadcast address is refused as no host: " + broadcast.error());
+        var network = terminal.ping(player, Direction.WEST, Ipv4Address.parse("192.168.1.0").orElseThrow());
+        test.assertTrue("invalid_host".equals(network.error()), "So is the network address");
+        var host = terminal.ping(player, Direction.WEST, Ipv4Address.parse("192.168.1.10").orElseThrow());
+        test.assertTrue("router_stopped".equals(host.error()), "A real host address is told the router is stopped");
+        test.succeed();
+    }
+
     /** Fiber carries data between Basic Routers but no power, and a WAN side uses none. */
     public static void fiber(GameTestHelper test) {
         // Generator, LAN cable and router A along x; fiber, router B, LAN cable and a PC along z.
