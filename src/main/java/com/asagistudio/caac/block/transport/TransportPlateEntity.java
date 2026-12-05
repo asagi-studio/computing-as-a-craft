@@ -84,6 +84,7 @@ public abstract class TransportPlateEntity extends NetworkDeviceEntity {
 
     @Override public void serverTick() {
         super.serverTick();
+        if (!overflow.isEmpty()) dropOverflow();
         if (!powered()) { status(TransferStatus.NO_POWER); return; }
         if (pacer.tick(TransferSettings.SIMPLE_INTERVAL)) move();
     }
@@ -110,15 +111,46 @@ public abstract class TransportPlateEntity extends NetworkDeviceEntity {
 
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
-        ContainerHelper.saveAllItems(out.child("buffer"), buffer.getItems());
+        if (overflow.isEmpty()) ContainerHelper.saveAllItems(out.child("buffer"), buffer.getItems());
+        else {
+            // Saved again before its first tick: keep the older items in the slots after the buffer's.
+            var all = net.minecraft.core.NonNullList.withSize(buffer.getContainerSize() + overflow.size(), net.minecraft.world.item.ItemStack.EMPTY);
+            for (int slot = 0; slot < buffer.getContainerSize(); slot++) all.set(slot, buffer.getItem(slot));
+            for (int i = 0; i < overflow.size(); i++) all.set(buffer.getContainerSize() + i, overflow.get(i));
+            ContainerHelper.saveAllItems(out.child("buffer"), all);
+        }
     }
+    /** Slots a plate saved before its buffer shrank to {@link TransferSettings#BUFFER_SLOTS}. */
+    private static final int OLD_BUFFER_SLOTS = 9;
+    /** Items loaded from an older, larger buffer that did not fit: they drop on top of the plate on its next tick. */
+    private final java.util.List<net.minecraft.world.item.ItemStack> overflow = new java.util.ArrayList<>();
+
     @Override protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
         buffer.getItems().clear();
-        ContainerHelper.loadAllItems(in.childOrEmpty("buffer"), buffer.getItems());
+        overflow.clear();
+        var saved = net.minecraft.core.NonNullList.withSize(OLD_BUFFER_SLOTS, net.minecraft.world.item.ItemStack.EMPTY);
+        ContainerHelper.loadAllItems(in.childOrEmpty("buffer"), saved);
+        for (int slot = 0; slot < saved.size(); slot++) {
+            var stack = saved.get(slot);
+            if (stack.isEmpty()) continue;
+            if (slot < buffer.getContainerSize()) buffer.getItems().set(slot, stack);
+            else overflow.add(stack);
+        }
+    }
+    /** Puts what an older buffer held beyond the slots it has now back in where it fits, and drops the rest above. */
+    private void dropOverflow() {
+        for (var stack : overflow) {
+            var left = buffer.addItem(stack);
+            if (!left.isEmpty()) Containers.dropItemStack(level, getBlockPos().getX() + 0.5, getBlockPos().getY() + 1.05, getBlockPos().getZ() + 0.5, left);
+        }
+        overflow.clear();
+        setChanged();
     }
     @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);
         Containers.dropContents(level, pos, buffer);
+        for (var stack : overflow) Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
+        overflow.clear();
     }
 }

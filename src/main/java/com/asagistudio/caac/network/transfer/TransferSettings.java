@@ -9,8 +9,8 @@ public final class TransferSettings {
 
     /** The ticks between two items at the Simple speed limit: 2.5 items a second, as fast as a hopper. */
     public static final int SIMPLE_INTERVAL = 8;
-    /** How many slots an Item Importer or Item Exporter keeps for items on their way. */
-    public static final int BUFFER_SLOTS = 9;
+    /** How many slots an Item Importer or Item Exporter keeps for items on their way (9 before 2026-12-06). */
+    public static final int BUFFER_SLOTS = 3;
     /** How many items one Simple CraftMQ topic holds. */
     public static final int CRAFTMQ_CAPACITY = 6_912;
     /** How many routes a Simple Consumer has, each "one kind of item → one address". */

@@ -161,7 +161,7 @@ public final class DeviceMenu extends AbstractContainerMenu {
         }
         if (exporter) {
             Container buffer = device == null ? new SimpleContainer(TransferSettings.BUFFER_SLOTS) : ((TransportPlateEntity) device).buffer();
-            for (int i = 0; i < TransferSettings.BUFFER_SLOTS; i++) addSlot(new Slot(buffer, i, 8 + i * 18 + 18, EXPORTER_BUFFER_Y));
+            for (int i = 0; i < TransferSettings.BUFFER_SLOTS; i++) addSlot(new Slot(buffer, i, BUFFER_X + i * 18, EXPORTER_BUFFER_Y));
             ownSlots = TransferSettings.BUFFER_SLOTS;
             addStandardInventorySlots(inv, 9, EXPORTER_INVENTORY_Y);
             return;
@@ -246,6 +246,8 @@ public final class DeviceMenu extends AbstractContainerMenu {
 
     /** Where an exporter's buffer row is, and where the player's inventory starts below it. */
     public static final int EXPORTER_BUFFER_Y = 112, EXPORTER_INVENTORY_Y = 160;
+    /** The exporter's buffer slots, centred on the panel. */
+    public static final int BUFFER_X = (214 - TransferSettings.BUFFER_SLOTS * 18) / 2;
     /** An importer's or exporter's state: the status, the application it names (ordinal + 1), and what dropped. */
     private final ContainerData transportData;
     private static final int TRANSPORT_FIELDS = 4;

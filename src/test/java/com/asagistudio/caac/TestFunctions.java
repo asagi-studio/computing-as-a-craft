@@ -51,6 +51,7 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "transport_importer_generator"), TransportGameTest::importerToGenerator);
             registry.register(Identifier.fromNamespaceAndPath("caac", "transport_cable_cut"), TransportGameTest::exporterCableCut);
             registry.register(Identifier.fromNamespaceAndPath("caac", "transport_idle_quiet"), TransportGameTest::idlePlatesStayQuiet);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "transport_old_buffer"), TransportGameTest::oldBufferLoads);
             registry.register(Identifier.fromNamespaceAndPath("caac", "transport_filter_swap"), TransportGameTest::filterSwapWhileRunning);
             registry.register(Identifier.fromNamespaceAndPath("caac", "transport_filter_all"), TransportGameTest::sendEverything);
             registry.register(Identifier.fromNamespaceAndPath("caac", "transport_filter_old_save"), TransportGameTest::oldFilterLoads);
@@ -59,6 +60,7 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "queue_full"), QueueGameTest::queueFull);
             registry.register(Identifier.fromNamespaceAndPath("caac", "queue_second_consumer"), QueueGameTest::secondConsumer);
             registry.register(Identifier.fromNamespaceAndPath("caac", "queue_break_drops"), QueueGameTest::breakDrops);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "queue_exporter_full"), QueueGameTest::exporterFullWaits);
             registry.register(Identifier.fromNamespaceAndPath("caac", "transport_workflow"), TransportAcceptance::run);
             registry.register(Identifier.fromNamespaceAndPath("caac", "power_last_router_stops"), PowerGameTest::lastRouterStops);
             registry.register(Identifier.fromNamespaceAndPath("caac", "power_loaded_lit"), PowerGameTest::loadedLit);
