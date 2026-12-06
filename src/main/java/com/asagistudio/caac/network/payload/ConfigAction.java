@@ -5,7 +5,9 @@ import com.asagistudio.caac.block.router.RouterBlockEntity;
 import java.util.Optional;
 import com.asagistudio.caac.block.NetworkDeviceEntity;
 import com.asagistudio.caac.block.terminal.TerminalBlockEntity;
+import com.asagistudio.caac.menu.AppMenu;
 import com.asagistudio.caac.menu.DeviceMenu;
+import com.asagistudio.caac.network.naming.Destination;
 import com.asagistudio.caac.network.address.Ipv4Address;
 import com.asagistudio.caac.network.topology.CableKind;
 
@@ -22,9 +24,9 @@ public record ConfigAction(int menu, Direction face, String action, String ip, i
         buf.writeVarInt(value.menu);
         buf.writeEnum(value.face);
         buf.writeUtf(value.action, 7);
-        buf.writeUtf(value.ip, 18);
+        buf.writeUtf(value.ip, AppMenu.FIELD_MAX);
         buf.writeVarInt(value.applicationPort);
-    }, buf -> new ConfigAction(buf.readVarInt(), buf.readEnum(Direction.class), buf.readUtf(7), buf.readUtf(18), buf.readVarInt()));
+    }, buf -> new ConfigAction(buf.readVarInt(), buf.readEnum(Direction.class), buf.readUtf(7), buf.readUtf(AppMenu.FIELD_MAX), buf.readVarInt()));
     @Override public Type<ConfigAction> type() { return TYPE; }
 
     public void apply(ServerPlayer player) {
@@ -49,15 +51,29 @@ public record ConfigAction(int menu, Direction face, String action, String ip, i
                 device.assign(player, face, Optional.empty());
                 return;
             }
-            var address = Ipv4Address.parse(ip);
-            if (address.isEmpty()) { NetworkDeviceEntity.message(player, "invalid"); return; }
-            if (action.equals("set")) device.assign(player, face, address);
+            if (action.equals("set")) {
+                // A device's own address is always typed as an address.
+                var address = Ipv4Address.parse(ip);
+                if (address.isEmpty()) { NetworkDeviceEntity.message(player, "invalid"); return; }
+                device.assign(player, face, address);
+                return;
+            }
+            // Fields that name another device take an address or a name.
+            var parsed = Destination.parse(ip);
+            if (!parsed.ok()) { NetworkDeviceEntity.message(player, parsed.error(), parsed.details().toArray()); return; }
+            var destination = parsed.destination();
             if (action.equals("connect") && device instanceof TerminalBlockEntity terminal)
-                terminal.connect(player, face, address.get(), applicationPort);
+                terminal.connect(player, face, destination, applicationPort);
             if (action.equals("ping") && device instanceof TerminalBlockEntity terminal)
-                terminal.ping(player, face, address.get());
+                terminal.ping(player, face, destination);
             if (action.equals("send") && device instanceof com.asagistudio.caac.block.transport.importer.ItemImporterBlockEntity importer)
-                importer.setTarget(player, address.get(), applicationPort);
+                importer.setTarget(player, destination, applicationPort);
+            // The screen, when still this one, hears at once what is saved now, and compares its fields with it.
+            if ((action.equals("connect") || action.equals("send")) && player.containerMenu instanceof DeviceMenu open && open.containerId == menu) {
+                var saved = com.asagistudio.caac.network.transfer.Endpoint.parse(device.savedTarget(), device.savedApplicationPort());
+                open.saved(DeviceMenu.TARGET, saved);
+                SavedDestination.send(player, menu, DeviceMenu.TARGET, saved);
+            }
         }
     }
 }

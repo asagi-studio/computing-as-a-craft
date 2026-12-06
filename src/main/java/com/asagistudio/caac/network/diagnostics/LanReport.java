@@ -20,6 +20,8 @@ public record LanReport(int cables, List<Gateway> gateways, List<Node> nodes, in
                         boolean fiber) {
     public static final int MAX_NODES = 1024;
     public static final int MAX_PROBLEMS = 256;
+    /** The longest name a node shows: a label and its domain. */
+    private static final int MAX_NAME = 64;
 
     /** A configured router NIC: {@code forwards} marks a Basic Router, which may share a fiber link with other Basic Routers. */
     public record Gateway(BlockPos router, Direction face, Ipv4Subnet subnet, Ipv4Address address, boolean forwards) {}
@@ -27,13 +29,14 @@ public record LanReport(int cables, List<Gateway> gateways, List<Node> nodes, in
      * A device NIC attached to the LAN. {@code block} is the block's translation key. {@code perFace} marks a device
      * with more than one NIC (a Basic Router), whose {@code face} is then the NIC's {@link
      * com.asagistudio.caac.network.topology.CableKind#key() key}, the only case where it means something to the player. {@code ports}
-     * lists what each application port runs, and is empty for devices without card slots.
+     * lists what each application port runs, and is empty for devices without card slots. {@code name} is the
+     * address's {@code .local} name on this LAN, when the LAN's DHCP server gives it one.
      */
     public record Node(String block, BlockPos pos, Direction face, boolean perFace, Optional<Ipv4Address> address,
-                       List<Optional<Service>> ports, Optional<NodePower> power) {
+                       List<Optional<Service>> ports, Optional<NodePower> power, Optional<String> name) {
         public Node(String block, BlockPos pos, Direction face, boolean perFace, Optional<Ipv4Address> address,
                     List<Optional<Service>> ports) {
-            this(block, pos, face, perFace, address, ports, Optional.empty());
+            this(block, pos, face, perFace, address, ports, Optional.empty(), Optional.empty());
         }
     }
     /**
@@ -89,6 +92,8 @@ public record LanReport(int cables, List<Gateway> gateways, List<Node> nodes, in
             buf.writeVarInt(node.ports().size());
             for (var service : node.ports()) buf.writeVarInt(service.map(s -> s.ordinal() + 1).orElse(0));
             NodePower.write(buf, node.power());
+            buf.writeBoolean(node.name().isPresent());
+            node.name().ifPresent(name -> buf.writeUtf(name, MAX_NAME));
         }
         buf.writeVarInt(report.omittedNodes);
         buf.writeVarInt(report.problems.size());
@@ -124,7 +129,9 @@ public record LanReport(int cables, List<Gateway> gateways, List<Node> nodes, in
                 if (value < 0 || value > Service.values().length) throw new DecoderException("Unknown service " + value);
                 ports.add(value == 0 ? Optional.empty() : Optional.of(Service.values()[value - 1]));
             }
-            nodes.add(new Node(block, pos, face, perFace, address, ports, NodePower.read(buf)));
+            var power = NodePower.read(buf);
+            nodes.add(new Node(block, pos, face, perFace, address, ports, power,
+                    buf.readBoolean() ? Optional.of(buf.readUtf(MAX_NAME)) : Optional.empty()));
         }
         int omitted = buf.readVarInt();
         var problems = new ArrayList<Problem>();

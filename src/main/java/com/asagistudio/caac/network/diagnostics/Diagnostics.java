@@ -7,6 +7,8 @@ import com.asagistudio.caac.network.dhcp.DhcpScope;
 import com.asagistudio.caac.network.service.Service;
 import com.asagistudio.caac.network.service.ServiceHost;
 import com.asagistudio.caac.network.address.Ipv4Address;
+import com.asagistudio.caac.network.naming.HostName;
+import com.asagistudio.caac.network.naming.LanNames;
 import com.asagistudio.caac.network.routing.RouterInterface;
 import com.asagistudio.caac.network.routing.Routing;
 import com.asagistudio.caac.network.topology.CableNetwork;
@@ -40,6 +42,7 @@ public final class Diagnostics {
         var routers = new ArrayList<PowerDiagnosis.RouterReading>();
         var generators = new ArrayList<PowerDiagnosis.GeneratorReading>();
         int consumers = 0;
+        var names = LanNames.table(network);
         for (var port : network.ports()) {
             var device = port.device();
             var address = network.addressOf(port);
@@ -65,7 +68,9 @@ public final class Diagnostics {
             nics.add(new LanDiagnosis.Nic(device, device instanceof RouterBlockEntity, address, scopes,
                     device instanceof GeneratorBlockEntity));
             nodes.add(new LanReport.Node(device.getBlockState().getBlock().getDescriptionId(), device.getBlockPos(),
-                    device.nicKey(port.face()), !device.singleAddress(), address, services, power(device)));
+                    device.nicKey(port.face()), !device.singleAddress(), address, services, power(device),
+                    names.problem() != null ? Optional.empty()
+                            : address.flatMap(names.names()::label).map(label -> label + "." + HostName.LOCAL)));
         }
         nodes.sort(NODE_ORDER);
         // Power first: while a LAN has none, nothing else on it matters yet.

@@ -145,4 +145,8 @@ final class RoutesScreen extends AbstractContainerScreen<RoutesMenu> {
             hintY += 10;
         }
     }
+
+    @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        return CaacGui.typing(getFocused(), event) || super.keyPressed(event);
+    }
 }

@@ -110,13 +110,13 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
             button(CaacGui.AUTO_X, 32, CaacGui.AUTO_W, 18, "auto", () -> send("auto", ""));
         }
         if (menu.importer) {
-            target = input(11, 81, CaacGui.IP_W, "target_ip");
+            target = addRenderableWidget(AppScreen.destinationBox(font, leftPos + 11, topPos + 81, CaacGui.IP_W, 16));
             target.setValue(menu.target);
             applicationPort = portInput(TARGET_PORT_X, 81, menu.targetPort);
             button(CaacGui.ROW_SET_X, 80, CaacGui.ROW_SET_W, 18, "set", () -> send("send", target.getValue()));
         }
         if (menu.terminal()) {
-            target = input(11, 91, CaacGui.IP_W, "target_ip");
+            target = addRenderableWidget(AppScreen.destinationBox(font, leftPos + 11, topPos + 91, CaacGui.IP_W, 16));
             target.setValue(menu.target);
             applicationPort = portInput(TARGET_PORT_X, 91, menu.targetPort);
             button(CaacGui.ROW_SET_X, 90, CaacGui.ROW_SET_W, 18, "connect", () -> send("connect", target.getValue()));
@@ -212,7 +212,7 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
                 g.blitSprite(RenderPipelines.GUI_TEXTURED, FLAME, 14, 14, 0, 14 - lit, x + 13, y + 82 + 14 - lit, 14, lit);
             }
         } else if (menu.importer) {
-            CaacGui.well(g, x + 7, y + 66, x + CaacGui.WELL_RIGHT, y + 124);
+            CaacGui.well(g, x + 7, y + 66, x + CaacGui.WELL_RIGHT, y + 136);
         } else if (menu.exporter) {
             CaacGui.well(g, x + 7, y + 66, x + CaacGui.WELL_RIGHT, y + 106);
         } else if (menu.terminal()) {
@@ -306,13 +306,38 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         g.text(font, Component.translatable("caac.target_ip"), 11, 81, CaacGui.MUTED, false);
         g.text(font, Component.translatable("caac.app_port"), TARGET_PORT_X, 81, CaacGui.MUTED, false);
         g.text(font, Component.literal(":"), 11 + CaacGui.IP_W + 2, 95, CaacGui.TEXT, false);
-        // What runs at the saved destination, while the fields still show it.
-        boolean saved = target.getValue().equals(menu.target) && applicationPort.getValue().equals(Integer.toString(menu.targetPort));
-        if (saved) menu.targetService().ifPresent(service -> CaacGui.fitted(g, font,
-                Component.translatable("caac.target_service", serviceName(Optional.of(service)), Integer.toString(menu.targetPort)),
+        // What runs at the saved destination, while the fields still show it. A name says what it stands for there
+        // instead, and the application moves up beside the heading.
+        boolean saved = showsSavedTarget();
+        if (!saved) return;
+        var note = menu.targetNote();
+        var said = TransferText.nameNote(savedTargetText(), note);
+        if (said.isPresent()) {
+            CaacGui.fitted(g, font, said.get(), 11, 112, CaacGui.ROW_SET_X - 4 - 11, TransferText.nameNoteColor(note), mouse);
+            menu.targetService().ifPresent(service -> rightName(g, serviceName(Optional.of(service)), 80, 70));
+            return;
+        }
+        menu.targetService().ifPresent(service -> CaacGui.fitted(g, font,
+                Component.translatable("caac.target_service", serviceName(Optional.of(service)), Integer.toString(com.asagistudio.caac.menu.SavedField.port(applicationPort.getValue()))),
                 11, 112, CaacGui.ROW_SET_X - 4 - 11, CaacGui.MUTED, mouse));
     }
-    private static final int IMPORTER_HEIGHT = 158;
+    /**
+     * Whether the destination fields name what the terminal or importer has saved now, also just after a Set, so
+     * what the server tells about it fits. "kiln1" names what was saved as "kiln1.local".
+     */
+    private boolean showsSavedTarget() {
+        return menu.targetShows(target.getValue(), com.asagistudio.caac.menu.SavedField.port(applicationPort.getValue()));
+    }
+    /** The destination as the server saves it: "kiln1" reads "kiln1.local". */
+    private String savedTargetText() {
+        return com.asagistudio.caac.network.transfer.Endpoint.parse(target.getValue(), 0).text();
+    }
+    private static final int IMPORTER_HEIGHT = 162;
+    /** An application name right-aligned on a heading row at {@code y}, cut with "…" when it would reach {@code left}. */
+    private void rightName(GuiGraphicsExtractor g, Component name, int left, int y) {
+        int width = Math.min(font.width(name), CaacGui.RIGHT - left);
+        CaacGui.fitted(g, font, name, CaacGui.RIGHT - width, y, width, CaacGui.MUTED, mouse);
+    }
     /** The block a plate sticks to, by name, as this side of the game sees it. */
     private Component attachedName() {
         var level = minecraft.level;
@@ -327,17 +352,19 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         g.text(font, Component.translatable("caac.transfer.send_to"), 11, 70, CaacGui.TEXT, false);
         g.text(font, Component.literal(":"), 11 + CaacGui.IP_W + 2, 85, CaacGui.TEXT, false);
         // The application at the saved destination, while the fields still show it.
-        boolean saved = target.getValue().equals(menu.target) && applicationPort.getValue().equals(Integer.toString(menu.targetPort));
-        if (saved) menu.targetService().ifPresent(service -> {
-            var name = TransferText.service(Optional.of(service));
-            int width = Math.min(font.width(name), CaacGui.RIGHT - 80);
-            CaacGui.fitted(g, font, name, CaacGui.RIGHT - width, 70, width, CaacGui.MUTED, mouse);
-        });
-        CaacGui.fitted(g, font, Component.translatable("caac.transfer.takes_from", attachedName()), 11, 104,
+        boolean saved = showsSavedTarget();
+        if (saved) {
+            menu.targetService().ifPresent(service -> rightName(g, TransferText.service(Optional.of(service)), 80, 70));
+            // Under the field: what the saved name stands for now, or why it stands for nothing.
+            var note = menu.targetNote();
+            TransferText.nameNote(savedTargetText(), note).ifPresent(said ->
+                    CaacGui.fitted(g, font, said, 11, 102, CaacGui.RIGHT - 11, TransferText.nameNoteColor(note), mouse));
+        }
+        CaacGui.fitted(g, font, Component.translatable("caac.transfer.takes_from", attachedName()), 11, 118,
                 CaacGui.RIGHT - 11, CaacGui.MUTED, mouse);
         var status = menu.transportStatus();
-        TransferText.lampLine(g, font, 8, 131, CaacGui.W - 16, TransferText.status(status, menu.transportService(),
-                com.asagistudio.caac.network.transfer.TransferSpeed.SIMPLE_MAX.perSecond()), status.fine(), 2, mouse);
+        TransferText.lampLine(g, font, 8, 144, CaacGui.W - 16, TransferText.status(status, menu.transportService(),
+                com.asagistudio.caac.network.transfer.TransferSpeed.SIMPLE_MAX.perSecond()), status.fine(), 1, mouse);
     }
     private void exporterLabels(GuiGraphicsExtractor g) {
         var ip = menu.address(menu.face).isEmpty() ? Component.translatable("caac.transfer.no_ip") : Component.literal(menu.address(menu.face));
@@ -436,5 +463,9 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
     }
     private static Component serviceName(Optional<Service> service) {
         return Component.translatable(service.map(s -> "caac.service." + s.name().toLowerCase(Locale.ROOT)).orElse("caac.service.none"));
+    }
+
+    @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        return CaacGui.typing(getFocused(), event) || super.keyPressed(event);
     }
 }

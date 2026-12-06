@@ -2,6 +2,9 @@ package com.asagistudio.caac.client.screen;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.input.KeyEvent;
 import com.asagistudio.caac.network.topology.CableKind;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -13,6 +16,19 @@ import net.minecraft.network.chat.Component;
  */
 final class CaacGui {
     static final int PANEL = 0xffbdcbc9;
+
+    /**
+     * Gives a key to the focused edit box, so that typing in it never reaches the container screen: there "e" is
+     * the inventory key, which closes it, and the digits and "q" move or drop items. Escape still closes the screen
+     * and Tab still moves the focus. Call first from a screen's {@code keyPressed}; true means the key is taken.
+     */
+    static boolean typing(GuiEventListener focused, KeyEvent event) {
+        if (!(focused instanceof EditBox box) || !box.canConsumeInput() || !fieldKeeps(event)) return false;
+        box.keyPressed(event);
+        return true;
+    }
+    /** Whether a focused edit box keeps a key: every key but Escape (close) and Tab (next field). */
+    static boolean fieldKeeps(KeyEvent event) { return !event.isEscape() && !event.isCycleFocus(); }
     static final int EDGE = 0xff1f2b2c;
     static final int HILITE = 0xffedf3f2;
     static final int SHADE = 0xff8fa3a4;

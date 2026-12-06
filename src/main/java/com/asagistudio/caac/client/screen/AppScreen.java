@@ -1,6 +1,8 @@
 package com.asagistudio.caac.client.screen;
 
 import com.asagistudio.caac.menu.AppMenu;
+import com.asagistudio.caac.menu.SavedField;
+import com.asagistudio.caac.network.naming.NameNote;
 import com.asagistudio.caac.network.payload.AppEdit;
 import com.asagistudio.caac.network.transfer.Endpoint;
 import java.util.ArrayList;
@@ -31,24 +33,30 @@ abstract class AppScreen<M extends AppMenu> extends AbstractContainerScreen<M> {
             .bounds(leftPos + imageWidth - 48, topPos + 3, 42, 14).build());
     }
 
-    /** An "IPv4 : port" pair of fields. */
-    record Fields(EditBox ip, EditBox port) {
+    /** How a screen asks its menu whether fields holding an address text and a port name what the server has saved. */
+    @FunctionalInterface interface SavedNow { boolean shows(String typed, int port); }
+    /** An "address : port" pair of fields; {@code saved} tells whether they name what the server has saved now. */
+    record Fields(EditBox ip, EditBox port, SavedNow saved) {
         String address() { return ip.getValue(); }
-        int portNumber() { return port.getValue().isEmpty() ? 0 : Integer.parseInt(port.getValue()); }
+        int portNumber() { return SavedField.port(port.getValue()); }
+        /**
+         * Whether the fields name what the server has saved, also just after a Set, so what the server tells about
+         * it fits. "kiln1" names what was saved as "kiln1.local".
+         */
+        boolean showsSaved() { return saved.shows(address(), portNumber()); }
+        /** The address as the server saves it: "kiln1" reads "kiln1.local". */
+        String savedText() { return Endpoint.parse(address(), portNumber()).text(); }
     }
     /**
-     * An "IPv4 : port" pair at {@code x, y}, {@code h} tall, showing {@code saved}: the address field is
-     * {@link CaacGui#IP_W} wide, the port {@code portWidth} wide {@link CaacGui#PORT_GAP} to its right. An unset
+     * An "address : port" pair at {@code x, y}, {@code h} tall, showing {@code saved}: the address field is
+     * {@link CaacGui#IP_W} wide and takes an IPv4 address or a name, the port {@code portWidth} wide {@link CaacGui#PORT_GAP} to its right. An unset
      * endpoint leaves both empty with a faint hint.
      */
-    Fields fields(int x, int y, int h, int portWidth, Endpoint saved) {
+    Fields fields(int x, int y, int h, int portWidth, Endpoint saved, SavedNow savedNow) {
         int ipWidth = CaacGui.IP_W;
         colons.add(new int[] {x + ipWidth + 2, y + (h - 8) / 2});
-        var ip = new EditBox(font, leftPos + x, topPos + y, ipWidth, h, Component.translatable("caac.target_ip"));
-        ip.setHint(Component.translatable("caac.target_ip"));
-        ip.setMaxLength(15);
-        ip.setFilter(s -> s.matches("[0-9.]*"));
-        ip.setValue(saved.addressText());
+        var ip = destinationBox(font, leftPos + x, topPos + y, ipWidth, h);
+        ip.setValue(saved.text());
         addRenderableWidget(ip);
         var port = new EditBox(font, leftPos + x + ipWidth + CaacGui.PORT_GAP, topPos + y, portWidth, h, Component.translatable("caac.app_port"));
         port.setMaxLength(5);
@@ -56,7 +64,15 @@ abstract class AppScreen<M extends AppMenu> extends AbstractContainerScreen<M> {
         port.setHint(Component.translatable("caac.port_hint"));
         port.setValue(saved.set() ? Integer.toString(saved.port()) : "");
         addRenderableWidget(port);
-        return new Fields(ip, port);
+        return new Fields(ip, port, savedNow);
+    }
+    /** A field for another device's address: an IPv4 address or a name, such as {@code kiln1.local}. */
+    static EditBox destinationBox(net.minecraft.client.gui.Font font, int x, int y, int w, int h) {
+        var box = new EditBox(font, x, y, w, h, Component.translatable("caac.target_ip"));
+        box.setHint(Component.translatable("caac.target_hint"));
+        box.setMaxLength(AppMenu.FIELD_MAX);
+        box.setFilter(s -> s.matches("[0-9A-Za-z.-]*"));
+        return box;
     }
     Button button(int x, int y, int w, int h, Component label, Runnable action) {
         return addRenderableWidget(Button.builder(label, b -> action.run()).bounds(leftPos + x, topPos + y, w, h).build());
@@ -85,6 +101,27 @@ abstract class AppScreen<M extends AppMenu> extends AbstractContainerScreen<M> {
         CaacGui.fitted(g, font, name, CaacGui.RIGHT - width, y, width, CaacGui.MUTED, mouse);
     }
 
+    /**
+     * What sits at the right of a field's label row at {@code y}: the application the saved endpoint reaches, or, when
+     * its name stands for nothing now, why (in the lamp's orange). Hovering the address field shows what the name is.
+     */
+    void fieldState(GuiGraphicsExtractor g, Fields fields, int app, NameNote note, int left, int y, CaacGui.Mouse mouse) {
+        if (!fields.showsSaved()) return;
+        var said = TransferText.nameNote(fields.savedText(), note);
+        if (said.isPresent() && !note.resolvedNow()) {
+            int width = Math.min(font.width(said.get()), CaacGui.RIGHT - left);
+            CaacGui.fitted(g, font, said.get(), CaacGui.RIGHT - width, y, width, CaacGui.LAMP_OFF_TEXT, mouse);
+        } else {
+            appName(g, app(app), left, y, mouse);
+        }
+        said.ifPresent(text -> fieldHover(g, fields, text, mouse));
+    }
+    /** Shows {@code text} while the mouse is over the address field of {@code fields}. */
+    void fieldHover(GuiGraphicsExtractor g, Fields fields, Component text, CaacGui.Mouse mouse) {
+        var box = fields.ip();
+        CaacGui.hover(g, font, text, box.getX() - leftPos, box.getY() - topPos, box.getWidth(), box.getHeight(), mouse);
+    }
+
     /** Wells, bars and graphs drawn on the panel, under the slots. */
     void decorate(GuiGraphicsExtractor g) {}
 
@@ -93,5 +130,9 @@ abstract class AppScreen<M extends AppMenu> extends AbstractContainerScreen<M> {
         CaacGui.panel(g, leftPos, topPos, imageWidth, imageHeight);
         decorate(g);
         for (var slot : menu.slots) CaacGui.slot(g, leftPos + slot.x, topPos + slot.y);
+    }
+
+    @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        return CaacGui.typing(getFocused(), event) || super.keyPressed(event);
     }
 }

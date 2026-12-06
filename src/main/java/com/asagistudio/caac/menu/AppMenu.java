@@ -1,7 +1,8 @@
 package com.asagistudio.caac.menu;
 
 import com.asagistudio.caac.block.NetworkDeviceEntity;
-import com.asagistudio.caac.network.address.Ipv4Address;
+import com.asagistudio.caac.network.naming.Destination;
+import com.asagistudio.caac.network.naming.NameNote;
 import com.asagistudio.caac.network.service.Service;
 import com.asagistudio.caac.network.transfer.Endpoint;
 import com.asagistudio.caac.network.transfer.ItemTransfer;
@@ -25,7 +26,7 @@ import net.minecraft.world.item.ItemStack;
  * terminal's settings. Item slots that only name a kind of item (a filter, a route) are ghosts: clicking with an item
  * shows one of it there, clicking with an empty hand clears it, and no item moves.
  */
-public abstract class AppMenu extends AbstractContainerMenu {
+public abstract class AppMenu extends AbstractContainerMenu implements SavedField.Holder {
     private final Predicate<Player> reachable;
     private final Consumer<ServerPlayer> back;
     /** The PC, on the server; it asks what runs at the addresses the screen names. */
@@ -78,28 +79,58 @@ public abstract class AppMenu extends AbstractContainerMenu {
     }
     @Override public boolean stillValid(Player player) { return reachable.test(player); }
 
+    /** What the server has saved for each destination field, as this side knows it. */
+    private final java.util.Map<String, Endpoint> saved = new java.util.HashMap<>();
+    @Override public void saved(String field, Endpoint endpoint) { saved.put(field, endpoint); }
+    /** Whether {@code field}'s inputs, holding {@code typed} and {@code port}, name what the server has saved for it. */
+    public boolean shows(String field, String typed, int port) {
+        return SavedField.shows(saved.getOrDefault(field, Endpoint.NONE), typed, port);
+    }
+    /** On the server: {@code field} now holds {@code endpoint}; {@code player}'s screen hears it at once. */
+    protected void accepted(ServerPlayer player, String field, Endpoint endpoint) {
+        saved(field, endpoint);
+        com.asagistudio.caac.network.payload.SavedDestination.send(player, containerId, field, endpoint);
+    }
+
     /** A change typed on the screen: {@code action} names the field, {@code ip} and {@code port} its value. */
     public abstract void edit(ServerPlayer player, String action, String ip, int port);
 
-    /** Parses what the player typed, or tells them it is no address. */
-    protected static Optional<Endpoint> endpoint(ServerPlayer player, String ip, int port) {
-        var address = Ipv4Address.parse(ip);
-        if (address.isEmpty() || port < 0) {
-            NetworkDeviceEntity.message(player, address.isEmpty() ? "invalid" : "invalid_port");
+    /** Longest text a destination field takes: a name with its domain, or an address. */
+    public static final int FIELD_MAX = 32;
+
+    /** Parses what the player typed (an address or a name), or tells them why it is neither. */
+    protected static Optional<Endpoint> endpoint(ServerPlayer player, String typed, int port) {
+        var parsed = Destination.parse(typed);
+        if (!parsed.ok()) {
+            NetworkDeviceEntity.message(player, parsed.error(), parsed.details().toArray());
             return Optional.empty();
         }
-        return Optional.of(Endpoint.of(address.get(), port));
+        if (port < 0) {
+            NetworkDeviceEntity.message(player, "invalid_port");
+            return Optional.empty();
+        }
+        return Optional.of(Endpoint.of(parsed.destination(), port));
     }
 
     /**
      * What runs at {@code endpoint} for the screen's field label (application ordinal + 1, or the device a fuel or
      * buffer belongs to as {@link #DEVICE}), 0 when nothing is reached.
      */
-    protected int probe(Endpoint endpoint) {
-        if (pc == null || !endpoint.set()) return 0;
-        var target = ItemTransfer.target(pc, endpoint.address(), endpoint.port());
-        if (target.service() != null) return target.service().ordinal() + 1;
-        return target.receiver() != null ? DEVICE : 0;
+    protected Probe probe(Endpoint endpoint) {
+        if (pc == null || !endpoint.set()) return new Probe(0, NameNote.NONE, endpoint);
+        var target = ItemTransfer.target(pc, endpoint);
+        int app = target.service() != null ? target.service().ordinal() + 1 : target.receiver() != null ? DEVICE : 0;
+        return new Probe(app, NameNote.of(endpoint.destination().get(), target.address(), target.nameProblem()), endpoint);
+    }
+    /**
+     * What a field's saved endpoint reaches: the application code and what its name stands for. {@code saved} is the
+     * endpoint it was found for, so a menu probes again at once when the field changes.
+     */
+    protected record Probe(int app, NameNote note, Endpoint saved) {
+        static final Probe NONE = new Probe(0, NameNote.NONE, Endpoint.NONE);
+        /** The values a menu sends for it: the application code, then the {@link NameNote}'s. */
+        int value(int index) { return index == 0 ? app : note.value(index - 1); }
+        static final int VALUES = 1 + NameNote.VALUES;
     }
     /** A field label code for a device that takes items without an application. */
     public static final int DEVICE = 1000;
@@ -109,13 +140,12 @@ public abstract class AppMenu extends AbstractContainerMenu {
     }
 
     protected static void writeEndpoint(RegistryFriendlyByteBuf buf, Endpoint endpoint) {
-        buf.writeUtf(endpoint.addressText(), 15);
+        buf.writeUtf(endpoint.text(), FIELD_MAX);
         buf.writeVarInt(endpoint.port());
     }
     protected static Endpoint readEndpoint(RegistryFriendlyByteBuf buf) {
-        var address = Ipv4Address.parse(buf.readUtf(15));
-        int port = buf.readVarInt();
-        return address.map(ip -> Endpoint.of(ip, port)).orElse(Endpoint.NONE);
+        var text = buf.readUtf(FIELD_MAX);
+        return Endpoint.parse(text, buf.readVarInt());
     }
     /** The player's inventory, centred under the screen. */
     protected void playerInventory(Inventory inventory, int top) { addStandardInventorySlots(inventory, DeviceMenu.INVENTORY_X, top); }

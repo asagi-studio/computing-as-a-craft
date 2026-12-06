@@ -14,6 +14,7 @@ import net.minecraft.world.entity.player.Inventory;
 final class TransporterScreen extends AppScreen<TransporterMenu> {
     private static final int FROM_Y = 21, TO_Y = 51, FILTER_TOP = 88, SPEED_Y = 131, STATUS_Y = 152;
     private Button modeButton;
+    private Fields from, to;
 
     TransporterScreen(TransporterMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, TransporterMenu.INVENTORY_Y + 80);
@@ -22,9 +23,9 @@ final class TransporterScreen extends AppScreen<TransporterMenu> {
 
     @Override protected void init() {
         super.init();
-        var from = fields(11, FROM_Y + 10, 16, CaacGui.PORT_W, menu.from);
+        from = fields(11, FROM_Y + 10, 16, CaacGui.PORT_W, menu.from, menu::fromShows);
         button(CaacGui.ROW_SET_X, FROM_Y + 9, CaacGui.ROW_SET_W, 18, Component.translatable("caac.set"), () -> send("from", from));
-        var to = fields(11, TO_Y + 10, 16, CaacGui.PORT_W, menu.to);
+        to = fields(11, TO_Y + 10, 16, CaacGui.PORT_W, menu.to, menu::toShows);
         button(CaacGui.ROW_SET_X, TO_Y + 9, CaacGui.ROW_SET_W, 18, Component.translatable("caac.set"), () -> send("to", to));
         modeButton = button(CaacGui.RIGHT - MODE_W, FILTER_TOP + 1, MODE_W, 14, modeLabel(), () -> send("mode", "", 0));
         button(60, SPEED_Y - 4, 18, 16, Component.literal("−"), () -> send("slower", "", 0));
@@ -56,9 +57,9 @@ final class TransporterScreen extends AppScreen<TransporterMenu> {
         heading(g, mouse);
         g.text(font, Component.translatable("container.inventory"), inventoryLabelX, inventoryLabelY, CaacGui.TEXT, false);
         g.text(font, Component.translatable("caac.transporter.from"), 11, FROM_Y, CaacGui.TEXT, false);
-        appName(g, app(menu.fromApp()), 70, FROM_Y, mouse);
+        fieldState(g, from, menu.fromApp(), menu.fromNote(), 70, FROM_Y, mouse);
         g.text(font, Component.translatable("caac.transporter.to"), 11, TO_Y, CaacGui.TEXT, false);
-        appName(g, app(menu.toApp()), 70, TO_Y, mouse);
+        fieldState(g, to, menu.toApp(), menu.toNote(), 70, TO_Y, mouse);
         g.text(font, Component.translatable("caac.transporter.filter"), 11, FILTER_TOP + 4, CaacGui.TEXT, false);
         g.text(font, Component.translatable("caac.transporter.speed"), 11, SPEED_Y, CaacGui.TEXT, false);
         CaacGui.centered(g, font, Component.translatable("caac.transporter.rate", menu.speed().perSecond()), 112, SPEED_Y, CaacGui.TEXT);

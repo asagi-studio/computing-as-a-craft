@@ -118,7 +118,10 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
                 .collect(Collectors.groupingBy(ip -> ip, Collectors.counting()));
         for (var node : lan.nodes()) {
             boolean conflict = node.address().map(ip -> duplicated.get(ip) > 1).orElse(false);
-            var heading = Component.translatable("caac.diag.node", address(node.address()), Component.translatable(node.block()));
+            // A named address shows its name after it: "192.168.20.7 kiln1.local".
+            var shown = node.name().<Component>map(name -> Component.translatable("caac.diag.named", address(node.address()), name))
+                    .orElseGet(() -> address(node.address()));
+            var heading = Component.translatable("caac.diag.node", shown, Component.translatable(node.block()));
             boolean optional = node.power().filter(power -> !power.router()).isPresent();
             int color = conflict ? BAD : weak(node) || node.address().isEmpty() && !optional ? WARN : PLAIN;
             rows.add(new Row(heading, nodeDetail(node), color, null));

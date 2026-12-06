@@ -14,6 +14,9 @@ final class ConsumerScreen extends AppScreen<ConsumerMenu> {
     static final int ROUTE_X = 33, ROUTE_PORT_W = 32, ROUTE_SET_X = 179, ROUTE_SET_W = 28;
     private static final int ROUTES_BOTTOM = ConsumerMenu.ROUTES_Y + TransferSettings.CONSUMER_ROUTES * ConsumerMenu.ROUTE_STEP;
 
+    private Fields source;
+    private final Fields[] routes = new Fields[TransferSettings.CONSUMER_ROUTES];
+
     ConsumerScreen(ConsumerMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, ConsumerMenu.INVENTORY_Y + 80);
         inventoryLabelY = ConsumerMenu.INVENTORY_Y - 11;
@@ -21,11 +24,13 @@ final class ConsumerScreen extends AppScreen<ConsumerMenu> {
 
     @Override protected void init() {
         super.init();
-        var source = fields(11, 34, 14, CaacGui.PORT_W, menu.source);
+        source = fields(11, 34, 14, CaacGui.PORT_W, menu.source, menu::sourceShows);
         button(CaacGui.ROW_SET_X, 33, CaacGui.ROW_SET_W, 16, Component.translatable("caac.set"), () -> send("source", source));
         for (int i = 0; i < TransferSettings.CONSUMER_ROUTES; i++) {
             int y = ConsumerMenu.ROUTES_Y + i * ConsumerMenu.ROUTE_STEP;
-            var route = fields(ROUTE_X, y + 1, 14, ROUTE_PORT_W, menu.destinations[i]);
+            int index = i;
+            var route = routes[i] = fields(ROUTE_X, y + 1, 14, ROUTE_PORT_W, menu.destinations[i],
+                    (typed, port) -> menu.routeShows(index, typed, port));
             String action = "route" + i;
             button(ROUTE_SET_X, y + 1, ROUTE_SET_W, 14, Component.translatable("caac.set"), () -> send(action, route));
         }
@@ -41,11 +46,15 @@ final class ConsumerScreen extends AppScreen<ConsumerMenu> {
         heading(g, mouse);
         g.text(font, Component.translatable("container.inventory"), inventoryLabelX, inventoryLabelY, CaacGui.TEXT, false);
         g.text(font, Component.translatable("caac.consumer.read_from"), 11, 24, CaacGui.TEXT, false);
-        appName(g, app(menu.sourceApp()), 80, 24, mouse);
+        fieldState(g, source, menu.sourceApp(), menu.sourceNote(), 80, 24, mouse);
         g.text(font, Component.translatable("caac.consumer.routes"), 11, 60, CaacGui.TEXT, false);
         for (int i = 0; i < TransferSettings.CONSUMER_ROUTES; i++) {
             int rowY = ConsumerMenu.ROUTES_Y + i * ConsumerMenu.ROUTE_STEP;
             var status = menu.routeStatus(i);
+            // A route has no room for a line under it: hovering its field tells what its name stands for.
+            var note = menu.routeNote(i);
+            var field = routes[i];
+            if (field.showsSaved()) TransferText.nameNote(field.savedText(), note).ifPresent(text -> fieldHover(g, field, text, mouse));
             String word = switch (status) {
                 case SENDING -> "sent";
                 case FULL -> "full";

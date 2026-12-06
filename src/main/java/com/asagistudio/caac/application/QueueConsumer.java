@@ -66,7 +66,7 @@ public final class QueueConsumer {
         if (!powered) { status = TransferStatus.NO_POWER; return; }
         if (!pacer.tick(TransferSettings.SIMPLE_INTERVAL)) return;
         if (!source.set()) { status = TransferStatus.NO_TARGET; return; }
-        var found = ItemTransfer.find(pc, source.address().get(), source.port());
+        var found = ItemTransfer.find(pc, source);
         if (!found.ok()) { status = found.status(); return; }
         if (!(found.host() instanceof PcBlockEntity queuePc) || found.service() != Service.CRAFTMQ) { status = TransferStatus.NOT_QUEUE; return; }
         var queue = queuePc.queue(source.port());
@@ -77,7 +77,7 @@ public final class QueueConsumer {
         var targets = new ItemTransfer.Target[routes.size()];
         Arrays.fill(routeStatus, TransferStatus.IDLE);
         var pick = Dispatch.choose(queue.topic().kinds(), routes, route -> {
-            var target = ItemTransfer.target(pc, destinations[route].address(), destinations[route].port());
+            var target = ItemTransfer.target(pc, destinations[route]);
             targets[route] = target;
             if (target.problem() != null) { routeStatus[route] = target.problem(); return false; }
             var item = routes.get(route).orElseThrow().toStack(1);

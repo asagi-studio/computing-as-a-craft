@@ -2,6 +2,7 @@ package com.asagistudio.caac.menu;
 
 import com.asagistudio.caac.application.QueueConsumer;
 import com.asagistudio.caac.block.computer.pc.PcBlockEntity;
+import com.asagistudio.caac.network.naming.NameNote;
 import com.asagistudio.caac.network.transfer.Endpoint;
 import com.asagistudio.caac.network.transfer.TransferSettings;
 import com.asagistudio.caac.network.transfer.TransferStatus;
@@ -23,12 +24,15 @@ import net.minecraft.world.inventory.SimpleContainerData;
 public final class ConsumerMenu extends AppMenu {
     public static final int ROUTES_Y = 72, ROUTE_STEP = 18, INVENTORY_Y = 168;
     private static final int ROUTES = TransferSettings.CONSUMER_ROUTES;
-    /** Status, source application, then per route: status and destination application. */
-    private static final int FIELDS = 2 + ROUTES * 2;
+    /** Status, then per route its status; then what the source and each route reach. */
+    private static final int HEAD = 1 + ROUTES, FIELDS = HEAD + (ROUTES + 1) * Probe.VALUES;
     private final QueueConsumer consumer;
     private final ContainerData data;
     public final Endpoint source;
     public final Endpoint[] destinations = new Endpoint[ROUTES];
+    /** Whether the source fields, or a route's, holding {@code typed} and {@code port}, name what the consumer has saved now. */
+    public boolean sourceShows(String typed, int port) { return shows("source", typed, port); }
+    public boolean routeShows(int route, String typed, int port) { return shows("route" + route, typed, port); }
 
     ConsumerMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
         this(id, inventory, null, null, readEndpoint(buf), readRoutes(buf), player -> true, player -> {});
@@ -44,23 +48,29 @@ public final class ConsumerMenu extends AppMenu {
         this.consumer = consumer;
         this.source = source;
         System.arraycopy(destinations, 0, this.destinations, 0, ROUTES);
+        saved("source", source);
+        for (int i = 0; i < ROUTES; i++) saved("route" + i, destinations[i]);
         Container items = consumer == null ? new SimpleContainer(ROUTES) : consumer.routeItems();
         for (int i = 0; i < ROUTES; i++) addSlot(new GhostSlot(items, i, 12, ROUTES_Y + i * ROUTE_STEP));
         playerInventory(inventory, INVENTORY_Y);
         data = consumer == null ? new SimpleContainerData(FIELDS) : new ContainerData() {
             private long second = Long.MIN_VALUE;
-            private final int[] apps = new int[ROUTES + 1];
+            private final Probe[] probes = new Probe[ROUTES + 1];
+            { java.util.Arrays.fill(probes, Probe.NONE); }
             @Override public int get(int index) {
                 long now = pc.getLevel().getGameTime() / 20;
-                if (now != second) {
+                // Once a second, and at once after a Set, so the screen shows what a new destination reaches.
+                boolean changed = !probes[0].saved().equals(consumer.source());
+                for (int i = 0; i < ROUTES; i++) changed |= !probes[i + 1].saved().equals(consumer.destination(i));
+                if (now != second || changed) {
                     second = now;
-                    apps[0] = probe(consumer.source());
-                    for (int i = 0; i < ROUTES; i++) apps[i + 1] = probe(consumer.destination(i));
+                    probes[0] = probe(consumer.source());
+                    for (int i = 0; i < ROUTES; i++) probes[i + 1] = probe(consumer.destination(i));
                 }
                 if (index == 0) return consumer.status().ordinal();
-                if (index == 1) return apps[0];
-                int route = (index - 2) / 2;
-                return (index - 2) % 2 == 0 ? consumer.routeStatus(route).ordinal() : apps[route + 1];
+                if (index < HEAD) return consumer.routeStatus(index - 1).ordinal();
+                int field = (index - HEAD) / Probe.VALUES;
+                return probes[field].value((index - HEAD) % Probe.VALUES);
             }
             @Override public void set(int index, int value) {}
             @Override public int getCount() { return FIELDS; }
@@ -81,17 +91,29 @@ public final class ConsumerMenu extends AppMenu {
     }
 
     public TransferStatus status() { return TransferStatus.byOrdinal(data.get(0)); }
-    public int sourceApp() { return data.get(1); }
-    public TransferStatus routeStatus(int route) { return TransferStatus.byOrdinal(data.get(2 + route * 2)); }
-    public int routeApp(int route) { return data.get(3 + route * 2); }
+    public TransferStatus routeStatus(int route) { return TransferStatus.byOrdinal(data.get(1 + route)); }
+    public int sourceApp() { return data.get(HEAD); }
+    public int routeApp(int route) { return data.get(HEAD + (route + 1) * Probe.VALUES); }
+    /** What the saved source name stands for now, and each route's. */
+    public NameNote sourceNote() { return note(HEAD + 1); }
+    public NameNote routeNote(int route) { return note(HEAD + (route + 1) * Probe.VALUES + 1); }
+    private NameNote note(int at) { return NameNote.read(data.get(at), data.get(at + 1), data.get(at + 2)); }
 
     @Override public void edit(ServerPlayer player, String action, String ip, int port) {
-        if (action.equals("source")) endpoint(player, ip, port).ifPresent(consumer::setSource);
+        if (action.equals("source")) endpoint(player, ip, port).ifPresent(endpoint -> {
+            consumer.setSource(endpoint);
+            accepted(player, action, endpoint);
+        });
         else if (action.startsWith("route") && action.length() == 6) {
             int route = action.charAt(5) - '0';
             if (route < 0 || route >= ROUTES) return;
-            if (ip.isEmpty()) consumer.setDestination(route, Endpoint.NONE);
-            else endpoint(player, ip, port).ifPresent(endpoint -> consumer.setDestination(route, endpoint));
+            if (ip.isEmpty()) {
+                consumer.setDestination(route, Endpoint.NONE);
+                accepted(player, action, Endpoint.NONE);
+            } else endpoint(player, ip, port).ifPresent(endpoint -> {
+                consumer.setDestination(route, endpoint);
+                accepted(player, action, endpoint);
+            });
         } else return;
         pc.setChanged();
     }

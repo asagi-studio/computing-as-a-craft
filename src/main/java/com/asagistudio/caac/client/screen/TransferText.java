@@ -1,5 +1,6 @@
 package com.asagistudio.caac.client.screen;
 
+import com.asagistudio.caac.network.naming.NameNote;
 import com.asagistudio.caac.network.service.Service;
 import com.asagistudio.caac.network.transfer.TransferStatus;
 import java.util.Locale;
@@ -51,6 +52,17 @@ final class TransferText {
         }
         return y;
     }
+
+    /**
+     * What a field's saved name stands for now: "kiln1.local is 192.168.20.7", or why it stands for nothing ("No
+     * kiln9.local in this LAN"). Empty for a field that holds an address.
+     */
+    static Optional<Component> nameNote(String saved, NameNote note) {
+        if (note.resolvedNow()) return Optional.of(Component.translatable("caac.name.resolved", saved, note.address().toString()));
+        return note.problem().map(problem -> Component.translatable("caac." + problem.key(), saved));
+    }
+    /** The colour of a {@link #nameNote}: muted when the name stands for an address, the lamp's orange when not. */
+    static int nameNoteColor(NameNote note) { return note.resolvedNow() ? CaacGui.MUTED : CaacGui.LAMP_OFF_TEXT; }
 
     /** {@code text} right-aligned to {@code right}. */
     static void right(GuiGraphicsExtractor g, Font font, Component text, int right, int y, int color) {
