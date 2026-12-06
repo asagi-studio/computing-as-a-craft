@@ -49,6 +49,7 @@ public final class DeviceMenu extends AbstractContainerMenu implements SavedFiel
     public static final Supplier<MenuType<TransporterMenu>> TRANSPORTER = MENUS.register("terminal_transporter", () -> IMenuTypeExtension.create(TransporterMenu::new));
     public static final Supplier<MenuType<CraftMqMenu>> CRAFTMQ = MENUS.register("terminal_craftmq", () -> IMenuTypeExtension.create(CraftMqMenu::new));
     public static final Supplier<MenuType<ConsumerMenu>> CONSUMER = MENUS.register("terminal_consumer", () -> IMenuTypeExtension.create(ConsumerMenu::new));
+    public static final Supplier<MenuType<LoadBalancerMenu>> BALANCER = MENUS.register("terminal_load_balancer", () -> IMenuTypeExtension.create(LoadBalancerMenu::new));
     private static ChestMenu clientStorage(int id, Inventory inventory) {
         return new ChestMenu(STORAGE.get(), id, inventory, new SimpleContainer(54), 6);
     }

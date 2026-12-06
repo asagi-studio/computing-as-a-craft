@@ -30,12 +30,13 @@ public final class ItemTransfer {
     }
     /**
      * A receiver found at an endpoint, or why there is none. {@code service} names an application, if any. For a name,
-     * {@code address} is what it stood for, or {@code nameProblem} says why it stood for nothing.
+     * {@code address} is what it stood for, or {@code nameProblem} says why it stood for nothing. {@code device} is the
+     * device that answers the address, when the way there is open.
      */
     public record Target(ItemReceiver receiver, Service service, TransferStatus problem, Ipv4Address address,
-                         NameLookup.Problem nameProblem) {
-        Target(ItemReceiver receiver, Service service, TransferStatus problem) { this(receiver, service, problem, null, null); }
-        Target at(Ipv4Address address) { return new Target(receiver, service, problem, address, null); }
+                         NameLookup.Problem nameProblem, NetworkDeviceEntity device) {
+        Target(ItemReceiver receiver, Service service, TransferStatus problem) { this(receiver, service, problem, null, null, null); }
+        Target at(Reached reached) { return new Target(receiver, service, problem, reached.address(), null, reached.device()); }
     }
 
     private ItemTransfer() {}
@@ -75,15 +76,15 @@ public final class ItemTransfer {
         var reached = reach(sender, endpoint.destination().get());
         int port = endpoint.port();
         if (reached.error() != null)
-            return new Target(null, null, TransferStatus.ofLocateError(reached.error()), reached.address(), reached.nameProblem());
+            return new Target(null, null, TransferStatus.ofLocateError(reached.error()), reached.address(), reached.nameProblem(), null);
         if (reached.device() instanceof ServiceHost host) {
-            if (port < 0 || port >= host.servicePorts()) return new Target(null, null, TransferStatus.NO_APP).at(reached.address());
+            if (port < 0 || port >= host.servicePorts()) return new Target(null, null, TransferStatus.NO_APP).at(reached);
             var service = host.service(port);
-            if (service.isEmpty()) return new Target(null, null, TransferStatus.NO_APP).at(reached.address());
+            if (service.isEmpty()) return new Target(null, null, TransferStatus.NO_APP).at(reached);
             return host.receiver(port).map(r -> new Target(r, service.get(), null))
-                    .orElseGet(() -> new Target(null, service.get(), TransferStatus.NOT_RECEIVER)).at(reached.address());
+                    .orElseGet(() -> new Target(null, service.get(), TransferStatus.NOT_RECEIVER)).at(reached);
         }
         return reached.device().itemReceiver(port).map(r -> new Target(r, null, null))
-                .orElseGet(() -> new Target(null, null, TransferStatus.NOT_RECEIVER)).at(reached.address());
+                .orElseGet(() -> new Target(null, null, TransferStatus.NOT_RECEIVER)).at(reached);
     }
 }

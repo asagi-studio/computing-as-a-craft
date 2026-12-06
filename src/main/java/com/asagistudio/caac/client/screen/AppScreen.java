@@ -20,8 +20,10 @@ abstract class AppScreen<M extends AppMenu> extends AbstractContainerScreen<M> {
     /** The ":" between each pair of fields, drawn with the labels. */
     private final List<int[]> colons = new ArrayList<>();
 
-    AppScreen(M menu, Inventory inventory, Component title, int height) {
-        super(menu, inventory, title, CaacGui.W, height);
+    AppScreen(M menu, Inventory inventory, Component title, int height) { this(menu, inventory, title, CaacGui.W, height); }
+    /** A screen wider than the others' {@link CaacGui#W}: the load balancer's rows need the room. */
+    AppScreen(M menu, Inventory inventory, Component title, int width, int height) {
+        super(menu, inventory, title, width, height);
         inventoryLabelX = 8;
     }
 

@@ -33,6 +33,8 @@ public final class ModItems {
             p -> new SimpleApplicationCard(p, Service.CRAFTMQ), p -> p.stacksTo(1));
     public static final DeferredItem<SimpleApplicationCard> CONSUMER_CARD = ITEMS.registerItem("simple_consumer_card",
             p -> new SimpleApplicationCard(p, Service.CONSUMER), p -> p.stacksTo(1));
+    public static final DeferredItem<SimpleApplicationCard> BALANCER_CARD = ITEMS.registerItem("simple_load_balancer_card",
+            p -> new SimpleApplicationCard(p, Service.BALANCER), p -> p.stacksTo(1));
 
     public static void register(IEventBus bus) {
         ITEMS.registerSimpleBlockItem(ModBlocks.PC);
@@ -66,6 +68,7 @@ public final class ModItems {
             event.accept(TRANSPORTER_CARD.get());
             event.accept(CRAFTMQ_CARD.get());
             event.accept(CONSUMER_CARD.get());
+            event.accept(BALANCER_CARD.get());
             event.accept(WRENCH.get());
             event.accept(TESTER.get());
         }
