@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:balancer_workflow",
+  "max_ticks": 800,
+  "structure": "minecraft:empty"
+}

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:balancer_consumer_shares",
+  "max_ticks": 600,
+  "structure": "minecraft:empty"
+}

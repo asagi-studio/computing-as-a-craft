@@ -8,6 +8,9 @@ import com.asagistudio.caac.menu.DhcpMenu;
 import com.asagistudio.caac.menu.TransporterMenu;
 import com.asagistudio.caac.menu.CraftMqMenu;
 import com.asagistudio.caac.menu.ConsumerMenu;
+import com.asagistudio.caac.menu.LoadBalancerMenu;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 import com.asagistudio.caac.network.diagnostics.Ping;
 import com.asagistudio.caac.network.naming.Destination;
 import com.asagistudio.caac.network.service.Service;
@@ -108,18 +111,8 @@ public final class TerminalBlockEntity extends NetworkDeviceEntity {
     private boolean openApplication(ServerPlayer player, Direction face, Destination destination, int port) {
         var result = resolve(face, destination, port);
         if (result.pc() == null) { message(player, result.error(), result.details().toArray()); return false; }
-        var opened = switch (result.service()) {
-            case STORAGE -> openStorage(player, face, destination, port, result);
-            case DHCP -> openDhcp(player, face, destination, port, result);
-            case TRANSPORTER -> TransporterMenu.open(player, Component.translatable("caac.transporter.title", destination.text(), Integer.toString(port)),
-                    result.pc(), port, viewer -> stillReaches(viewer, face, destination, port, result), viewer -> openSettings(viewer, face));
-            case CRAFTMQ -> CraftMqMenu.open(player, Component.translatable("caac.craftmq.title", destination.text(), Integer.toString(port)),
-                    result.pc(), port, viewer -> stillReaches(viewer, face, destination, port, result), viewer -> openSettings(viewer, face));
-            case CONSUMER -> ConsumerMenu.open(player, Component.translatable("caac.consumer.title", destination.text(), Integer.toString(port)),
-                    result.pc(), port, viewer -> stillReaches(viewer, face, destination, port, result), viewer -> openSettings(viewer, face));
-            // An exporter is no PC: resolve() has already turned it away.
-            case EXPORTER -> OptionalInt.empty();
-        };
+        var opened = openApp(player, result, destination.text(), port,
+                viewer -> stillReaches(viewer, face, destination, port, result), viewer -> openSettings(viewer, face));
         if (opened.isEmpty()) return false;
         if (port != targetPort || face != targetFace || !target.equals(Optional.of(destination))) {
             target = Optional.of(destination);
@@ -140,28 +133,85 @@ public final class TerminalBlockEntity extends NetworkDeviceEntity {
         return false;
     }
 
-    private OptionalInt openStorage(ServerPlayer player, Direction face, Destination destination, int port, Resolution result) {
+    /**
+     * Opens the screen of the application {@code result} found at {@code text}:{@code port}. It stays open while
+     * {@code reachable} holds, and its Back runs {@code back}.
+     */
+    private OptionalInt openApp(ServerPlayer player, Resolution result, String text, int port, Predicate<Player> reachable,
+                                Consumer<ServerPlayer> back) {
+        var where = Integer.toString(port);
+        return switch (result.service()) {
+            case STORAGE -> openStorage(player, result, port, reachable, back);
+            case DHCP -> openDhcp(player, result, text, port, reachable, back);
+            case TRANSPORTER -> TransporterMenu.open(player, Component.translatable("caac.transporter.title", text, where), result.pc(), port, reachable, back);
+            case CRAFTMQ -> CraftMqMenu.open(player, Component.translatable("caac.craftmq.title", text, where), result.pc(), port, reachable, back);
+            case CONSUMER -> ConsumerMenu.open(player, Component.translatable("caac.consumer.title", text, where), result.pc(), port, reachable, back);
+            case BALANCER -> openBalancer(player, result, text, port, reachable, back);
+            // An exporter is no PC: resolve() has already turned it away.
+            case EXPORTER -> OptionalInt.empty();
+        };
+    }
+
+    /**
+     * Opens a load balancer. Configure on one of its rows opens that destination's screen as if this terminal had
+     * connected to it, found the way the balancer finds it (a name on the balancer's LAN); Back there returns to the
+     * balancer, and Back on the balancer runs {@code back}.
+     */
+    private OptionalInt openBalancer(ServerPlayer player, Resolution balancer, String text, int port, Predicate<Player> reachable,
+                                     Consumer<ServerPlayer> back) {
+        Consumer<ServerPlayer> reopen = viewer -> openBalancer(viewer, balancer, text, port, reachable, back);
+        return LoadBalancerMenu.open(player, Component.translatable("caac.balancer.title", text, Integer.toString(port)), balancer.pc(), port,
+                reachable, back, (viewer, row) -> {
+                    var destination = balancer.pc().loadBalancer(port).destination(row);
+                    if (!destination.set() || !reachable.test(viewer)) return;
+                    var found = rowResolution(balancer, port, destination);
+                    if (found.pc() == null) { message(viewer, found.error(), found.details().toArray()); return; }
+                    openApp(viewer, found, destination.text(), destination.port(),
+                            p -> reachable.test(p) && rowStillReaches(p, balancer, port, row, destination, found), reopen);
+                });
+    }
+    /** The application row {@code destination} of the balancer on {@code port} of {@code balancer} reaches, from that balancer's PC. */
+    private static Resolution rowResolution(Resolution balancer, int port, com.asagistudio.caac.network.transfer.Endpoint destination) {
+        var located = ServiceLocator.locate(balancer.pc(), Direction.NORTH, destination.destination().get(), destination.port());
+        if (located.error() != null) return new Resolution(null, null, null, null, located.error(), located.details());
+        return located.host() instanceof PcBlockEntity pc
+                ? new Resolution(pc, located.service(), located.lan(), located.address(), null, List.of())
+                : new Resolution(null, null, null, null, "no_terminal_app", List.of());
+    }
+    /** Whether the balancer's row still names the same destination and reaches the same application; tells the viewer why not. */
+    private static boolean rowStillReaches(Player viewer, Resolution balancer, int port, int row,
+                                           com.asagistudio.caac.network.transfer.Endpoint destination, Resolution opened) {
+        if (!balancer.pc().loadBalancer(port).destination(row).equals(destination)) {
+            message(viewer, "app_changed");
+            return false;
+        }
+        var current = rowResolution(balancer, port, destination);
+        if (current.pc() == opened.pc() && current.service() == opened.service()) return true;
+        if (current.error() != null) message(viewer, current.error(), current.details().toArray());
+        else message(viewer, current.pc() == opened.pc() ? "app_changed" : "disconnected");
+        return false;
+    }
+
+    private OptionalInt openStorage(ServerPlayer player, Resolution result, int port, Predicate<Player> reachable, Consumer<ServerPlayer> back) {
         return player.openMenu(new SimpleMenuProvider((id, inv, p) ->
             new ChestMenu(DeviceMenu.STORAGE.get(), id, inv, result.pc().storage(port), 6) {
                 @Override public boolean clickMenuButton(Player viewer, int button) {
                     if (button != 0 || !(viewer instanceof ServerPlayer server) || !stillValid(viewer)) return false;
-                    openSettings(server, face);
+                    back.accept(server);
                     return true;
                 }
-                @Override public boolean stillValid(Player viewer) {
-                    return stillReaches(viewer, face, destination, port, result);
-                }
+                @Override public boolean stillValid(Player viewer) { return reachable.test(viewer); }
             }, Component.translatable("item.caac.simple_storage_card")));
     }
 
-    private OptionalInt openDhcp(ServerPlayer player, Direction face, Destination destination, int port, Resolution result) {
+    private OptionalInt openDhcp(ServerPlayer player, Resolution result, String text, int port, Predicate<Player> reachable,
+                                 Consumer<ServerPlayer> back) {
         var lan = result.lan();
         var subnet = lan.gateways().stream().findFirst().map(CableNetwork.Gateway::subnet);
         var inUse = new HashSet<Ipv4Address>();
         for (var ip : lan.addresses()) if (subnet.isEmpty() || subnet.get().allowsHost(ip)) inUse.add(ip);
         var view = new DhcpMenu.View(result.address(), subnet, inUse);
-        return DhcpMenu.open(player, Component.translatable("caac.dhcp.title", destination.text()), view, result.pc(), port,
-                viewer -> stillReaches(viewer, face, destination, port, result), viewer -> openSettings(viewer, face));
+        return DhcpMenu.open(player, Component.translatable("caac.dhcp.title", text), view, result.pc(), port, reachable, back);
     }
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
