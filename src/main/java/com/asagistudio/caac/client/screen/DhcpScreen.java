@@ -87,12 +87,22 @@ final class DhcpScreen extends AbstractContainerScreen<DhcpMenu> {
      * The server has answered a name: the list now shows the names it holds. A refused name stays in the field with
      * the reason under it, so it can be changed; an accepted one shows as the server keeps it.
      */
-    private void synced(Optional<DhcpMenu.Refusal> refused) {
+    private void synced(Optional<DhcpMenu.Refused> refused) {
         if (refused.isPresent()) {
-            refusal = Component.translatable("caac." + refused.get().error(), refused.get().args().toArray());
+            if (answers(refused.get(), selected, name.getValue())) {
+                var why = refused.get().refusal();
+                refusal = Component.translatable("caac." + why.error(), why.args().toArray());
+            }
         } else if (selected != null && name != null && name.getValue().equals(shown)) {
             show(menu.names().label(selected).orElse(""));
         }
+    }
+    /**
+     * Whether a refusal still answers what the screen shows: the row it was sent for is selected, and the field still
+     * holds the name sent. A refusal that arrives after the player moved on is not shown under another row or name.
+     */
+    static boolean answers(DhcpMenu.Refused refused, Ipv4Address selected, String field) {
+        return refused.address().equals(selected) && HostName.fold(field).equals(HostName.fold(refused.typed()));
     }
     /**
      * Names the selected address, or clears its name, unless this side already sees why the name cannot be. The

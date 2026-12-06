@@ -234,6 +234,10 @@ public final class NamingGameTest {
                 "Right after Set the screen knows its field holds what is saved");
         test.assertTrue(transporter.fromNote().problem().orElse(null) == NameLookup.Problem.NOT_FOUND,
                 "and that the name stands for nothing: " + transporter.fromNote());
+        // "an.local" and "c0.local" share a String hash: an unsaved c0.local shows nothing of what an.local reaches.
+        transporter.edit(first, "from", "an", 0);
+        test.assertTrue(transporter.fromShows("an.local", 0) && !transporter.fromShows("c0.local", 0),
+                "Before Set, c0.local is not taken for the saved an.local");
         transporter.edit(first, "from", "kiln", 0);
         test.assertTrue(transporter.fromNote().resolvedNow() && ip("192.168.1.11").equals(transporter.fromNote().address()),
                 "A known name shows its address at once: " + transporter.fromNote());

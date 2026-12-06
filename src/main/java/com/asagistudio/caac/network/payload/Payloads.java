@@ -22,6 +22,7 @@ public final class Payloads {
         registrar.playToServer(DhcpNameEdit.TYPE, DhcpNameEdit.CODEC, (packet, context) -> {
             if (context.player() instanceof ServerPlayer player) packet.apply(player);
         });
+        registrar.playToClient(SavedDestination.TYPE, SavedDestination.CODEC, (packet, context) -> packet.apply(context.player()));
         registrar.playToClient(DhcpNamesSync.TYPE, DhcpNamesSync.CODEC, (packet, context) -> packet.apply(context.player()));
         registrar.playToServer(RouteEdit.TYPE, RouteEdit.CODEC, (packet, context) -> {
             if (context.player() instanceof ServerPlayer player) packet.apply(player);

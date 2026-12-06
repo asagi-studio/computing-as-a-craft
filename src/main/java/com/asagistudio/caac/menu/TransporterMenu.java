@@ -32,8 +32,8 @@ public final class TransporterMenu extends AppMenu {
     /** What the fields showed when the screen opened. */
     public final Endpoint from, to;
     /** Whether the From and To fields, holding {@code typed} and {@code port}, name what the transporter has saved now. */
-    public boolean fromShows(String typed, int port) { return shows(data, HEAD, typed, port); }
-    public boolean toShows(String typed, int port) { return shows(data, HEAD + Probe.VALUES, typed, port); }
+    public boolean fromShows(String typed, int port) { return shows("from", typed, port); }
+    public boolean toShows(String typed, int port) { return shows("to", typed, port); }
 
     TransporterMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
         this(id, inventory, null, null, readEndpoint(buf), readEndpoint(buf), player -> true, player -> {});
@@ -44,6 +44,8 @@ public final class TransporterMenu extends AppMenu {
         this.transporter = transporter;
         this.from = from;
         this.to = to;
+        saved("from", from);
+        saved("to", to);
         Container filter = transporter == null ? new SimpleContainer(TransferSettings.FILTER_SLOTS) : transporter.filter();
         for (int i = 0; i < TransferSettings.FILTER_SLOTS; i++) addSlot(new GhostSlot(filter, i, 12 + i * FILTER_STEP, FILTER_Y));
         playerInventory(inventory, INVENTORY_Y);
@@ -101,8 +103,14 @@ public final class TransporterMenu extends AppMenu {
             case "faster" -> transporter.setSpeed(transporter.speed().faster());
             case "slower" -> transporter.setSpeed(transporter.speed().slower());
             case "mode" -> transporter.setFilterMode(transporter.filterMode().toggled());
-            case "from" -> endpoint(player, ip, port).ifPresent(transporter::setFrom);
-            case "to" -> endpoint(player, ip, port).ifPresent(transporter::setTo);
+            case "from" -> endpoint(player, ip, port).ifPresent(endpoint -> {
+                transporter.setFrom(endpoint);
+                accepted(player, action, endpoint);
+            });
+            case "to" -> endpoint(player, ip, port).ifPresent(endpoint -> {
+                transporter.setTo(endpoint);
+                accepted(player, action, endpoint);
+            });
             default -> { return; }
         }
         pc.setChanged();

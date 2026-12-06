@@ -13,7 +13,7 @@ import net.minecraft.server.level.ServerPlayer;
 public record DhcpNameEdit(int menu, int address, String label) implements CustomPacketPayload {
     static final Type<DhcpNameEdit> TYPE = new Type<>(Identifier.fromNamespaceAndPath("caac", "dhcp_name"));
     /** Longer than a label may be, so a too-long one arrives and is refused with a reason. */
-    private static final int MAX_TYPED = HostName.MAX_LABEL * 2;
+    static final int MAX_TYPED = HostName.MAX_LABEL * 2;
     static final StreamCodec<RegistryFriendlyByteBuf, DhcpNameEdit> CODEC = StreamCodec.of((buf, value) -> {
         buf.writeVarInt(value.menu);
         buf.writeInt(value.address);

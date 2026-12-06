@@ -68,6 +68,12 @@ public record ConfigAction(int menu, Direction face, String action, String ip, i
                 terminal.ping(player, face, destination);
             if (action.equals("send") && device instanceof com.asagistudio.caac.block.transport.importer.ItemImporterBlockEntity importer)
                 importer.setTarget(player, destination, applicationPort);
+            // The screen, when still this one, hears at once what is saved now, and compares its fields with it.
+            if ((action.equals("connect") || action.equals("send")) && player.containerMenu instanceof DeviceMenu open && open.containerId == menu) {
+                var saved = com.asagistudio.caac.network.transfer.Endpoint.parse(device.savedTarget(), device.savedApplicationPort());
+                open.saved(DeviceMenu.TARGET, saved);
+                SavedDestination.send(player, menu, DeviceMenu.TARGET, saved);
+            }
         }
     }
 }

@@ -31,8 +31,8 @@ public final class ConsumerMenu extends AppMenu {
     public final Endpoint source;
     public final Endpoint[] destinations = new Endpoint[ROUTES];
     /** Whether the source fields, or a route's, holding {@code typed} and {@code port}, name what the consumer has saved now. */
-    public boolean sourceShows(String typed, int port) { return shows(data, HEAD, typed, port); }
-    public boolean routeShows(int route, String typed, int port) { return shows(data, HEAD + (route + 1) * Probe.VALUES, typed, port); }
+    public boolean sourceShows(String typed, int port) { return shows("source", typed, port); }
+    public boolean routeShows(int route, String typed, int port) { return shows("route" + route, typed, port); }
 
     ConsumerMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
         this(id, inventory, null, null, readEndpoint(buf), readRoutes(buf), player -> true, player -> {});
@@ -48,6 +48,8 @@ public final class ConsumerMenu extends AppMenu {
         this.consumer = consumer;
         this.source = source;
         System.arraycopy(destinations, 0, this.destinations, 0, ROUTES);
+        saved("source", source);
+        for (int i = 0; i < ROUTES; i++) saved("route" + i, destinations[i]);
         Container items = consumer == null ? new SimpleContainer(ROUTES) : consumer.routeItems();
         for (int i = 0; i < ROUTES; i++) addSlot(new GhostSlot(items, i, 12, ROUTES_Y + i * ROUTE_STEP));
         playerInventory(inventory, INVENTORY_Y);
@@ -98,12 +100,20 @@ public final class ConsumerMenu extends AppMenu {
     private NameNote note(int at) { return NameNote.read(data.get(at), data.get(at + 1), data.get(at + 2)); }
 
     @Override public void edit(ServerPlayer player, String action, String ip, int port) {
-        if (action.equals("source")) endpoint(player, ip, port).ifPresent(consumer::setSource);
+        if (action.equals("source")) endpoint(player, ip, port).ifPresent(endpoint -> {
+            consumer.setSource(endpoint);
+            accepted(player, action, endpoint);
+        });
         else if (action.startsWith("route") && action.length() == 6) {
             int route = action.charAt(5) - '0';
             if (route < 0 || route >= ROUTES) return;
-            if (ip.isEmpty()) consumer.setDestination(route, Endpoint.NONE);
-            else endpoint(player, ip, port).ifPresent(endpoint -> consumer.setDestination(route, endpoint));
+            if (ip.isEmpty()) {
+                consumer.setDestination(route, Endpoint.NONE);
+                accepted(player, action, Endpoint.NONE);
+            } else endpoint(player, ip, port).ifPresent(endpoint -> {
+                consumer.setDestination(route, endpoint);
+                accepted(player, action, endpoint);
+            });
         } else return;
         pc.setChanged();
     }

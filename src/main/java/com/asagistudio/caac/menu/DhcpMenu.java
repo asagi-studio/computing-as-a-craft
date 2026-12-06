@@ -146,17 +146,19 @@ public final class DhcpMenu extends AbstractContainerMenu {
         for (var other : players) {
             if (!(other.containerMenu instanceof DhcpMenu open) || open.host != host || open.port != port) continue;
             open.names = names;
-            var told = other == player ? refusal : Optional.<Refusal>empty();
+            var told = other == player ? refusal.map(r -> new Refused(address, typed, r)) : Optional.<Refused>empty();
             net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(other,
                     new com.asagistudio.caac.network.payload.DhcpNamesSync(open.containerId, names, told));
         }
     }
 
-    private Consumer<Optional<Refusal>> synced = refusal -> {};
+    /** A name the server refused: the address and the name as the player sent them, and why. */
+    public record Refused(Ipv4Address address, String typed, Refusal refusal) {}
+    private Consumer<Optional<Refused>> synced = refusal -> {};
     /** The screen asks to hear when the server sends the names it holds. */
-    public void onSynced(Consumer<Optional<Refusal>> listener) { synced = listener; }
-    /** On the client: the names the server holds now, and why the last name this player set was refused. */
-    public void synced(NameTable names, Optional<Refusal> refusal) {
+    public void onSynced(Consumer<Optional<Refused>> listener) { synced = listener; }
+    /** On the client: the names the server holds now, and, when the name this player sent was refused, which and why. */
+    public void synced(NameTable names, Optional<Refused> refusal) {
         this.names = view.subnet().map(names::within).orElse(NameTable.EMPTY);
         synced.accept(refusal);
     }

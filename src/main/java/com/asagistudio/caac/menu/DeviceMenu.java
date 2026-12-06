@@ -38,7 +38,7 @@ import net.minecraft.world.entity.player.*;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.ItemStack;
 
-public final class DeviceMenu extends AbstractContainerMenu {
+public final class DeviceMenu extends AbstractContainerMenu implements SavedField.Holder {
     private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, CaaC.MOD_ID);
     public static final Supplier<MenuType<DeviceMenu>> TYPE = MENUS.register("device", () -> IMenuTypeExtension.create(DeviceMenu::new));
     public static final Supplier<MenuType<ChestMenu>> STORAGE = MENUS.register("terminal_storage", () ->
@@ -81,14 +81,17 @@ public final class DeviceMenu extends AbstractContainerMenu {
      * The LAN behind a single-address device, refreshed once a second on the server: whether a cable is attached,
      * the router subnet (prefix + 1, then the network address in two halves), the number of devices, and the
      * application at the saved destination of a terminal or importer (ordinal + 1), and what that destination's name
-     * stands for, then the {@link SavedField} of that destination. A Basic Router shows its two NICs instead.
+     * stands for. A Basic Router shows its two NICs instead.
      */
     private final ContainerData lanData;
-    private static final int SAVED_AT = 6 + NameNote.VALUES, LAN_FIELDS = SAVED_AT + SavedField.VALUES;
+    private static final int LAN_FIELDS = 6 + NameNote.VALUES;
+    /** What the terminal or importer has saved as its destination, as this side knows it. */
+    private Endpoint savedTarget = Endpoint.NONE;
+    /** The name of the destination field when the server tells what it saved there. */
+    public static final String TARGET = "target";
+    @Override public void saved(String field, Endpoint endpoint) { if (field.equals(TARGET)) savedTarget = endpoint; }
     /** Whether the destination fields, holding {@code typed} and {@code port}, name what the terminal or importer has saved now. */
-    public boolean targetShows(String typed, int port) {
-        return SavedField.shows(lanData.get(SAVED_AT), lanData.get(SAVED_AT + 1), typed, port);
-    }
+    public boolean targetShows(String typed, int port) { return SavedField.shows(savedTarget, typed, port); }
     public boolean lanCabled() { return lanData.get(0) != 0; }
     public Optional<Ipv4Subnet> lanSubnet() {
         int prefix = lanData.get(1) - 1;
@@ -126,10 +129,12 @@ public final class DeviceMenu extends AbstractContainerMenu {
         face = buf.readEnum(Direction.class);
         target = buf.readUtf();
         targetPort = buf.readVarInt();
+        savedTarget = Endpoint.parse(target, targetPort);
         pos = buf.readBlockPos();
     }
     public DeviceMenu(int id, Inventory inv, NetworkDeviceEntity device) {
         this(id, inv, device, device.applicationCards().map(Container::getContainerSize).orElse(0), device.menuKind());
+        savedTarget = Endpoint.parse(device.savedTarget(), device.savedApplicationPort());
     }
     /** {@code kind} is {@link NetworkDeviceEntity#menuKind()}: 0 a host, 1 a Simple Router, 2 a Basic Router, 3 a generator. */
     private DeviceMenu(int id, Inventory inv, NetworkDeviceEntity device, int cardSlots, int kind) {
@@ -257,7 +262,6 @@ public final class DeviceMenu extends AbstractContainerMenu {
             }
             for (int i = 0; i < NameNote.VALUES; i++) values[6 + i] = note.value(i);
             this.saved = Endpoint.parse(device.savedTarget(), device.savedApplicationPort());
-            for (int i = 0; i < SavedField.VALUES; i++) values[SAVED_AT + i] = SavedField.value(this.saved, i);
         }
         @Override public void set(int index, int value) {}
         @Override public int getCount() { return LAN_FIELDS; }

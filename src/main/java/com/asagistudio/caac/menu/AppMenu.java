@@ -26,7 +26,7 @@ import net.minecraft.world.item.ItemStack;
  * terminal's settings. Item slots that only name a kind of item (a filter, a route) are ghosts: clicking with an item
  * shows one of it there, clicking with an empty hand clears it, and no item moves.
  */
-public abstract class AppMenu extends AbstractContainerMenu {
+public abstract class AppMenu extends AbstractContainerMenu implements SavedField.Holder {
     private final Predicate<Player> reachable;
     private final Consumer<ServerPlayer> back;
     /** The PC, on the server; it asks what runs at the addresses the screen names. */
@@ -79,6 +79,19 @@ public abstract class AppMenu extends AbstractContainerMenu {
     }
     @Override public boolean stillValid(Player player) { return reachable.test(player); }
 
+    /** What the server has saved for each destination field, as this side knows it. */
+    private final java.util.Map<String, Endpoint> saved = new java.util.HashMap<>();
+    @Override public void saved(String field, Endpoint endpoint) { saved.put(field, endpoint); }
+    /** Whether {@code field}'s inputs, holding {@code typed} and {@code port}, name what the server has saved for it. */
+    public boolean shows(String field, String typed, int port) {
+        return SavedField.shows(saved.getOrDefault(field, Endpoint.NONE), typed, port);
+    }
+    /** On the server: {@code field} now holds {@code endpoint}; {@code player}'s screen hears it at once. */
+    protected void accepted(ServerPlayer player, String field, Endpoint endpoint) {
+        saved(field, endpoint);
+        com.asagistudio.caac.network.payload.SavedDestination.send(player, containerId, field, endpoint);
+    }
+
     /** A change typed on the screen: {@code action} names the field, {@code ip} and {@code port} its value. */
     public abstract void edit(ServerPlayer player, String action, String ip, int port);
 
@@ -109,22 +122,15 @@ public abstract class AppMenu extends AbstractContainerMenu {
         int app = target.service() != null ? target.service().ordinal() + 1 : target.receiver() != null ? DEVICE : 0;
         return new Probe(app, NameNote.of(endpoint.destination().get(), target.address(), target.nameProblem()), endpoint);
     }
-    /** What a field's saved endpoint reaches: the application code, what its name stands for, and the endpoint itself. */
+    /**
+     * What a field's saved endpoint reaches: the application code and what its name stands for. {@code saved} is the
+     * endpoint it was found for, so a menu probes again at once when the field changes.
+     */
     protected record Probe(int app, NameNote note, Endpoint saved) {
         static final Probe NONE = new Probe(0, NameNote.NONE, Endpoint.NONE);
-        /** The values a menu sends for it: the application code, the {@link NameNote}'s, then the {@link SavedField}'s. */
-        int value(int index) {
-            if (index == 0) return app;
-            if (index <= NameNote.VALUES) return note.value(index - 1);
-            return SavedField.value(saved, index - 1 - NameNote.VALUES);
-        }
-        static final int VALUES = 1 + NameNote.VALUES + SavedField.VALUES;
-        /** Where the {@link SavedField} values start. */
-        static final int SAVED = 1 + NameNote.VALUES;
-    }
-    /** Whether fields holding {@code typed} and {@code port} name the endpoint whose probe starts at {@code at} in {@code data}. */
-    protected static boolean shows(net.minecraft.world.inventory.ContainerData data, int at, String typed, int port) {
-        return SavedField.shows(data.get(at + Probe.SAVED), data.get(at + Probe.SAVED + 1), typed, port);
+        /** The values a menu sends for it: the application code, then the {@link NameNote}'s. */
+        int value(int index) { return index == 0 ? app : note.value(index - 1); }
+        static final int VALUES = 1 + NameNote.VALUES;
     }
     /** A field label code for a device that takes items without an application. */
     public static final int DEVICE = 1000;

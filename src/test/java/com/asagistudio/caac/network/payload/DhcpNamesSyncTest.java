@@ -26,7 +26,8 @@ public class DhcpNamesSyncTest {
         var subnet = Ipv4Subnet.parse("192.168.1.0/24").orElseThrow();
         var ip = Ipv4Address.parse("192.168.1.11").orElseThrow();
         var names = NameTable.EMPTY.assign(ip, HostName.local("kiln").name(), subnet).table();
-        var refusal = new DhcpMenu.Refusal("name.taken", List.of("kiln.local", "192.168.1.11"));
+        var refusal = new DhcpMenu.Refused(Ipv4Address.parse("192.168.1.12").orElseThrow(), "Kiln",
+                new DhcpMenu.Refusal("name.taken", List.of("kiln.local", "192.168.1.11")));
         assertEquals(new DhcpNamesSync(7, names, Optional.of(refusal)), roundTrip(new DhcpNamesSync(7, names, Optional.of(refusal))));
         assertEquals(new DhcpNamesSync(3, NameTable.EMPTY, Optional.empty()), roundTrip(new DhcpNamesSync(3, NameTable.EMPTY, Optional.empty())));
     }
