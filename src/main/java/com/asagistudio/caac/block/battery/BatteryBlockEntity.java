@@ -88,6 +88,21 @@ public final class BatteryBlockEntity extends NetworkDeviceEntity {
                 getBlockState().getBlock().getName()));
     }
 
+    /** The item a broken battery drops keeps its power keeps its power. */
+    @Override protected void collectImplicitComponents(net.minecraft.core.component.DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        if (core.stored() > 0) components.set(com.asagistudio.caac.item.ModItems.STORED_ENERGY.get(), core.stored());
+    }
+    /** ... and a placed one gets it back. */
+    @Override protected void applyImplicitComponents(net.minecraft.core.component.DataComponentGetter components) {
+        super.applyImplicitComponents(components);
+        core.load(Math.min(core.capacity(), components.getOrDefault(com.asagistudio.caac.item.ModItems.STORED_ENERGY.get(), 0)));
+    }
+    @Override public void removeComponentsFromTag(ValueOutput out) {
+        super.removeComponentsFromTag(out);
+        out.discard("stored");
+    }
+
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
         out.putInt("stored", core.stored());

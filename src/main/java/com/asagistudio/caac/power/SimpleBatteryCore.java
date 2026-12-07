@@ -29,6 +29,11 @@ public final class SimpleBatteryCore {
     /** The charge in whole percent, rounded down, so a battery shows 100 only when full. */
     public int percent() { return (int)(stored * 100L / capacity); }
     /** How many of its four lamps are lit: none when empty, then one per quarter begun. */
+    /** How long the bar on a battery item is, of {@code width} pixels: none when empty, at least one when not. */
+    public static int barWidth(int stored, int capacity, int width) {
+        if (stored <= 0) return 0;
+        return Math.max(1, (int) Math.min(width, Math.round((double) width * stored / capacity)));
+    }
     public int lamps() { return stored == 0 ? 0 : (int)Math.min(4, (stored * 4L + capacity - 1) / capacity); }
 
     /** What it can still take at game time {@code now}: its room, and what is left of this tick's rate. */

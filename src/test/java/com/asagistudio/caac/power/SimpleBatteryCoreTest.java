@@ -87,4 +87,14 @@ public final class SimpleBatteryCoreTest {
         assertEquals("charging from nothing", SimpleBatteryCore.State.CHARGING, SimpleBatteryCore.state(0, capacity, 14, 0));
         assertEquals(SimpleBatteryCore.State.IDLE, SimpleBatteryCore.state(1_000, capacity, 0, 0));
     }
+
+    @Test
+    public void theItemBarShowsHowFullItIs() {
+        int capacity = PowerSettings.BATTERY_CAPACITY;
+        assertEquals("no bar when empty", 0, SimpleBatteryCore.barWidth(0, capacity, 13));
+        assertEquals("a little shows one pixel", 1, SimpleBatteryCore.barWidth(1, capacity, 13));
+        assertEquals(10, SimpleBatteryCore.barWidth(312_400, capacity, 13));
+        assertEquals(13, SimpleBatteryCore.barWidth(capacity, capacity, 13));
+        assertEquals("never past the end", 13, SimpleBatteryCore.barWidth(capacity * 2, capacity, 13));
+    }
 }

@@ -381,5 +381,6 @@
   "caac.liquid_storage.title": "シンプル液体ストレージ %s:%s",
   "caac.liquid_storage.contents": "液体",
   "caac.liquid_storage.total": "%s / %s B",
-  "caac.liquid_storage.amount": "%s / %s mB"
+  "caac.liquid_storage.amount": "%s / %s mB",
+  "caac.battery.item_stored": "蓄電：%s / %s FE"
 }

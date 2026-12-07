@@ -381,5 +381,6 @@
   "caac.liquid_storage.title": "Simple Liquid Storage %s:%s",
   "caac.liquid_storage.contents": "Liquids",
   "caac.liquid_storage.total": "%s / %s B",
-  "caac.liquid_storage.amount": "%s / %s mB"
+  "caac.liquid_storage.amount": "%s / %s mB",
+  "caac.battery.item_stored": "Stored: %s / %s FE"
 }
