@@ -11,5 +11,7 @@ public enum Service {
     CRAFTMQ,
     CONSUMER,
     /** An Item Exporter's port 0, where items arrive. It has no terminal screen. */
-    EXPORTER
+    EXPORTER,
+    /** A Simple Load Balancer: shares out the requests made to its address among the destinations it names. */
+    BALANCER
 }

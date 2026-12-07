@@ -194,6 +194,43 @@ public final class ScreenTextTest {
     private static final int DHCP_LIST_RIGHT = CaacGui.W - 16 - 6 - 4;
 
     @Test
+    public void loadBalancerRowsFit() {
+        int countRoom = LoadBalancerScreen.RIGHT - LoadBalancerScreen.COUNT_LEFT;
+        for (var name : LANGS) {
+            var words = lang(name);
+            // A button keeps 2 pixels each side; one more is kept for rounding.
+            fits(name, "caac.set", words.get("caac.set"), LoadBalancerScreen.SET_W - 6);
+            fits(name, "caac.balancer.configure", words.get("caac.balancer.configure"), LoadBalancerScreen.CONFIGURE_W - 6);
+            // The column headings over the fields, and the heading with "even, in turn" on its right.
+            fits(name, "caac.balancer.address", words.get("caac.balancer.address"), LoadBalancerScreen.PORT_X - LoadBalancerScreen.FIELD_X - 4);
+            fits(name, "caac.balancer.port", words.get("caac.balancer.port"), LoadBalancerScreen.SET_X - LoadBalancerScreen.PORT_X);
+            fits(name, "caac.balancer.destinations", words.get("caac.balancer.destinations") + "  " + words.get("caac.balancer.even"),
+                    LoadBalancerScreen.RIGHT - 11);
+            // The right column: "Sent", a count, or why the row is passed over.
+            fits(name, "caac.balancer.sent", words.get("caac.balancer.sent"), countRoom);
+            fits(name, "count", "2147483647", countRoom);
+            for (var reason : LoadBalancerScreen.REASONS)
+                fits(name, "caac.balancer.reason." + reason, words.get("caac.balancer.reason." + reason), countRoom);
+            // The state under the rows: one line beside its lamp.
+            for (var key : List.of("caac.balancer.sending", "caac.balancer.all_refused", "caac.transfer.status.no_target"))
+                fits(name, key, words.get(key).replace("%1$s", "8").replace("%2$s", "8"), LoadBalancerScreen.W - 16 - 9);
+        }
+        // Every status a row can show has a word.
+        for (var status : com.asagistudio.caac.network.transfer.TransferStatus.values())
+            assertTrue(status.name(), LoadBalancerScreen.REASONS.contains(LoadBalancerScreen.reasonKey(status)));
+        // Lamp, fields, Set, Configure and the count stand in a row without touching, inside the well.
+        assertTrue(LoadBalancerScreen.LAMP_X + 5 < LoadBalancerScreen.FIELD_X);
+        assertTrue(LoadBalancerScreen.FIELD_X + CaacGui.IP_W < LoadBalancerScreen.PORT_X);
+        assertTrue(LoadBalancerScreen.PORT_X + CaacGui.PORT_W < LoadBalancerScreen.SET_X);
+        assertTrue(LoadBalancerScreen.SET_X + LoadBalancerScreen.SET_W < LoadBalancerScreen.CONFIGURE_X);
+        assertTrue(LoadBalancerScreen.CONFIGURE_X + LoadBalancerScreen.CONFIGURE_W < LoadBalancerScreen.COUNT_LEFT);
+        assertTrue(LoadBalancerScreen.ROWS_Y + LoadBalancerScreen.ROW_STEP * (com.asagistudio.caac.menu.LoadBalancerMenu.ROWS - 1) + 16
+                < LoadBalancerScreen.WELL_BOTTOM);
+        assertTrue(LoadBalancerScreen.WELL_BOTTOM < LoadBalancerScreen.STATUS_Y && LoadBalancerScreen.STATUS_Y + 9 < LoadBalancerScreen.HEIGHT - 3);
+        assertTrue(LoadBalancerScreen.HEIGHT <= 256);
+    }
+
+    @Test
     public void partsOfEachScreenDoNotOverlap() {
         // The DHCP screen: the list above the naming well, the name field, ".local", Set and Clear on one row.
         assertTrue(DhcpScreen.LIST_BOTTOM < DhcpScreen.WELL_TOP && DhcpScreen.WELL_BOTTOM < DhcpScreen.HEIGHT - 3);

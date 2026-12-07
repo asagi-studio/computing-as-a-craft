@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:balancer_nested_full",
+  "max_ticks": 300,
+  "structure": "minecraft:empty"
+}

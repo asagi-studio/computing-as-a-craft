@@ -34,6 +34,8 @@ public final class ItemImporterBlockEntity extends TransportPlateEntity {
     @Override public int savedApplicationPort() { return target.port(); }
     /** Where the items go: an address or a name, and a port. */
     public Endpoint target() { return target; }
+    /** An importer sends items on: it stands in front of a load balancer, never behind one. */
+    @Override public boolean requester() { return true; }
     /** Items sent here (port 0) join the buffer while it has room, and go on like any other. */
     @Override public Optional<com.asagistudio.caac.network.transfer.ItemReceiver> itemReceiver(int port) {
         if (port != 0) return Optional.empty();

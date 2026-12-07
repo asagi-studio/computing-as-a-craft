@@ -2,6 +2,9 @@ package com.asagistudio.caac.application;
 
 import com.asagistudio.caac.block.computer.pc.PcBlockEntity;
 import com.asagistudio.caac.network.queue.Dispatch;
+import com.asagistudio.caac.network.balance.Answer;
+import com.asagistudio.caac.network.balance.BalancedTransfer;
+import com.asagistudio.caac.network.balance.Request;
 import com.asagistudio.caac.network.service.Service;
 import com.asagistudio.caac.network.transfer.Endpoint;
 import com.asagistudio.caac.network.transfer.ItemTransfer;
@@ -23,7 +26,8 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
  * A Simple Consumer on one PC port: reads one Simple CraftMQ ("Read from") and sends its items on by its routes,
  * each "one kind of item → one address", {@link TransferSettings#SIMPLE_INTERVAL} ticks an item in all. A kind whose
  * destination cannot take it waits in the queue while other kinds go ahead; a kind no route names stays in the queue.
- * One CraftMQ has one consumer: a second one says so and does nothing.
+ * One CraftMQ has one consumer: a second one says so and does nothing. "Read from" may be a Simple Load Balancer: the
+ * consumer then reads the CraftMQs behind it in turn, and the one-consumer rule holds for each of them.
  */
 public final class QueueConsumer {
     private Endpoint source = Endpoint.NONE;
@@ -68,35 +72,55 @@ public final class QueueConsumer {
         if (!source.set()) { status = TransferStatus.NO_TARGET; return; }
         var found = ItemTransfer.find(pc, source);
         if (!found.ok()) { status = found.status(); return; }
-        if (!(found.host() instanceof PcBlockEntity queuePc) || found.service() != Service.CRAFTMQ) { status = TransferStatus.NOT_QUEUE; return; }
-        var queue = queuePc.queue(source.port());
+        // A Simple CraftMQ, or a load balancer that reads the CraftMQs behind it in turn.
+        if (!(found.host() instanceof PcBlockEntity sourcePc)
+                || found.service() != Service.CRAFTMQ && found.service() != Service.BALANCER) { status = TransferStatus.NOT_QUEUE; return; }
+        Arrays.fill(routeStatus, TransferStatus.IDLE);
+        var answer = found.service() == Service.CRAFTMQ
+                ? read(pc, port, sourcePc.queue(source.port()))
+                : BalancedTransfer.serve(sourcePc, source.port(), sourcePc.loadBalancer(source.port()), Request.READ, true,
+                        leaf -> leaf.device() instanceof PcBlockEntity queuePc
+                                ? read(pc, port, queuePc.queue(leaf.port())) : Answer.refuse(TransferStatus.NOT_QUEUE));
+        status = answer.done() ? TransferStatus.SENDING : answer.status();
+    }
+
+    /**
+     * Reads one event of {@code queue} and sends it on by its route, unless another consumer reads that queue. Answers
+     * done, idle when nothing can go (an empty topic, or no route asked), or the first route's trouble.
+     */
+    private Answer read(PcBlockEntity pc, int port, CraftMq queue) {
         long now = pc.getLevel().getGameTime();
         var label = pc.address(net.minecraft.core.Direction.NORTH).map(ip -> ip + ":" + port).orElse("?:" + port);
-        if (!queue.claim(pc.getBlockPos(), port, label, now)) { status = TransferStatus.CLAIMED; return; }
+        if (!queue.claim(pc.getBlockPos(), port, label, now)) return Answer.refuse(TransferStatus.CLAIMED);
         var routes = routes();
         var targets = new ItemTransfer.Target[routes.size()];
-        Arrays.fill(routeStatus, TransferStatus.IDLE);
+        var asked = new boolean[routes.size()];
         var pick = Dispatch.choose(queue.topic().kinds(), routes, route -> {
             var target = ItemTransfer.target(pc, destinations[route]);
             targets[route] = target;
+            asked[route] = true;
             if (target.problem() != null) { routeStatus[route] = target.problem(); return false; }
             var item = routes.get(route).orElseThrow().toStack(1);
             boolean room = TransferRule.consumerTakes(target.receiver().hasRoom(item));
             routeStatus[route] = room ? TransferStatus.SENDING : TransferStatus.FULL;
             return room;
         });
+        TransferStatus status;
         if (pick.isPresent()) {
             var kind = pick.get().kind();
             if (queue.take(kind)) targets[pick.get().route()].receiver().offer(kind.toStack(1));
             status = TransferStatus.SENDING;
         } else {
-            status = queue.topic().isEmpty() || Arrays.stream(routeStatus).allMatch(s -> s == TransferStatus.IDLE)
-                    ? TransferStatus.IDLE : firstProblem();
+            status = firstProblem(asked);
         }
         queue.report(status, Dispatch.unrouted(queue.topic(), routes));
+        if (status == TransferStatus.SENDING) return Answer.DONE;
+        // What holds the events up lies past the queue (a full destination): the queue itself is fine.
+        return status == TransferStatus.IDLE ? Answer.refuse(TransferStatus.IDLE) : Answer.past(status);
     }
-    private TransferStatus firstProblem() {
-        for (var s : routeStatus) if (!s.fine()) return s;
+    /** The trouble of the first route asked for this queue, or idle when none was asked or all could take. */
+    private TransferStatus firstProblem(boolean[] asked) {
+        for (int i = 0; i < routeStatus.length; i++) if (asked[i] && !routeStatus[i].fine()) return routeStatus[i];
         return TransferStatus.IDLE;
     }
 

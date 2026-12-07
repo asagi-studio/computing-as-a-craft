@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:balancer_short_way_after_too_deep",
+  "max_ticks": 100,
+  "structure": "minecraft:empty"
+}

@@ -16,6 +16,9 @@ import com.asagistudio.caac.power.PowerSettings;
 import com.asagistudio.caac.application.CraftMq;
 import com.asagistudio.caac.application.DataTransporter;
 import com.asagistudio.caac.application.QueueConsumer;
+import com.asagistudio.caac.application.LoadBalancer;
+import com.asagistudio.caac.network.balance.BalancedTransfer;
+import com.asagistudio.caac.network.balance.Balancer;
 import com.asagistudio.caac.block.NetworkDeviceBlock;
 import com.asagistudio.caac.network.transfer.ItemReceiver;
 import net.minecraft.world.item.ItemStack;
@@ -37,6 +40,8 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
     private final DataTransporter[] transporters;
     private final CraftMq[] queues;
     private final QueueConsumer[] consumers;
+    /** Each port's Simple Load Balancer: its destinations stay when the card is out. */
+    private final LoadBalancer[] balancers;
 
     public PcBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlocks.PC_ENTITY.get(), pos, state);
@@ -51,10 +56,12 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
         transporters = new DataTransporter[slots];
         queues = new CraftMq[slots];
         consumers = new QueueConsumer[slots];
+        balancers = new LoadBalancer[slots];
         for (int port = 0; port < slots; port++) {
             transporters[port] = new DataTransporter(this::setChanged);
             queues[port] = new CraftMq(this::setChanged);
             consumers[port] = new QueueConsumer(this::setChanged);
+            balancers[port] = new LoadBalancer(this::setChanged);
         }
     }
 
@@ -83,6 +90,10 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
     public DataTransporter transporter(int port) { return transporters[port]; }
     public CraftMq queue(int port) { return queues[port]; }
     public QueueConsumer consumer(int port) { return consumers[port]; }
+    public LoadBalancer loadBalancer(int port) { return balancers[port]; }
+    @Override public Optional<Balancer> balancer(int port) {
+        return service(port).orElse(null) == Service.BALANCER ? Optional.of(balancers[port]) : Optional.empty();
+    }
 
     /** A Simple Storage takes items while a slot has room; a Simple CraftMQ while its topic has. */
     @Override public Optional<ItemReceiver> receiver(int port) {
@@ -92,6 +103,8 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
                 @Override public void receive(ItemStack item) { volumes[port].addItem(item); }
             });
             case CRAFTMQ -> Optional.of(queues[port].receiver);
+            // A Simple Load Balancer holds nothing: what it takes goes straight on to one of its destinations.
+            case BALANCER -> Optional.of(BalancedTransfer.receiver(this, port, balancers[port]));
             case null, default -> Optional.empty();
         };
     }
@@ -147,6 +160,7 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
             if (!transporters[port].blank()) transporters[port].save(out.child("transporter_" + port));
             if (!queues[port].topic().isEmpty()) queues[port].save(out.child("craftmq_" + port));
             if (!consumers[port].blank()) consumers[port].save(out.child("consumer_" + port));
+            if (!balancers[port].blank()) balancers[port].save(out.child("balancer_" + port));
         }
     }
     @Override protected void loadAdditional(ValueInput in) {
@@ -161,6 +175,7 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
             transporters[port].load(in.childOrEmpty("transporter_" + port));
             queues[port].load(in.childOrEmpty("craftmq_" + port));
             consumers[port].load(in.childOrEmpty("consumer_" + port));
+            balancers[port].load(in.childOrEmpty("balancer_" + port));
         }
     }
     /** Names that break the rules, or beyond the most a table holds, are left out. */

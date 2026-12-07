@@ -13,6 +13,8 @@ import com.asagistudio.caac.block.generator.PowerAcceptance;
 import com.asagistudio.caac.power.PowerGameTest;
 import com.asagistudio.caac.block.transport.NamingAcceptance;
 import com.asagistudio.caac.block.transport.NamingGameTest;
+import com.asagistudio.caac.block.transport.LoadBalancerGameTest;
+import com.asagistudio.caac.block.transport.LoadBalancerAcceptance;
 import com.asagistudio.caac.block.transport.QueueGameTest;
 import com.asagistudio.caac.block.transport.TransportAcceptance;
 import com.asagistudio.caac.block.transport.TransportGameTest;
@@ -78,6 +80,22 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "naming_other_lan"), NamingGameTest::otherLanName);
             registry.register(Identifier.fromNamespaceAndPath("caac", "naming_workflow"), NamingAcceptance::run);
             registry.register(Identifier.fromNamespaceAndPath("caac", "naming_screen_sync"), NamingGameTest::screensFollowTheServer);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "balancer_consumer_shares"), LoadBalancerGameTest::consumerSharesOut);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "balancer_all_full"), LoadBalancerGameTest::allFullConsumerWaits);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "balancer_senders_keep"), LoadBalancerGameTest::sendersKeepItems);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "balancer_break"), LoadBalancerGameTest::breakDropsNothing);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "balancer_take_in_turn"), LoadBalancerGameTest::transporterTakesInTurn);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "balancer_nested_full"), LoadBalancerGameTest::nestedAllFullSkipped);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "balancer_mixed_rows"), LoadBalancerGameTest::mixedRows);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "balancer_loop"), LoadBalancerGameTest::loopShown);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "balancer_by_name"), LoadBalancerGameTest::rowsByName);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "balancer_past_routers"), LoadBalancerGameTest::rowsPastRouters);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "balancer_configure"), LoadBalancerGameTest::configureOpensRow);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "balancer_workflow"), LoadBalancerAcceptance::run);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "balancer_mesh_first_row_leaves_next"), LoadBalancerGameTest::meshInFirstRowLeavesNext);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "balancer_loop_first_row_leaves_next"), LoadBalancerGameTest::loopInFirstRowLeavesNext);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "balancer_loop_behind_sound_row"), LoadBalancerGameTest::loopBehindASoundRow);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "balancer_short_way_after_too_deep"), LoadBalancerGameTest::shortWayAfterTooDeep);
         });
     }
 }

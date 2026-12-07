@@ -40,7 +40,11 @@ public enum TransferStatus {
     /** The destination is a name that the LAN's DHCP server does not know: the items stay. */
     NAME_NOT_FOUND(false),
     /** The destination is a name, and the LAN cannot look names up (no DHCP server, two of them...): the items stay. */
-    NAME_UNRESOLVED(false);
+    NAME_UNRESOLVED(false),
+    /** A load balancer reaches itself again through the balancers behind it: that row is passed over. */
+    LOOP(false),
+    /** Load balancers stand behind one another deeper than {@link com.asagistudio.caac.network.balance.Trail#MAX_DEPTH}. */
+    TOO_DEEP(false);
 
     private final boolean fine;
     TransferStatus(boolean fine) { this.fine = fine; }

@@ -5,7 +5,7 @@ import net.minecraft.world.item.Item;
 
 /**
  * A Simple card whose application keeps its settings in the PC, per port: the Simple Data Transporter, the Simple
- * CraftMQ and the Simple Consumer. The PC runs it; a terminal connected to its port opens its screen.
+ * CraftMQ, the Simple Consumer and the Simple Load Balancer. The PC runs it; a terminal connected to its port opens its screen.
  */
 public final class SimpleApplicationCard extends Item implements ApplicationCard {
     private final Service service;

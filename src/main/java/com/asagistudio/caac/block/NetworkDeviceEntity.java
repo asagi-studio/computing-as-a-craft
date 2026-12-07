@@ -158,6 +158,11 @@ public abstract class NetworkDeviceEntity extends BlockEntity {
      * applications (a generator's fuel). Devices with application ports answer through their applications instead.
      */
     public Optional<com.asagistudio.caac.network.transfer.ItemReceiver> itemReceiver(int port) { return Optional.empty(); }
+    /**
+     * Whether the device only sends requests (an Item Importer pushes items on): a load balancer does not count it among
+     * the destinations it shares items out to, even though it takes items into its buffer.
+     */
+    public boolean requester() { return false; }
     public Optional<Container> applicationCards() { return Optional.empty(); }
     public int savedApplicationPort() { return 0; }
     public String savedTarget() { return ""; }

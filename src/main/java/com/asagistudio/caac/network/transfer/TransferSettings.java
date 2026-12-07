@@ -21,4 +21,6 @@ public final class TransferSettings {
     public static final int HISTORY_SECONDS = 60;
     /** How long a consumer keeps its claim on a queue after it last read, in ticks. */
     public static final int CONSUMER_CLAIM_TICKS = 60;
+    /** How many destinations a Simple Load Balancer shares out to. */
+    public static final int BALANCER_ROWS = 8;
 }

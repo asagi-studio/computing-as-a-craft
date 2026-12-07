@@ -82,6 +82,8 @@ public abstract class AppMenu extends AbstractContainerMenu implements SavedFiel
     /** What the server has saved for each destination field, as this side knows it. */
     private final java.util.Map<String, Endpoint> saved = new java.util.HashMap<>();
     @Override public void saved(String field, Endpoint endpoint) { saved.put(field, endpoint); }
+    /** What the server has saved for {@code field}, as this side knows it. */
+    public Endpoint savedEndpoint(String field) { return saved.getOrDefault(field, Endpoint.NONE); }
     /** Whether {@code field}'s inputs, holding {@code typed} and {@code port}, name what the server has saved for it. */
     public boolean shows(String field, String typed, int port) {
         return SavedField.shows(saved.getOrDefault(field, Endpoint.NONE), typed, port);
