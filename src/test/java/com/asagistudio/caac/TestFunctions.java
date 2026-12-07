@@ -79,6 +79,9 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "battery_share"), com.asagistudio.caac.power.BatteryGameTest::share);
             registry.register(Identifier.fromNamespaceAndPath("caac", "battery_no_exchange"), com.asagistudio.caac.power.BatteryGameTest::noExchange);
             registry.register(Identifier.fromNamespaceAndPath("caac", "battery_workflow"), com.asagistudio.caac.block.battery.BatteryAcceptance::run);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "battery_item_keeps_power"), com.asagistudio.caac.power.BatteryItemGameTest::keepsPower);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "battery_item_creative_keeps_power"), com.asagistudio.caac.power.BatteryItemGameTest::creativeKeepsPower);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "battery_item_explosion_keeps_power"), com.asagistudio.caac.power.BatteryItemGameTest::explosionKeepsPower);
             registry.register(Identifier.fromNamespaceAndPath("caac", "naming_importer"), NamingGameTest::importerFollowsName);
             registry.register(Identifier.fromNamespaceAndPath("caac", "naming_pipeline"), NamingGameTest::pipelineByName);
             registry.register(Identifier.fromNamespaceAndPath("caac", "naming_no_dhcp"), NamingGameTest::noDhcpServer);

@@ -359,5 +359,6 @@
   "caac.balancer.reason.unreachable": "届かない",
   "caac.balancer.configure_loop": "%s は、いま開いているロードバランサに戻る行です。もう一度は開きません。",
   "caac.transfer.status.loop": "ロードバランサがループしている：待機中（アイテムは残る）",
-  "caac.transfer.status.too_deep": "ロードバランサの入れ子が 16 段を超える：待機中（アイテムは残る）"
+  "caac.transfer.status.too_deep": "ロードバランサの入れ子が 16 段を超える：待機中（アイテムは残る）",
+  "caac.battery.item_stored": "蓄電：%s / %s FE"
 }

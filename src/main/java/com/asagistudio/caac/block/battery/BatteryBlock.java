@@ -26,6 +26,20 @@ public final class BatteryBlock extends NetworkDeviceBlock {
         super.createBlockStateDefinition(builder);
         builder.add(CHARGE);
     }
+    /**
+     * Broken by a player who gets no drops (in creative), a battery that holds power still drops itself with that power,
+     * as a shulker box with things in it does.
+     */
+    @Override public BlockState playerWillDestroy(net.minecraft.world.level.Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.player.Player player) {
+        if (!level.isClientSide() && player.preventsBlockDrops() && level.getBlockEntity(pos) instanceof BatteryBlockEntity battery && battery.core().stored() > 0) {
+            var stack = new net.minecraft.world.item.ItemStack(this);
+            stack.applyComponents(battery.collectComponents());
+            var item = new net.minecraft.world.entity.item.ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, stack);
+            item.setDefaultPickUpDelay();
+            level.addFreshEntity(item);
+        }
+        return super.playerWillDestroy(level, pos, state, player);
+    }
     @Override protected MapCodec<BatteryBlock> codec() { return CODEC; }
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new BatteryBlockEntity(pos, state); }
 }
