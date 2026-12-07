@@ -365,6 +365,22 @@ public final class BalancingTest {
     }
 
     @Test
+    public void aLoopInAnInnerBalancersFirstRowLeavesItsNextBalancerToServe() {
+        // As above, but X's second row is a balancer F in front of the storage: F is entered after the loop, so the loop
+        // must not have used up the request's balancers.
+        var storage = device("storage", Service.STORAGE);
+        var f = rows(balancer("f"), storage);
+        var x = rows(balancer("x"), heavyLoop(), f);
+        var entrance = rows(balancer("entrance"), x);
+        for (int i = 1; i <= 2; i++) {
+            var answer = send(entrance, true);
+            assertTrue("send " + i + ": " + answer.status(), answer.done());
+            assertEquals(i, storage.got);
+        }
+        assertEquals(List.of(0, 2), List.of(x.balancer.sent[0], x.balancer.sent[1]));
+    }
+
+    @Test
     public void balancersReachedAgainAreAskedOnce() {
         // Sixteen balancers, each with all eight rows on the next: asked naively, the full leaf would be asked 8^15 times.
         var leaf = device("leaf", Service.STORAGE);
