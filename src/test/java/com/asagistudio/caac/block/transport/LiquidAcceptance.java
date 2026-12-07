@@ -90,6 +90,13 @@ public final class LiquidAcceptance {
                     after = click(player, menu, 0, tank(new FluidStack(Fluids.LAVA, 1_000)));
                     click(player, menu, 0, new ItemStack(Items.WATER_BUCKET));
                     test.assertTrue(storage.liquid(0).equals(LAVA) && storage.liquid(1).equals(WATER), "One liquid per slot");
+
+                    // A stack of two empty buckets draws one bucket: one fills, one stays in the cursor.
+                    after = click(player, menu, 1, new ItemStack(Items.BUCKET, 2));
+                    test.assertTrue(storage.amount(1) == 0, "Two stacked buckets draw the water: " + storage.amount(1));
+                    test.assertTrue(after.is(Items.BUCKET) && after.getCount() == 1 && player.getInventory().contains(new ItemStack(Items.WATER_BUCKET)),
+                            "One bucket stays in the cursor and the water bucket goes to the inventory: " + after);
+                    menu.setCarried(ItemStack.EMPTY);
                     player.closeContainer();
 
                     // At a pool the tank takes one bucket; sneaking, it places one back.
@@ -109,6 +116,19 @@ public final class LiquidAcceptance {
                     player.setShiftKeyDown(false);
                     test.assertTrue(SimpleLiquidTank.content(player.getItemInHand(InteractionHand.MAIN_HAND)).isEmpty()
                             && test.getBlockState(pool).is(Blocks.WATER), "Sneaking, the tank places it back");
+
+                    // On top of the world, where no block can go, placing keeps the liquid in the tank.
+                    var level = test.getLevel();
+                    var top = new BlockPos(test.absolutePos(pool).getX(), level.getMaxY(), test.absolutePos(pool).getZ());
+                    level.setBlock(top, Blocks.STONE.defaultBlockState(), 3);
+                    player.snapTo(top.getX() + 0.5, top.getY() + 1.2 - player.getEyeHeight() + 1, top.getZ() + 0.5, 0, 90);
+                    player.setItemInHand(InteractionHand.MAIN_HAND, tank(new FluidStack(Fluids.LAVA, 1_000)));
+                    player.setShiftKeyDown(true);
+                    player.gameMode.useItem(player, level, player.getItemInHand(InteractionHand.MAIN_HAND), InteractionHand.MAIN_HAND);
+                    player.setShiftKeyDown(false);
+                    level.setBlock(top, Blocks.AIR.defaultBlockState(), 3);
+                    test.assertTrue(SimpleLiquidTank.content(player.getItemInHand(InteractionHand.MAIN_HAND)).getAmount() == 1_000,
+                            "Above the build height the lava stays in the tank");
                 })
                 .thenSucceed();
     }

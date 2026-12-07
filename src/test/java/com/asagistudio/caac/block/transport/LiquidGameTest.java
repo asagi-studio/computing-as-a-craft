@@ -87,6 +87,65 @@ public final class LiquidGameTest {
     }
 
     /**
+     * A cauldron gives whole buckets only: with room for 500 mB at the storage, the importer still takes the bucket,
+     * sends 500 mB and keeps the other 500 in its buffer.
+     */
+    public static void cauldronIntoSmallRoom(GameTestHelper test) {
+        var bench = new TransportBench(test, 4);
+        var pc = bench.pc(1, true, "192.168.1.10", new ItemStack(ModItems.LIQUID_STORAGE_CARD.get()));
+        var storage = pc.liquids(0);
+        for (int slot = 0; slot < LiquidStorage.SLOTS - 1; slot++) storage.set(slot, LAVA, LiquidStorage.SLOT_MB);
+        storage.set(LiquidStorage.SLOTS - 1, WATER, LiquidStorage.SLOT_MB - 500);
+        var importer = bench.liquidImporter(2, "192.168.1.20", TransportBench.air());
+        waterCauldron(test, bench.behind(2));
+        importer.setTarget(bench.player, ip("192.168.1.10"), 0);
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(test.getBlockState(bench.behind(2)).is(Blocks.CAULDRON),
+                        "The importer takes the cauldron's bucket"))
+                .thenWaitUntil(() -> test.assertTrue(storage.amount(LiquidStorage.SLOTS - 1) == LiquidStorage.SLOT_MB
+                        && importer.bufferAmount() == 500 && importer.bufferLiquid().equals(WATER),
+                        "500 mB arrive and 500 wait in the buffer: storage " + storage.amount(LiquidStorage.SLOTS - 1) + ", buffer " + importer.bufferAmount()))
+                .thenWaitUntil(() -> test.assertTrue(importer.status() == TransferStatus.FULL, "Then the storage is full: " + importer.status()))
+                .thenSucceed();
+    }
+
+    /**
+     * A source with two liquids: when the destination has no room for the first (water), the importer sends the second
+     * (lava) instead of stopping; with room for neither it is full, and with nothing in the source nothing comes out.
+     */
+    public static void secondLiquidGoesOn(GameTestHelper test) {
+        var source = new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(2, 8_000);
+        source.set(0, WATER, 4_000);
+        source.set(1, LAVA, 4_000);
+        var taken = com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(source, liquid -> liquid.equals(LAVA) ? 1_000 : 0);
+        test.assertTrue(taken != null && taken.resource().equals(LAVA) && taken.amount() == 1_000, "The lava goes on: " + taken);
+        test.assertTrue(source.getAmountAsLong(0) == 4_000 && source.getAmountAsLong(1) == 3_000, "Only the lava leaves the source");
+        taken = com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(source, liquid -> 300);
+        test.assertTrue(taken != null && taken.resource().equals(WATER) && taken.amount() == 300, "Only the room comes out: " + taken);
+        test.assertTrue(com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(source, liquid -> 0) == null,
+                "No room for any liquid: full");
+        var empty = new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(2, 8_000);
+        test.assertTrue(com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(empty, liquid -> 1_000) == null,
+                "An empty source gives nothing");
+        test.succeed();
+    }
+
+    /** The hand-held tank takes one bucket out of a block's tank (here a liquid exporter's buffer), not all it holds. */
+    public static void tankTakesOneBucket(GameTestHelper test) {
+        var bench = new TransportBench(test, 4);
+        var exporter = bench.liquidExporter(2, "192.168.1.20", Blocks.STONE);
+        exporter.setBuffer(WATER, 3_000);
+        var tank = new ItemStack(ModItems.LIQUID_TANK.get());
+        var handler = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(tank)
+                .getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM);
+        var taken = com.asagistudio.caac.item.liquid.SimpleLiquidTank.pickUp(handler, bench.player, test.getLevel(),
+                test.absolutePos(new BlockPos(2, 1, 3)), net.minecraft.core.Direction.UP);
+        test.assertTrue(taken.getAmount() == 1_000 && exporter.bufferAmount() == 2_000,
+                "One bucket comes out: " + taken.getAmount() + ", the buffer keeps " + exporter.bufferAmount());
+        test.succeed();
+    }
+
+    /**
      * Water goes through a Simple CraftMQ like items do: a consumer routes it, by a liquid sample, to a load balancer
      * that shares it between two liquid exporters, one send (1,000 mB) each.
      */

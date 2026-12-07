@@ -87,7 +87,8 @@ public final class LiquidStorageMenu extends AppMenu {
     }
     /** Pours from, or draws into, the container {@code player} holds in the cursor, at slot {@code slot}. */
     public void click(Player player, int slot) {
-        var container = ItemAccess.forPlayerCursor(player, this).getCapability(Capabilities.Fluid.ITEM);
+        // One container at a time: a stack of empty buckets would otherwise share one bucket's worth and take none.
+        var container = ItemAccess.forPlayerCursor(player, this).oneByOne().getCapability(Capabilities.Fluid.ITEM);
         if (container == null) return;
         var held = FluidResource.EMPTY;
         for (int i = 0; i < container.size() && held.isEmpty(); i++) if (container.getAmountAsLong(i) > 0) held = container.getResource(i);
