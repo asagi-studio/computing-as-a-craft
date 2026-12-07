@@ -322,6 +322,7 @@
   "caac.balancer.reason.loop": "loop",
   "caac.balancer.reason.too_deep": "too deep",
   "caac.balancer.reason.unreachable": "unreachable",
+  "caac.balancer.configure_loop": "%s leads back to a load balancer already open: it is not opened again.",
   "caac.transfer.status.loop": "Load balancers loop back to themselves: waiting (items stay)",
   "caac.transfer.status.too_deep": "Load balancers nest deeper than 16: waiting (items stay)"
 }

@@ -256,7 +256,9 @@ public final class BalancingTest {
         assertFalse(answer.done());
         assertEquals("b's way back to a is a loop", TransferStatus.LOOP, b.balancer.states[0]);
         assertTrue("finished without going round and round: " + reaches, reaches < 10);
-        assertEquals(TransferStatus.LOOP, Balancing.shape(network, "a", a.balancer.rows[0]));
+        // a's only row leads to b, whose leaf row is sound: the row is not all loop. b's row back to a is.
+        assertNull(Balancing.shape(network, "a", a.balancer.rows[0]));
+        assertEquals(TransferStatus.LOOP, Balancing.shape(network, "b", b.balancer.rows[0]));
         assertNull(Balancing.shape(network, "b", b.balancer.rows[1]));
         // With room at the leaf, the loop is passed over and the item gets there.
         leaf.room = true;
@@ -279,6 +281,41 @@ public final class BalancingTest {
         assertFalse(answer.done());
         assertEquals(TransferStatus.TOO_DEEP, answer.status());
         assertEquals(TransferStatus.TOO_DEEP, Balancing.shape(network, "lb0", chain.get(0).balancer.rows[0]));
+    }
+
+    @Test
+    public void aBalancerCutOffDeepServesWhenReachedByAShorterWay() {
+        // e's first row is a long way to x: fourteen balancers, so x stands sixteen deep and y behind it would be a
+        // seventeenth. Its second row goes to x at once, where y and the storage behind it are in reach.
+        var storage = device("storage", Service.STORAGE);
+        var y = rows(balancer("y"), storage);
+        var x = rows(balancer("x"), y);
+        var chain = new ArrayList<Node>();
+        for (int i = 0; i < 14; i++) chain.add(balancer("c" + i));
+        for (int i = 0; i < 13; i++) rows(chain.get(i), chain.get(i + 1));
+        rows(chain.get(13), x);
+        var e = rows(balancer("e"), chain.get(0), x);
+        var answer = send(e, true);
+        assertTrue("x is cut off on the long way only: " + answer.status(), answer.done());
+        assertEquals(1, storage.got);
+        assertEquals(List.of(0, 1), List.of(e.balancer.sent[0], e.balancer.sent[1]));
+        // The same again: the turn starts at the long way, and the short way serves once more.
+        assertTrue(send(e, true).done());
+        assertEquals(2, storage.got);
+        assertNull("the long way is not all too deep", Balancing.shape(network, "e", e.balancer.rows[1]));
+    }
+
+    @Test
+    public void aBalancerLoopingOnItselfEverywayStopsInTime() {
+        // Sixteen balancers, every row of each on every other: no answer can be kept (each hangs on a loop), yet the
+        // request ends after a bounded number of balancers.
+        var mesh = new ArrayList<Node>();
+        for (int i = 0; i < 16; i++) mesh.add(balancer("m" + i));
+        for (int i = 0; i < 16; i++) for (int row = 0; row < 8; row++) mesh.get(i).balancer.rows[row] = endpointOf(mesh.get((i + row + 1) % 16));
+        reaches = 0;
+        var answer = send(mesh.get(0), true);
+        assertFalse(answer.done());
+        assertTrue("bounded: " + reaches, reaches <= (Balancing.MAX_ENTRIES + 1) * 8);
     }
 
     @Test

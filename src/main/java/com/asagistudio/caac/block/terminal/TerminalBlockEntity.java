@@ -112,7 +112,7 @@ public final class TerminalBlockEntity extends NetworkDeviceEntity {
         var result = resolve(face, destination, port);
         if (result.pc() == null) { message(player, result.error(), result.details().toArray()); return false; }
         var opened = openApp(player, result, destination.text(), port,
-                viewer -> stillReaches(viewer, face, destination, port, result), viewer -> openSettings(viewer, face));
+                viewer -> stillReaches(viewer, face, destination, port, result), viewer -> openSettings(viewer, face), List.of());
         if (opened.isEmpty()) return false;
         if (port != targetPort || face != targetFace || !target.equals(Optional.of(destination))) {
             target = Optional.of(destination);
@@ -133,12 +133,16 @@ public final class TerminalBlockEntity extends NetworkDeviceEntity {
         return false;
     }
 
+    /** A load balancer whose screen is open, under the one shown now: Back leads through them in turn. */
+    private record OpenBalancer(PcBlockEntity pc, int port) {}
+
     /**
      * Opens the screen of the application {@code result} found at {@code text}:{@code port}. It stays open while
-     * {@code reachable} holds, and its Back runs {@code back}.
+     * {@code reachable} holds, and its Back runs {@code back}. {@code way} lists the load balancers whose Configure led
+     * here, the first one first.
      */
     private OptionalInt openApp(ServerPlayer player, Resolution result, String text, int port, Predicate<Player> reachable,
-                                Consumer<ServerPlayer> back) {
+                                Consumer<ServerPlayer> back, List<OpenBalancer> way) {
         var where = Integer.toString(port);
         return switch (result.service()) {
             case STORAGE -> openStorage(player, result, port, reachable, back);
@@ -146,7 +150,7 @@ public final class TerminalBlockEntity extends NetworkDeviceEntity {
             case TRANSPORTER -> TransporterMenu.open(player, Component.translatable("caac.transporter.title", text, where), result.pc(), port, reachable, back);
             case CRAFTMQ -> CraftMqMenu.open(player, Component.translatable("caac.craftmq.title", text, where), result.pc(), port, reachable, back);
             case CONSUMER -> ConsumerMenu.open(player, Component.translatable("caac.consumer.title", text, where), result.pc(), port, reachable, back);
-            case BALANCER -> openBalancer(player, result, text, port, reachable, back);
+            case BALANCER -> openBalancer(player, result, text, port, reachable, back, way);
             // An exporter is no PC: resolve() has already turned it away.
             case EXPORTER -> OptionalInt.empty();
         };
@@ -155,19 +159,27 @@ public final class TerminalBlockEntity extends NetworkDeviceEntity {
     /**
      * Opens a load balancer. Configure on one of its rows opens that destination's screen as if this terminal had
      * connected to it, found the way the balancer finds it (a name on the balancer's LAN); Back there returns to the
-     * balancer, and Back on the balancer runs {@code back}.
+     * balancer, and Back on the balancer runs {@code back}. A row that leads back to a balancer on {@code way} (itself,
+     * or one whose Configure led here) is not opened again: Back would only grow longer. The player is told it loops.
      */
     private OptionalInt openBalancer(ServerPlayer player, Resolution balancer, String text, int port, Predicate<Player> reachable,
-                                     Consumer<ServerPlayer> back) {
-        Consumer<ServerPlayer> reopen = viewer -> openBalancer(viewer, balancer, text, port, reachable, back);
+                                     Consumer<ServerPlayer> back, List<OpenBalancer> way) {
+        var here = new java.util.ArrayList<>(way);
+        here.add(new OpenBalancer(balancer.pc(), port));
+        var onTheWay = List.copyOf(here);
+        Consumer<ServerPlayer> reopen = viewer -> openBalancer(viewer, balancer, text, port, reachable, back, way);
         return LoadBalancerMenu.open(player, Component.translatable("caac.balancer.title", text, Integer.toString(port)), balancer.pc(), port,
                 reachable, back, (viewer, row) -> {
                     var destination = balancer.pc().loadBalancer(port).destination(row);
                     if (!destination.set() || !reachable.test(viewer)) return;
                     var found = rowResolution(balancer, port, destination);
                     if (found.pc() == null) { message(viewer, found.error(), found.details().toArray()); return; }
+                    if (found.service() == Service.BALANCER && onTheWay.contains(new OpenBalancer(found.pc(), destination.port()))) {
+                        message(viewer, "balancer.configure_loop", destination.label());
+                        return;
+                    }
                     openApp(viewer, found, destination.text(), destination.port(),
-                            p -> reachable.test(p) && rowStillReaches(p, balancer, port, row, destination, found), reopen);
+                            p -> reachable.test(p) && rowStillReaches(p, balancer, port, row, destination, found), reopen, onTheWay);
                 });
     }
     /** The application row {@code destination} of the balancer on {@code port} of {@code balancer} reaches, from that balancer's PC. */

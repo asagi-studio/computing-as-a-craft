@@ -92,6 +92,8 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "balancer_past_routers"), LoadBalancerGameTest::rowsPastRouters);
             registry.register(Identifier.fromNamespaceAndPath("caac", "balancer_configure"), LoadBalancerGameTest::configureOpensRow);
             registry.register(Identifier.fromNamespaceAndPath("caac", "balancer_workflow"), LoadBalancerAcceptance::run);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "balancer_loop_behind_sound_row"), LoadBalancerGameTest::loopBehindASoundRow);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "balancer_short_way_after_too_deep"), LoadBalancerGameTest::shortWayAfterTooDeep);
         });
     }
 }

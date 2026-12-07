@@ -324,6 +324,78 @@ public final class LoadBalancerGameTest {
                 .thenSucceed();
     }
 
+    /**
+     * A's only row leads to B, whose rows are A again and a storage. Items go by the storage, so A's screen shows its
+     * row sending and counts it; the loop is shown on B's screen, on B's row back to A.
+     */
+    public static void loopBehindASoundRow(GameTestHelper test) {
+        var bench = new TransportBench(test, 4);
+        var pc = bench.pc(1, true, "192.168.1.10", card(ModItems.BALANCER_CARD.get()), card(ModItems.BALANCER_CARD.get()),
+                card(ModItems.CARD.get()));
+        pc.loadBalancer(0).setDestination(0, at("192.168.1.10", 1));
+        pc.loadBalancer(1).setDestination(0, at("192.168.1.10", 0));
+        pc.loadBalancer(1).setDestination(1, at("192.168.1.10", 2));
+        var player = bench.player;
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(TransportBench.lit(pc), "The PC runs"))
+                .thenExecute(() -> {
+                    var receiver = pc.receiver(0).orElseThrow();
+                    for (int i = 0; i < 3; i++) test.assertTrue(receiver.offer(new ItemStack(Items.COAL)), "A takes coal");
+                    test.assertTrue(count(pc.storage(2), Items.COAL) == 3, "All of it reaches the storage");
+                    bench.near(pc);
+                    LoadBalancerMenu.open(player, net.minecraft.network.chat.Component.literal("A"), pc, 0, p -> true, p -> {}, (p, row) -> {});
+                    var a = (LoadBalancerMenu) player.containerMenu;
+                    test.assertTrue(a.reason(0).isEmpty(), "A's row is not all loop: " + a.reason(0));
+                    test.assertTrue(a.sent(0) == 3, "A's row counts what it sent: " + a.sent(0));
+                    LoadBalancerMenu.open(player, net.minecraft.network.chat.Component.literal("B"), pc, 1, p -> true, p -> {}, (p, row) -> {});
+                    var b = (LoadBalancerMenu) player.containerMenu;
+                    test.assertTrue(b.reason(0).equals(Optional.of(TransferStatus.LOOP)), "B's row back to A loops: " + b.reason(0));
+                    test.assertTrue(b.reason(1).isEmpty() && b.sent(1) == 3, "B's storage row sends");
+                    player.closeContainer();
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * E's first row is a long way to X (fourteen balancers, so X stands sixteen deep and Y behind it would be a
+     * seventeenth); its second row goes to X at once. X, cut off on the long way, still serves by the short one.
+     */
+    public static void shortWayAfterTooDeep(GameTestHelper test) {
+        var bench = new TransportBench(test, 4);
+        for (int x = 1; x <= 4; x++) test.setBlock(new BlockPos(x, 2, TransportBench.CABLE_Z), ModBlocks.CABLE.get());
+        // Seventeen balancers on six High-Spec PCs (four at y = 1, two at y = 2), and a storage on a seventh.
+        var pcs = new ArrayList<PcBlockEntity>();
+        for (int i = 0; i < 7; i++) {
+            var pos = new BlockPos(1 + i % 4, 1 + i / 4, 1);
+            test.setBlock(pos, ModBlocks.HIGH_SPEC_PC.get());
+            var pc = test.getBlockEntity(pos, PcBlockEntity.class);
+            pc.assign(bench.player, Direction.SOUTH, Optional.of(ip("192.168.1." + (10 + i))));
+            for (int port = 0; port < 3; port++) pc.card().setItem(port, card(i < 6 ? ModItems.BALANCER_CARD.get() : ModItems.CARD.get()));
+            pcs.add(pc);
+        }
+        java.util.function.IntFunction<Endpoint> lb = k -> at("192.168.1." + (10 + k / 3), k % 3);
+        java.util.function.BiConsumer<Integer, Endpoint[]> rows = (k, to) -> {
+            for (int row = 0; row < to.length; row++) pcs.get(k / 3).loadBalancer(k % 3).setDestination(row, to[row]);
+        };
+        // c0..c13 are balancers 0 to 13, X is 14, Y 15 and E 16.
+        for (int k = 0; k < 13; k++) rows.accept(k, new Endpoint[] {lb.apply(k + 1)});
+        rows.accept(13, new Endpoint[] {lb.apply(14)});
+        rows.accept(14, new Endpoint[] {lb.apply(15)});
+        rows.accept(15, new Endpoint[] {at("192.168.1.16", 0)});
+        rows.accept(16, new Endpoint[] {lb.apply(0), lb.apply(14)});
+        var e = pcs.get(5);
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(TransportBench.lit(pcs.toArray(PcBlockEntity[]::new)), "Every PC runs"))
+                .thenExecute(() -> {
+                    var receiver = e.receiver(1).orElseThrow();
+                    for (int i = 0; i < 2; i++) test.assertTrue(receiver.offer(new ItemStack(Items.COAL)), "E takes coal by the short way");
+                    test.assertTrue(count(pcs.get(6).storage(0), Items.COAL) == 2, "The storage behind Y gets it");
+                    test.assertTrue(e.loadBalancer(1).sent(1) == 2 && e.loadBalancer(1).sent(0) == 0, "Only the short row sent");
+                    test.assertTrue(e.loadBalancer(1).state(0) == TransferStatus.TOO_DEEP, "The long row is too deep: " + e.loadBalancer(1).state(0));
+                })
+                .thenSucceed();
+    }
+
     /** Rows by name, looked up on the balancer's own LAN; a name that stands for nothing is passed over. */
     public static void rowsByName(GameTestHelper test) {
         var bench = new TransportBench(test, 4);
@@ -413,6 +485,11 @@ public final class LoadBalancerGameTest {
                     test.assertTrue(a.loadBalancer(0).destination(0).label().equals("192.168.1.10:1"), "Row 1 is set");
                     menu.edit(player, "cfg2", "", 0);
                     test.assertTrue(player.containerMenu == menu, "An empty row opens nothing");
+                    // A row on the balancer itself: Configure says it loops and opens no second copy.
+                    menu.edit(player, "dest3", "192.168.1.10", 0);
+                    menu.edit(player, "cfg3", "", 0);
+                    test.assertTrue(player.containerMenu == menu, "A row back to the balancer opens nothing");
+                    menu.edit(player, "dest3", "", 0);
                     menu.edit(player, "cfg1", "", 0);
                     test.assertTrue(player.containerMenu == menu, "An unreachable row opens nothing");
                     menu.edit(player, "cfg0", "", 0);
