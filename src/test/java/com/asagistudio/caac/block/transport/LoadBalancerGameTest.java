@@ -396,6 +396,40 @@ public final class LoadBalancerGameTest {
                 .thenSucceed();
     }
 
+    /**
+     * The entrance's first row leads into A, B, C, D (every row of A on B, of B on C, of C on D, and D back to A); its
+     * second row is E, in front of a storage with room. The loop is asked once, and E serves, send after send.
+     */
+    public static void loopInFirstRowLeavesNext(GameTestHelper test) {
+        var bench = new TransportBench(test, 4);
+        var one = bench.pc(1, true, "192.168.1.10", card(ModItems.BALANCER_CARD.get()), card(ModItems.BALANCER_CARD.get()),
+                card(ModItems.BALANCER_CARD.get()));
+        var two = bench.pc(2, true, "192.168.1.11", card(ModItems.BALANCER_CARD.get()), card(ModItems.BALANCER_CARD.get()),
+                card(ModItems.BALANCER_CARD.get()));
+        var store = bench.pc(3, false, "192.168.1.12", card(ModItems.CARD.get()));
+        // Entrance 10:0, A 10:1, B 10:2, C 11:0, D 11:1, E 11:2.
+        var entrance = one.loadBalancer(0);
+        entrance.setDestination(0, at("192.168.1.10", 1));
+        entrance.setDestination(1, at("192.168.1.11", 2));
+        for (int row = 0; row < 8; row++) {
+            one.loadBalancer(1).setDestination(row, at("192.168.1.10", 2));
+            one.loadBalancer(2).setDestination(row, at("192.168.1.11", 0));
+            two.loadBalancer(0).setDestination(row, at("192.168.1.11", 1));
+        }
+        two.loadBalancer(1).setDestination(0, at("192.168.1.10", 1));
+        two.loadBalancer(2).setDestination(0, at("192.168.1.12", 0));
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(TransportBench.lit(one, two, store), "Every PC runs"))
+                .thenExecute(() -> {
+                    var receiver = one.receiver(0).orElseThrow();
+                    for (int i = 0; i < 2; i++) test.assertTrue(receiver.offer(new ItemStack(Items.COAL)), "The entrance takes coal by E");
+                    test.assertTrue(count(store.storage(0), Items.COAL) == 2, "The storage behind E gets it");
+                    test.assertTrue(entrance.sent(0) == 0 && entrance.sent(1) == 2, "Only E's row sent");
+                    test.assertTrue(entrance.state(0) == TransferStatus.LOOP, "The first row loops: " + entrance.state(0));
+                })
+                .thenSucceed();
+    }
+
     /** Rows by name, looked up on the balancer's own LAN; a name that stands for nothing is passed over. */
     public static void rowsByName(GameTestHelper test) {
         var bench = new TransportBench(test, 4);

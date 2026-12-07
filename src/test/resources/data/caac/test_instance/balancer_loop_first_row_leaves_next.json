@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:balancer_loop_first_row_leaves_next",
+  "max_ticks": 100,
+  "structure": "minecraft:empty"
+}

@@ -2,9 +2,12 @@ package com.asagistudio.caac.network.balance;
 
 import com.asagistudio.caac.network.transfer.Endpoint;
 import com.asagistudio.caac.network.transfer.TransferStatus;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -38,34 +41,44 @@ public final class Balancing {
 
     /**
      * How many balancers one request may enter in all, counting each time one is entered again by another way. A
-     * balancer that could not serve is asked once, so a sound set-up stays far below this; it bounds the work of one
-     * that loops back on itself many times over, where an answer that hangs on the way taken cannot be kept.
+     * balancer that could not serve is asked again only when what its refusal hung on has changed, so even a set-up full
+     * of loops stays far below this; it is a safety net.
      */
     static final int MAX_ENTRIES = 256;
 
     /**
-     * One request on its way through the balancers: what is asked, the balancers already found unable to serve, how
-     * many balancers it has entered, and how many answers so far hung on the way taken (a loop, too deep, or the
-     * entries used up).
+     * Why a balancer could not serve, and what that hangs on, so that it is asked again only when that may have changed:
+     * {@code loopsTo}, the balancers on the way above it that its rows led back to (a loop holds while they are still on
+     * the way); {@code deepFrom}, where it stood when a row behind it was cut off sixteen deep (it is cut off as well or
+     * worse when it stands there or deeper), or 0 when none was. A refusal behind which the entries ran out is not kept.
      */
+    private record Refusal<K>(Answer answer, Set<K> loopsTo, int deepFrom) {
+        boolean holdsAt(Trail<K> way) {
+            return way.stations().containsAll(loopsTo) && way.depth() >= deepFrom;
+        }
+    }
+
+    /** What the refusals under one balancer being asked hung on, gathered while its rows are asked. */
+    private static final class Frame<K> {
+        final Set<K> loopsTo = new HashSet<>();
+        boolean deep, exhausted;
+    }
+
+    /** One request on its way through the balancers: what is asked, the refusals found so far, and the work done. */
     private static final class Run<K, L> {
         final Network<K, L> network;
         final Request request;
         final boolean commit;
         final Function<L, Answer> leaf;
-        final Map<K, Answer> refused = new HashMap<>();
+        final Map<K, Refusal<K>> refused = new HashMap<>();
+        final ArrayDeque<Frame<K>> frames = new ArrayDeque<>();
         int entries;
-        int boundToWay;
         Run(Network<K, L> network, Request request, boolean commit, Function<L, Answer> leaf) {
             this.network = network;
             this.request = request;
             this.commit = commit;
             this.leaf = leaf;
-        }
-        /** A refusal that holds only for the way taken: from another way, the same balancer may serve. */
-        Answer boundToWay(TransferStatus status) {
-            boundToWay++;
-            return Answer.refuse(status);
+            frames.push(new Frame<>());
         }
     }
 
@@ -138,21 +151,45 @@ public final class Balancing {
             case Reach.Refused<K, L> refused -> Answer.refuse(refused.status());
             case Reach.Leaf<K, L> leaf -> run.leaf.apply(leaf.leaf());
             case Reach.Behind<K, L> behind -> {
+                var frame = run.frames.peek();
                 var entry = trail.enter(behind.station());
-                if (entry.step() == Trail.Step.LOOP) yield run.boundToWay(TransferStatus.LOOP);
-                if (entry.step() == Trail.Step.TOO_DEEP) yield run.boundToWay(TransferStatus.TOO_DEEP);
-                // A balancer that could not serve this request answers the same when reached again by another row:
-                // asking it once keeps balancers behind balancers from being asked over and over.
+                if (entry.step() == Trail.Step.LOOP) {
+                    frame.loopsTo.add(behind.station());
+                    yield Answer.refuse(TransferStatus.LOOP);
+                }
+                if (entry.step() == Trail.Step.TOO_DEEP) {
+                    frame.deep = true;
+                    yield Answer.refuse(TransferStatus.TOO_DEEP);
+                }
+                // A balancer that could not serve this request answers the same when reached again, as long as what
+                // its refusal hung on still holds: asking it once keeps balancers behind balancers, loops among them
+                // included, from being asked over and over.
                 var known = run.refused.get(behind.station());
-                if (known != null) yield known;
-                if (run.entries >= MAX_ENTRIES) yield run.boundToWay(TransferStatus.TOO_DEEP);
+                if (known != null && known.holdsAt(trail)) {
+                    frame.loopsTo.addAll(known.loopsTo());
+                    frame.deep |= known.deepFrom() > 0;
+                    yield known.answer();
+                }
+                if (run.entries >= MAX_ENTRIES) {
+                    frame.exhausted = true;
+                    yield Answer.refuse(TransferStatus.TOO_DEEP);
+                }
                 run.entries++;
-                int bound = run.boundToWay;
+                var inner = new Frame<K>();
+                run.frames.push(inner);
                 var answer = serve(run, behind.station(), behind.balancer(), entry.trail());
-                // Behind the row nothing served: the row says what its rows said (all full, all unreachable...). That
-                // is kept only when no refusal behind it hung on the way taken: a balancer cut off sixteen deep, or by a
-                // loop through one on this way, may still serve when reached by a shorter way or another one.
-                if (!answer.done() && run.boundToWay == bound) run.refused.put(behind.station(), answer);
+                run.frames.pop();
+                if (answer.done()) yield answer;
+                // Behind the row nothing served: the row says what its rows said (all full, all unreachable...). A loop
+                // back to this balancer or one behind it holds wherever it is reached from; one to a balancer above
+                // it holds while that one is on the way. A row cut off sixteen deep may serve when reached by a shorter
+                // way.
+                var loopsTo = new HashSet<K>(inner.loopsTo);
+                loopsTo.retainAll(trail.stations());
+                if (!inner.exhausted) run.refused.put(behind.station(), new Refusal<>(answer, Set.copyOf(loopsTo), inner.deep ? trail.depth() : 0));
+                frame.loopsTo.addAll(loopsTo);
+                frame.deep |= inner.deep;
+                frame.exhausted |= inner.exhausted;
                 yield answer;
             }
         };

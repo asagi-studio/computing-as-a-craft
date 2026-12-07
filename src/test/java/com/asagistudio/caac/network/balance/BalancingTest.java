@@ -318,6 +318,52 @@ public final class BalancingTest {
         assertTrue("bounded: " + reaches, reaches <= (Balancing.MAX_ENTRIES + 1) * 8);
     }
 
+    /** A, B, C, D: every row of A on B, of B on C, of C on D, and D's one row back to A. */
+    private Node heavyLoop() {
+        var a = balancer("a");
+        var b = balancer("b");
+        var c = balancer("c");
+        var d = balancer("d");
+        java.util.Arrays.fill(a.balancer.rows, endpointOf(b));
+        java.util.Arrays.fill(b.balancer.rows, endpointOf(c));
+        java.util.Arrays.fill(c.balancer.rows, endpointOf(d));
+        rows(d, a);
+        return a;
+    }
+
+    @Test
+    public void aLoopInTheFirstRowLeavesTheNextRowToServe() {
+        // The entrance's first row leads into A, B, C, D, which loop back to A every way; its second row is E, in front of
+        // a storage with room.
+        var storage = device("storage", Service.STORAGE);
+        var e = rows(balancer("e"), storage);
+        var entrance = rows(balancer("entrance"), heavyLoop(), e);
+        for (int i = 1; i <= 2; i++) {
+            reaches = 0;
+            var answer = send(entrance, true);
+            assertTrue("send " + i + ": " + answer.status(), answer.done());
+            assertEquals(i, storage.got);
+            assertTrue("each balancer of the loop is asked once: " + reaches, reaches <= 4 * 8 + 4);
+        }
+        assertEquals(List.of(0, 2), List.of(entrance.balancer.sent[0], entrance.balancer.sent[1]));
+        assertEquals(TransferStatus.LOOP, entrance.balancer.states[0]);
+    }
+
+    @Test
+    public void aLoopInAnInnerBalancersFirstRowLeavesItsNextRowToServe() {
+        // The same loop one balancer further in: the entrance's one row is X, whose first row leads into the loop and
+        // whose second is the storage.
+        var storage = device("storage", Service.STORAGE);
+        var x = rows(balancer("x"), heavyLoop(), storage);
+        var entrance = rows(balancer("entrance"), x);
+        for (int i = 1; i <= 2; i++) {
+            var answer = send(entrance, true);
+            assertTrue("send " + i + ": " + answer.status(), answer.done());
+            assertEquals(i, storage.got);
+        }
+        assertEquals(List.of(0, 2), List.of(x.balancer.sent[0], x.balancer.sent[1]));
+    }
+
     @Test
     public void balancersReachedAgainAreAskedOnce() {
         // Sixteen balancers, each with all eight rows on the next: asked naively, the full leaf would be asked 8^15 times.
