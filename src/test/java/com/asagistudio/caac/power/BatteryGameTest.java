@@ -145,4 +145,50 @@ public final class BatteryGameTest {
                 })
                 .thenSucceed();
     }
+
+    /** A battery cabled to the LAN on two faces is one battery: the router shares its need evenly with the other one. */
+    public static void twoFacesCountOnce(GameTestHelper test) {
+        var row = row(test, 0);
+        test.setBlock(ROUTER.south(), ModBlocks.CABLE.get());
+        test.setBlock(SECOND_BATTERY, ModBlocks.BATTERY.get());
+        var other = test.getBlockEntity(SECOND_BATTERY, BatteryBlockEntity.class);
+        row.router().battery().load(row.router().battery().capacity(), true);
+        row.battery().core().load(PowerSettings.BATTERY_CAPACITY);
+        other.core().load(PowerSettings.BATTERY_CAPACITY);
+        test.startSequence()
+                .thenExecuteAfter(PowerSettings.WINDOW * 2, () -> {
+                    test.assertTrue(row.battery().connected(Direction.NORTH) && row.battery().connected(Direction.EAST),
+                            "The battery touches the LAN on two faces");
+                    int a = row.battery().core().outRate(), b = other.core().outRate();
+                    test.assertTrue(a == USE / 2 && b == USE / 2, "Each gives half the router's use: " + a + " and " + b);
+                    var lan = com.asagistudio.caac.network.diagnostics.Diagnostics.lan(CableNetwork.scan(row.router(), Direction.WEST));
+                    long rows = lan.nodes().stream().filter(node -> node.power().filter(p -> p.battery()).isPresent()).count();
+                    test.assertTrue(rows == 2, "The tester lists two batteries, not three: " + rows);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A router in another chunk than the battery it draws on marks its own chunk to be saved at once, so a save of
+     * both chunks never keeps the battery's loss without the router's gain.
+     */
+    public static void drawIsSavedAtOnce(GameTestHelper test) {
+        // High above the other tests, so the long cable touches nothing of theirs.
+        var batteryPos = new BlockPos(0, 10, 1);
+        var routerPos = new BlockPos(18, 10, 1);
+        test.setBlock(batteryPos, ModBlocks.BATTERY.get());
+        for (int x = 1; x < routerPos.getX(); x++) test.setBlock(new BlockPos(x, 10, 1), ModBlocks.CABLE.get());
+        test.setBlock(routerPos, ModBlocks.ROUTER.get());
+        var battery = test.getBlockEntity(batteryPos, BatteryBlockEntity.class);
+        var router = test.getBlockEntity(routerPos, RouterBlockEntity.class);
+        battery.core().load(PowerSettings.BATTERY_CAPACITY);
+        router.battery().load(router.battery().capacity(), true);
+        var chunk = test.getLevel().getChunkAt(test.absolutePos(routerPos));
+        test.assertTrue(chunk != test.getLevel().getChunkAt(test.absolutePos(batteryPos)), "The router and the battery are in different chunks");
+        test.startSequence()
+                .thenExecuteAfter(PowerSettings.WINDOW + 3, () -> test.assertTrue(battery.core().outRate() > 0, "The router draws on the battery"))
+                .thenExecute(chunk::tryMarkSaved)
+                .thenExecuteAfter(2, () -> test.assertTrue(chunk.isUnsaved(), "What the router took is to be saved"))
+                .thenSucceed();
+    }
 }

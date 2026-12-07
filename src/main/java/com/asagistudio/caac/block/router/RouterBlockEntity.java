@@ -111,6 +111,8 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
         if (level != null) generators.put(generator, level.getGameTime());
         int taken = battery.accept(amount);
         supply.add(taken);
+        // Saved at once, as the generator saves what it gave: no power is lost or made if only one of them is saved.
+        if (taken > 0) setChanged();
         return taken;
     }
     /** Takes power from other mods' pipes, on any face. The router never gives power back. */
@@ -131,7 +133,8 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
         banks.clear();
         poweredFace().ifPresent(face -> {
             for (var port : CableNetwork.scan(this, face).ports()) {
-                if (port.device() instanceof BatteryBlockEntity bank) banks.add(bank);
+                // A battery cabled to this LAN on two faces is still one battery.
+                if (port.device() instanceof BatteryBlockEntity bank && !banks.contains(bank)) banks.add(bank);
                 int use = port.device().powerUse();
                 if (use <= 0) continue;
                 deviceUse += use;
@@ -182,6 +185,8 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
             if (got <= 0) continue;
             supply.add(got);
             batteriesAt.put(live.get(i).getBlockPos(), level.getGameTime());
+            // Saved at once, as the battery saves what it gave.
+            setChanged();
         }
     }
 
