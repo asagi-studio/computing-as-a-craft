@@ -199,6 +199,8 @@ public final class GeneratorBlockEntity extends NetworkDeviceEntity implements W
             if (hand.batteries()[i] > 0) charged += banks.get(i).charge(getBlockPos(), hand.batteries()[i]);
         charging.add(charged);
         core.drain(taken + charged);
+        // Saved at once, as the routers and batteries save what they took: no power appears if only they are saved.
+        if (taken + charged > 0) setChanged();
     }
 
     /** Coal and charcoal sent over the network go into the fuel slot (port 0), while it has room; anything else is refused. */

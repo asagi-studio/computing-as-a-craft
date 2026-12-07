@@ -44,8 +44,11 @@ public final class Diagnostics {
         var generators = new ArrayList<PowerDiagnosis.GeneratorReading>();
         int consumers = 0;
         var names = LanNames.table(network);
+        // A battery cabled to this LAN on two faces is one battery: one row, counted once.
+        var batteriesSeen = new java.util.HashSet<BatteryBlockEntity>();
         for (var port : network.ports()) {
             var device = port.device();
+            if (device instanceof BatteryBlockEntity battery && !batteriesSeen.add(battery)) continue;
             var address = network.addressOf(port);
             List<Optional<Service>> services = List.of();
             List<DhcpScope> scopes = List.of();
