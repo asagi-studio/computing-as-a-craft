@@ -307,15 +307,81 @@ public final class BalancingTest {
 
     @Test
     public void aBalancerLoopingOnItselfEverywayStopsInTime() {
-        // Sixteen balancers, every row of each on every other: no answer can be kept (each hangs on a loop), yet the
-        // request ends after a bounded number of balancers.
+        // Sixteen balancers, every row of each on another: ways through them without end, yet each balancer is entered
+        // at most once for each depth it can be reached with.
         var mesh = new ArrayList<Node>();
         for (int i = 0; i < 16; i++) mesh.add(balancer("m" + i));
         for (int i = 0; i < 16; i++) for (int row = 0; row < 8; row++) mesh.get(i).balancer.rows[row] = endpointOf(mesh.get((i + row + 1) % 16));
         reaches = 0;
         var answer = send(mesh.get(0), true);
         assertFalse(answer.done());
-        assertTrue("bounded: " + reaches, reaches <= (Balancing.MAX_ENTRIES + 1) * 8);
+        assertTrue("bounded: " + reaches, reaches <= (Trail.MAX_DEPTH * 16 + 1) * 8);
+    }
+
+    @Test
+    public void aMeshInTheFirstRowLeavesTheNextRowToServe() {
+        // The entrance's first row is LB1, its second LB10. LB1 to LB9 each point their eight rows at the other eight, in
+        // order; LB10's one row is a storage with room.
+        var storage = device("storage", Service.STORAGE);
+        var mesh = new ArrayList<Node>();
+        for (int i = 1; i <= 9; i++) mesh.add(balancer("lb" + i));
+        for (var lb : mesh) {
+            int row = 0;
+            for (var other : mesh) if (other != lb) lb.balancer.rows[row++] = endpointOf(other);
+        }
+        var lb10 = rows(balancer("lb10"), storage);
+        var entrance = rows(balancer("entrance"), mesh.get(0), lb10);
+        for (int i = 1; i <= 2; i++) {
+            reaches = 0;
+            var answer = send(entrance, true);
+            assertTrue("send " + i + ": " + answer.status(), answer.done());
+            assertEquals(i, storage.got);
+            assertTrue("each balancer at most once for each depth: " + reaches, reaches <= (Trail.MAX_DEPTH * 10 + 1) * 8);
+        }
+        assertEquals(List.of(0, 2), List.of(entrance.balancer.sent[0], entrance.balancer.sent[1]));
+        assertEquals(TransferStatus.LOOP, entrance.balancer.states[0]);
+    }
+
+    @Test
+    public void aLargeRandomMeshEndsSoonAndFindsTheStorageWhenThereIsAWay() {
+        var random = new java.util.Random(35);
+        for (int round = 0; round < 50; round++) {
+            nodes.clear();
+            next = 1;
+            var storage = device("storage", Service.STORAGE);
+            var mesh = new ArrayList<Node>();
+            for (int i = 0; i < 30; i++) mesh.add(balancer("m" + i));
+            for (var lb : mesh) {
+                int count = 1 + random.nextInt(8);
+                for (int row = 0; row < count; row++) lb.balancer.rows[row] = endpointOf(mesh.get(random.nextInt(30)));
+            }
+            // One balancer has the storage on one of its rows.
+            var holder = mesh.get(random.nextInt(30));
+            holder.balancer.rows[random.nextInt(8)] = endpointOf(storage);
+            var entrance = mesh.get(0);
+            reaches = 0;
+            var answer = send(entrance, true);
+            assertTrue("round " + round + ": " + reaches + " reaches", reaches <= (Trail.MAX_DEPTH * 30 + 1) * 8);
+            assertEquals("round " + round, withinReach(entrance, storage), answer.done());
+        }
+    }
+    /** Whether {@code target} lies within sixteen balancers of {@code from}, counted along the shortest way. */
+    private boolean withinReach(Node from, Node target) {
+        var depth = new HashMap<Node, Integer>();
+        var queue = new java.util.ArrayDeque<Node>();
+        depth.put(from, 1);
+        queue.add(from);
+        while (!queue.isEmpty()) {
+            var lb = queue.poll();
+            for (var row : lb.balancer.rows) {
+                var node = nodes.get(row.text());
+                if (node == target) return true;
+                if (node == null || node.balancer == null || depth.containsKey(node) || depth.get(lb) >= Trail.MAX_DEPTH) continue;
+                depth.put(node, depth.get(lb) + 1);
+                queue.add(node);
+            }
+        }
+        return false;
     }
 
     /** A, B, C, D: every row of A on B, of B on C, of C on D, and D's one row back to A. */

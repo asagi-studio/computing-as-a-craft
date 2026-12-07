@@ -430,6 +430,46 @@ public final class LoadBalancerGameTest {
                 .thenSucceed();
     }
 
+    /**
+     * The entrance's first row is LB1, its second LB10. LB1 to LB9 point their eight rows at the other eight; LB10's one
+     * row is a storage with room. Ways through the mesh are without end, yet the request finds LB10, send after send.
+     */
+    public static void meshInFirstRowLeavesNext(GameTestHelper test) {
+        var bench = new TransportBench(test, 4);
+        test.setBlock(new BlockPos(1, 2, TransportBench.CABLE_Z), ModBlocks.CABLE.get());
+        // Eleven balancers on four High-Spec PCs at y = 1: k = 0 is the entrance, 1 to 9 the mesh, 10 is LB10.
+        var pcs = new ArrayList<PcBlockEntity>();
+        for (int i = 0; i < 4; i++) {
+            var pc = bench.pc(1 + i, true, "192.168.1." + (10 + i), card(ModItems.BALANCER_CARD.get()),
+                    card(ModItems.BALANCER_CARD.get()), card(ModItems.BALANCER_CARD.get()));
+            pcs.add(pc);
+        }
+        test.setBlock(new BlockPos(1, 2, 1), ModBlocks.PC.get());
+        var store = test.getBlockEntity(new BlockPos(1, 2, 1), PcBlockEntity.class);
+        store.assign(bench.player, Direction.SOUTH, Optional.of(ip("192.168.1.20")));
+        store.card().setItem(0, card(ModItems.CARD.get()));
+        java.util.function.IntFunction<Endpoint> lb = k -> at("192.168.1." + (10 + k / 3), k % 3);
+        java.util.function.IntFunction<com.asagistudio.caac.application.LoadBalancer> balancer = k -> pcs.get(k / 3).loadBalancer(k % 3);
+        for (int k = 1; k <= 9; k++) {
+            int row = 0;
+            for (int other = 1; other <= 9; other++) if (other != k) balancer.apply(k).setDestination(row++, lb.apply(other));
+        }
+        balancer.apply(10).setDestination(0, at("192.168.1.20", 0));
+        var entrance = balancer.apply(0);
+        entrance.setDestination(0, lb.apply(1));
+        entrance.setDestination(1, lb.apply(10));
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(TransportBench.lit(pcs.get(0), pcs.get(1), pcs.get(2), pcs.get(3), store), "Every PC runs"))
+                .thenExecute(() -> {
+                    var receiver = pcs.get(0).receiver(0).orElseThrow();
+                    for (int i = 0; i < 2; i++) test.assertTrue(receiver.offer(new ItemStack(Items.COAL)), "The entrance takes coal by LB10");
+                    test.assertTrue(count(store.storage(0), Items.COAL) == 2, "The storage behind LB10 gets it");
+                    test.assertTrue(entrance.sent(0) == 0 && entrance.sent(1) == 2, "Only LB10's row sent");
+                    test.assertTrue(entrance.state(0) == TransferStatus.LOOP, "The mesh row loops: " + entrance.state(0));
+                })
+                .thenSucceed();
+    }
+
     /** Rows by name, looked up on the balancer's own LAN; a name that stands for nothing is passed over. */
     public static void rowsByName(GameTestHelper test) {
         var bench = new TransportBench(test, 4);

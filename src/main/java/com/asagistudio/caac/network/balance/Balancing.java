@@ -2,12 +2,9 @@ package com.asagistudio.caac.network.balance;
 
 import com.asagistudio.caac.network.transfer.Endpoint;
 import com.asagistudio.caac.network.transfer.TransferStatus;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -16,7 +13,15 @@ import java.util.function.Function;
  * nothing, no application, no power, or a device of another kind) is passed over; only when no row serves does the
  * balancer answer "no". A row may point at another balancer, which shares the request out among its own rows and
  * answers "no" only when all of them do; balancers stand {@link Trail#MAX_DEPTH} deep at most, and one that is reached
- * again closes a loop and is not entered.
+ * again on the way closes a loop and is not entered.
+ *
+ * <p>The search behind the rows is a depth-first search for a way to an application that serves, in turn order. Within
+ * one request a balancer that could not serve is entered again only when it is reached with more depth left than
+ * before (a row cut off sixteen deep on a long way may serve on a short one), and an application that refused is not
+ * asked again. So one request enters each balancer at most {@link Trail#MAX_DEPTH} times and asks each application
+ * once, however the balancers point at one another: the number of ways through them, which grows without bound in a
+ * mesh, does not count. A balancer that failed from one way may only seem to fail because a balancer on that way was
+ * closed to it as a loop; then that one is still being asked, and whatever lies behind both is reached from it.
  *
  * <p>The world is reached through a {@link Network}, so the rules can be checked without one.
  */
@@ -39,63 +44,28 @@ public final class Balancing {
         Reach<K, L> reach(K from, Endpoint destination, Request request);
     }
 
-    /**
-     * How many balancers one request may enter in all, counting each time one is entered again by another way. A
-     * balancer that could not serve is asked again only when what its refusal hung on has changed, so even a set-up full
-     * of loops stays far below this; it is a safety net.
-     */
-    static final int MAX_ENTRIES = 256;
+    /** A balancer that could not serve: what it said, and how much depth it had left (counting itself) when asked. */
+    private record Failed(Answer answer, int left) {}
 
-    /**
-     * Why a balancer could not serve, and what that hangs on, so that it is asked again only when that may have changed:
-     * {@code loopsTo}, the balancers on the way above it that its rows led back to (a loop holds while they are still on
-     * the way); {@code deepFrom}, where it stood when a row behind it was cut off sixteen deep (it is cut off as well or
-     * worse when it stands there or deeper), or 0 when none was. A refusal behind which the entries ran out is not kept.
-     */
-    private record Refusal<K>(Answer answer, Set<K> loopsTo, int deepFrom) {
-        boolean holdsAt(Trail<K> way) {
-            return way.stations().containsAll(loopsTo) && way.depth() >= deepFrom;
-        }
-    }
-
-    /** What the refusals under one balancer being asked hung on, gathered while its rows are asked. */
-    private static final class Frame<K> {
-        final Set<K> loopsTo = new HashSet<>();
-        boolean deep, exhausted;
-    }
-
-    /** One request on its way through the balancers: what is asked, the refusals found so far, and the work done. */
-    private static final class Run<K, L> {
-        final Network<K, L> network;
-        final Request request;
-        final boolean commit;
-        final Function<L, Answer> leaf;
-        final Map<K, Refusal<K>> refused = new HashMap<>();
-        final ArrayDeque<Frame<K>> frames = new ArrayDeque<>();
-        int entries;
-        Run(Network<K, L> network, Request request, boolean commit, Function<L, Answer> leaf) {
-            this.network = network;
-            this.request = request;
-            this.commit = commit;
-            this.leaf = leaf;
-            frames.push(new Frame<>());
-        }
-    }
+    /** One request on its way through the balancers: what is asked, and what could not serve it so far. */
+    private record Run<K, L>(Network<K, L> network, Request request, boolean commit, Function<L, Answer> leaf,
+                             Map<K, Failed> failed, Map<L, Answer> refusedBy) {}
 
     /**
      * Shares out one {@code request} from the balancer {@code balancer} at {@code station}: {@code leaf} tries an
-     * application the request reached and answers whether it served. With {@code commit} the request is carried out:
-     * the turn moves on and the row that served counts it. Without, it only asks whether a row would serve, and
-     * {@code leaf} must change nothing.
+     * application the request reached and answers whether it served; when it does not, it must change nothing. With
+     * {@code commit} the request is carried out: the turn moves on and the row that served counts it. Without, it only
+     * asks whether a row would serve, and {@code leaf} must change nothing either way.
      */
     public static <K, L> Answer serve(Network<K, L> network, K station, Balancer balancer, Request request, boolean commit,
                                       Function<L, Answer> leaf) {
-        return serve(new Run<>(network, request, commit, leaf), station, balancer, Trail.start(station));
+        var run = new Run<>(network, request, commit, leaf, new HashMap<K, Failed>(), new HashMap<L, Answer>());
+        return serve(run, station, balancer, Trail.start(station));
     }
 
     private static <K, L> Answer serve(Run<K, L> run, K station, Balancer balancer, Trail<K> trail) {
         var refusals = new ArrayList<Answer>();
-        int served = balancer.turn(run.request).pick(balancer.rows(), row -> {
+        int served = balancer.turn(run.request()).pick(balancer.rows(), row -> {
             var destination = balancer.destination(row);
             if (!destination.set()) return false;
             var answer = row(run, station, destination, trail);
@@ -103,11 +73,40 @@ public final class Balancing {
             if (answer.aboutRow() && !Request.wrongKind(answer.status())) balancer.observed(row, answer.status());
             refusals.add(answer);
             return false;
-        }, run.commit);
+        }, run.commit());
         if (served < 0) return Answer.none(refusals);
-        if (run.commit) balancer.served(served);
+        if (run.commit()) balancer.served(served);
         else balancer.observed(served, TransferStatus.SENDING);
         return Answer.DONE;
+    }
+
+    /** What one row answers: through the balancer behind it, or from the application it reaches. */
+    private static <K, L> Answer row(Run<K, L> run, K station, Endpoint destination, Trail<K> trail) {
+        return switch (run.network().reach(station, destination, run.request())) {
+            case Reach.Refused<K, L> refused -> Answer.refuse(refused.status());
+            case Reach.Leaf<K, L> leaf -> {
+                // An application that refused this request refuses it again: it is asked once.
+                var known = run.refusedBy().get(leaf.leaf());
+                if (known != null) yield known;
+                var answer = run.leaf().apply(leaf.leaf());
+                if (!answer.done()) run.refusedBy().put(leaf.leaf(), answer);
+                yield answer;
+            }
+            case Reach.Behind<K, L> behind -> {
+                var entry = trail.enter(behind.station());
+                if (entry.step() == Trail.Step.LOOP) yield Answer.refuse(TransferStatus.LOOP);
+                if (entry.step() == Trail.Step.TOO_DEEP) yield Answer.refuse(TransferStatus.TOO_DEEP);
+                // A balancer that could not serve with as much depth left or more fails again: it is asked again only
+                // when reached by a shorter way.
+                int left = Trail.MAX_DEPTH - trail.depth();
+                var failed = run.failed().get(behind.station());
+                if (failed != null && failed.left() >= left) yield failed.answer();
+                var answer = serve(run, behind.station(), behind.balancer(), entry.trail());
+                // Behind the row nothing served: the row says what its rows said (all full, all unreachable...).
+                if (!answer.done()) run.failed().put(behind.station(), new Failed(answer, left));
+                yield answer;
+            }
+        };
     }
 
     /**
@@ -115,83 +114,35 @@ public final class Balancing {
      * way) or stands deeper than {@link Trail#MAX_DEPTH}: {@link TransferStatus#LOOP} or {@link TransferStatus#TOO_DEEP}
      * (the first found), or null when some way does neither. A row whose balancer has one row that loops and another
      * that reaches a storage is sound: items go by the storage, and the looping row is shown on that balancer's own
-     * screen. Only the balancers are followed, so the screen can tell before any item moves.
+     * screen. Only the balancers are followed, so the screen can tell before any item moves; like {@link #serve}, each
+     * balancer is followed again only when reached with more depth left.
      */
     public static <K, L> TransferStatus shape(Network<K, L> network, K station, Endpoint destination) {
-        return shape(network, station, destination, Trail.start(station), new java.util.HashSet<>(), new int[] {MAX_ENTRIES});
+        return shape(network, station, destination, Trail.start(station), new HashMap<>());
     }
-    private static <K, L> TransferStatus shape(Network<K, L> network, K from, Endpoint destination, Trail<K> trail, java.util.Set<K> sound,
-                                               int[] entries) {
+    private record Shaped(TransferStatus status, int left) {}
+    private static <K, L> TransferStatus shape(Network<K, L> network, K from, Endpoint destination, Trail<K> trail, Map<K, Shaped> seen) {
         if (!(network.reach(from, destination, Request.SEND) instanceof Reach.Behind<K, L> behind)) return null;
         var entry = trail.enter(behind.station());
         if (entry.step() == Trail.Step.LOOP) return TransferStatus.LOOP;
         if (entry.step() == Trail.Step.TOO_DEEP) return TransferStatus.TOO_DEEP;
-        // A balancer already found to have a sound way has one from here too. Past the bound, call it sound: the screen
-        // warns only of what it is sure of.
-        if (sound.contains(behind.station()) || entries[0]-- <= 0) return null;
+        int left = Trail.MAX_DEPTH - trail.depth();
+        var known = seen.get(behind.station());
+        // A balancer found sound is sound from here too; one found unsound with as much depth left or more is again.
+        if (known != null && (known.status() == null || known.left() >= left)) return known.status();
         var balancer = behind.balancer();
         TransferStatus first = null;
         for (int row = 0; row < balancer.rows(); row++) {
             var next = balancer.destination(row);
             if (!next.set()) continue;
-            var found = shape(network, behind.station(), next, entry.trail(), sound, entries);
+            var found = shape(network, behind.station(), next, entry.trail(), seen);
             if (found == null) {
-                sound.add(behind.station());
-                return null;
+                first = null;
+                break;
             }
             if (first == null) first = found;
         }
-        if (first == null) sound.add(behind.station());
+        seen.put(behind.station(), new Shaped(first, left));
         return first;
-    }
-
-    /** What one row answers: through the balancer behind it, or from the application it reaches. */
-    private static <K, L> Answer row(Run<K, L> run, K station, Endpoint destination, Trail<K> trail) {
-        return switch (run.network.reach(station, destination, run.request)) {
-            case Reach.Refused<K, L> refused -> Answer.refuse(refused.status());
-            case Reach.Leaf<K, L> leaf -> run.leaf.apply(leaf.leaf());
-            case Reach.Behind<K, L> behind -> {
-                var frame = run.frames.peek();
-                var entry = trail.enter(behind.station());
-                if (entry.step() == Trail.Step.LOOP) {
-                    frame.loopsTo.add(behind.station());
-                    yield Answer.refuse(TransferStatus.LOOP);
-                }
-                if (entry.step() == Trail.Step.TOO_DEEP) {
-                    frame.deep = true;
-                    yield Answer.refuse(TransferStatus.TOO_DEEP);
-                }
-                // A balancer that could not serve this request answers the same when reached again, as long as what
-                // its refusal hung on still holds: asking it once keeps balancers behind balancers, loops among them
-                // included, from being asked over and over.
-                var known = run.refused.get(behind.station());
-                if (known != null && known.holdsAt(trail)) {
-                    frame.loopsTo.addAll(known.loopsTo());
-                    frame.deep |= known.deepFrom() > 0;
-                    yield known.answer();
-                }
-                if (run.entries >= MAX_ENTRIES) {
-                    frame.exhausted = true;
-                    yield Answer.refuse(TransferStatus.TOO_DEEP);
-                }
-                run.entries++;
-                var inner = new Frame<K>();
-                run.frames.push(inner);
-                var answer = serve(run, behind.station(), behind.balancer(), entry.trail());
-                run.frames.pop();
-                if (answer.done()) yield answer;
-                // Behind the row nothing served: the row says what its rows said (all full, all unreachable...). A loop
-                // back to this balancer or one behind it holds wherever it is reached from; one to a balancer above
-                // it holds while that one is on the way. A row cut off sixteen deep may serve when reached by a shorter
-                // way.
-                var loopsTo = new HashSet<K>(inner.loopsTo);
-                loopsTo.retainAll(trail.stations());
-                if (!inner.exhausted) run.refused.put(behind.station(), new Refusal<>(answer, Set.copyOf(loopsTo), inner.deep ? trail.depth() : 0));
-                frame.loopsTo.addAll(loopsTo);
-                frame.deep |= inner.deep;
-                frame.exhausted |= inner.exhausted;
-                yield answer;
-            }
-        };
     }
 }

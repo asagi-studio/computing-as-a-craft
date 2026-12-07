@@ -26,7 +26,13 @@ public final class BalancedTransfer {
      * An application a request reached behind the balancers: the device, its port and what runs there ({@code null}
      * for a device without applications, such as a generator), and what takes items there for {@link Request#SEND}.
      */
-    public record Leaf(NetworkDeviceEntity device, int port, Service service, ItemReceiver receiver) {}
+    public record Leaf(NetworkDeviceEntity device, int port, Service service, ItemReceiver receiver) {
+        // The same application, however its receiver was found: one request asks it once (Balancing remembers refusals).
+        @Override public boolean equals(Object other) {
+            return other instanceof Leaf leaf && leaf.device == device && leaf.port == port && leaf.service == service;
+        }
+        @Override public int hashCode() { return System.identityHashCode(device) * 31 + port; }
+    }
 
     /** What a row reaches from the balancer at {@code from}, for {@code request}. */
     static Balancing.Reach<Station, Leaf> reach(Station from, Endpoint destination, Request request) {
