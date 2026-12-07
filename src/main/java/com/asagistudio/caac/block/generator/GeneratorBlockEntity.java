@@ -2,6 +2,7 @@ package com.asagistudio.caac.block.generator;
 
 import com.asagistudio.caac.block.ModBlocks;
 import com.asagistudio.caac.block.NetworkDeviceEntity;
+import com.asagistudio.caac.block.battery.BatteryBlockEntity;
 import com.asagistudio.caac.block.router.RouterBlockEntity;
 import com.asagistudio.caac.network.address.Ipv4Address;
 import com.asagistudio.caac.network.address.Ipv4Subnet;
@@ -11,7 +12,8 @@ import com.asagistudio.caac.network.service.ServiceHost;
 import com.asagistudio.caac.network.topology.CableNetwork;
 import com.asagistudio.caac.power.GeneratorCore;
 import com.asagistudio.caac.power.PowerSettings;
-import com.asagistudio.caac.power.PowerSplit;
+import com.asagistudio.caac.power.PowerFlow;
+import com.asagistudio.caac.power.RateMeter;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -45,6 +47,9 @@ public final class GeneratorBlockEntity extends NetworkDeviceEntity implements W
     private final NonNullList<ItemStack> fuel = NonNullList.withSize(1, ItemStack.EMPTY);
     private final GeneratorCore core = new GeneratorCore();
     private final List<RouterBlockEntity> routers = new ArrayList<>();
+    private final List<BatteryBlockEntity> batteries = new ArrayList<>();
+    /** What it put into batteries, per tick, averaged. */
+    private final RateMeter charging = new RateMeter();
     private boolean routersCounted;
 
     public GeneratorBlockEntity(BlockPos pos, BlockState state) { super(ModBlocks.GENERATOR_ENTITY.get(), pos, state); }
@@ -58,6 +63,14 @@ public final class GeneratorBlockEntity extends NetworkDeviceEntity implements W
         if (!routersCounted) countRouters();
         return List.copyOf(routers);
     }
+
+    /** The Simple Batteries its cables reach, as last counted: they get what the routers have no room for. */
+    public List<BatteryBlockEntity> batteries() {
+        if (!routersCounted) countRouters();
+        return List.copyOf(batteries);
+    }
+    /** What it charged its batteries with lately, per tick. */
+    public int chargeRate() { return charging.rate(); }
 
     // ---- Each face is a LAN of its own ----
 
@@ -142,35 +155,50 @@ public final class GeneratorBlockEntity extends NetworkDeviceEntity implements W
             @Override public boolean available() { return isFuel(fuel.getFirst()); }
             @Override public void consume() { fuel.getFirst().shrink(1); }
         });
-        if (onPowerBeat() || routers.stream().anyMatch(RouterBlockEntity::isRemoved)) {
+        if (onPowerBeat() || routers.stream().anyMatch(RouterBlockEntity::isRemoved)
+                || batteries.stream().anyMatch(BatteryBlockEntity::isRemoved)) {
             routersCounted = false;
             setChanged();
         }
         hand();
+        charging.tick();
         setLit(core.generating());
     }
     private void countRouters() {
         routersCounted = true;
         var found = new LinkedHashSet<RouterBlockEntity>();
+        var banks = new LinkedHashSet<BatteryBlockEntity>();
         for (Direction face : Direction.values()) {
             if (!connected(face)) continue;
             for (var port : CableNetwork.routersAt(level, getBlockPos().relative(face)).ports())
                 if (port.device() instanceof RouterBlockEntity router) found.add(router);
+                else if (port.device() instanceof BatteryBlockEntity battery) banks.add(battery);
         }
         routers.clear();
         routers.addAll(found);
+        batteries.clear();
+        batteries.addAll(banks);
     }
-    /** Shares this tick's output among the routers; what they take leaves the buffer. */
+    /**
+     * Shares this tick's output among the routers first, then charges the batteries with what the routers had no room
+     * for; what they take leaves the buffer. While a battery has room the buffer keeps emptying, so the generator
+     * keeps burning until the batteries are full too.
+     */
     private void hand() {
         var to = routers();
+        var banks = batteries();
         int available = core.output();
-        if (to.isEmpty() || available == 0) return;
-        int[] room = to.stream().mapToInt(router -> router.battery().room()).toArray();
-        int[] given = PowerSplit.split(available, room);
+        if (to.isEmpty() && banks.isEmpty() || available == 0) return;
+        var hand = PowerFlow.hand(available, to.stream().mapToInt(router -> router.battery().room()).toArray(),
+                banks.stream().mapToInt(BatteryBlockEntity::chargeRoom).toArray());
         int taken = 0;
         for (int i = 0; i < to.size(); i++)
-            taken += to.get(i).receive(getBlockPos(), given[i]);
-        core.drain(taken);
+            taken += to.get(i).receive(getBlockPos(), hand.routers()[i]);
+        int charged = 0;
+        for (int i = 0; i < banks.size(); i++)
+            if (hand.batteries()[i] > 0) charged += banks.get(i).charge(getBlockPos(), hand.batteries()[i]);
+        charging.add(charged);
+        core.drain(taken + charged);
     }
 
     /** Coal and charcoal sent over the network go into the fuel slot (port 0), while it has room; anything else is refused. */

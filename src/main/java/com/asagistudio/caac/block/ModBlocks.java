@@ -9,6 +9,8 @@ import com.asagistudio.caac.block.terminal.*;
 import com.asagistudio.caac.block.router.*;
 import com.asagistudio.caac.block.generator.GeneratorBlock;
 import com.asagistudio.caac.block.generator.GeneratorBlockEntity;
+import com.asagistudio.caac.block.battery.BatteryBlock;
+import com.asagistudio.caac.block.battery.BatteryBlockEntity;
 import com.asagistudio.caac.block.transport.exporter.ItemExporterBlock;
 import com.asagistudio.caac.block.transport.exporter.ItemExporterBlockEntity;
 import com.asagistudio.caac.block.transport.importer.ItemImporterBlock;
@@ -48,6 +50,10 @@ public final class ModBlocks {
             p -> p.strength(3.5F).lightLevel(state -> state.getValue(NetworkDeviceBlock.LIT) ? GeneratorBlock.FIRE_LIGHT : 0));
     public static final Supplier<BlockEntityType<GeneratorBlockEntity>> GENERATOR_ENTITY = ENTITIES.register("simple_generator",
             () -> new BlockEntityType<>(GeneratorBlockEntity::new, GENERATOR.get()));
+
+    public static final DeferredBlock<BatteryBlock> BATTERY = BLOCKS.registerBlock("simple_battery", BatteryBlock::new, p -> p.strength(3.5F));
+    public static final Supplier<BlockEntityType<BatteryBlockEntity>> BATTERY_ENTITY = ENTITIES.register("simple_battery",
+            () -> new BlockEntityType<>(BatteryBlockEntity::new, BATTERY.get()));
 
     public static final DeferredBlock<ItemImporterBlock> IMPORTER = BLOCKS.registerBlock("simple_item_importer", ItemImporterBlock::new, p -> device(p).noOcclusion());
     public static final Supplier<BlockEntityType<ItemImporterBlockEntity>> IMPORTER_ENTITY = ENTITIES.register("simple_item_importer",

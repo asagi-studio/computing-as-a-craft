@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:battery_rides_out",
+  "max_ticks": 400,
+  "structure": "minecraft:empty"
+}

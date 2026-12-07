@@ -231,6 +231,63 @@ public final class ScreenTextTest {
     }
 
     @Test
+    public void batteryScreenFits() {
+        for (var name : LANGS) {
+            var words = lang(name);
+            // The title row: the title, then a lamp and the longest state, right-aligned.
+            int longestState = 0;
+            for (var state : List.of("charging", "discharging", "full", "empty", "idle"))
+                longestState = Math.max(longestState, width(words.get("caac.battery.state." + state)));
+            assertTrue(name + " battery title row", 8 + width(words.get("block.caac.simple_battery")) + 4 + 8 + longestState <= CaacGui.TITLE_RIGHT);
+            // "Stored" with "100%" on its right, and the charge in FE under the bar.
+            fits(name, "caac.battery.stored", words.get("caac.battery.stored") + "  100%", CaacGui.RIGHT - 11);
+            fits(name, "caac.battery.amount", words.get("caac.battery.amount").replaceFirst("%s", "400,000").replace("%s", "400,000"), CaacGui.RIGHT - 11);
+            // In and Out: the label, the rate, and the generators or routers it names.
+            int valueX = Math.max(BatteryScreen.VALUE_X, 15 + Math.max(width(words.get("caac.battery.in")), width(words.get("caac.battery.out"))));
+            fits(name, "caac.battery.in_rate", words.get("caac.battery.in_rate").replace("%s", "40"), BatteryScreen.WHO_GAP - 4);
+            fits(name, "caac.power.rate", words.get("caac.power.rate").replace("%s", "40"), BatteryScreen.WHO_GAP - 4);
+            for (var key : List.of("caac.battery.from", "caac.battery.from_one", "caac.battery.from_none",
+                    "caac.battery.to", "caac.battery.to_one", "caac.battery.to_none"))
+                fits(name, key, words.get(key).replace("%s", "99"), CaacGui.RIGHT - valueX - BatteryScreen.WHO_GAP);
+            // How long: the longest time it can show is in hours.
+            var hours = words.get("caac.battery.hours").replaceFirst("%s", "99").replace("%s", "59");
+            fits(name, "caac.battery.full_in", words.get("caac.battery.full_in").replace("%s", hours), CaacGui.RIGHT - 11);
+            fits(name, "caac.battery.lasts", words.get("caac.battery.lasts").replace("%1$s", hours).replace("%2$s", "40")
+                    .replaceFirst("%s", hours).replace("%s", "40"), CaacGui.RIGHT - 11);
+            fits(name, "caac.battery.empty_note", words.get("caac.battery.empty_note"), CaacGui.RIGHT - 11);
+            // The generator's line for the batteries it charges, under its routers.
+            for (var key : List.of("caac.generator.charging", "caac.generator.charging_one"))
+                fits(name, key, words.get(key).replaceFirst("%s", "99").replace("%s", "20"), CaacGui.RIGHT - 40);
+            // The tester: a LAN's power line with its batteries, and the lines about one battery.
+            int testerRoom = CaacGui.W - 8 - 17;
+            fits(name, "caac.diag.lan_power_batteries", words.get("caac.diag.lan_power_batteries").replace("%%", "%")
+                    .replaceFirst("%s", "999").replaceFirst("%s", "999").replaceFirst("%s", "100").replace("%s", "100"), testerRoom);
+            fits(name, "caac.diag.battery_detail", words.get("caac.diag.battery_detail").replace("%%", "%")
+                    .replaceFirst("%s", "100").replace("%s", "40"), testerRoom);
+            for (var state : List.of("charging", "discharging", "full", "empty", "idle"))
+                fits(name, "caac.diag.battery_" + state, words.get("caac.diag.battery_" + state).replace("%s", "40"), testerRoom);
+        }
+        // The battery's rows stand one under the other inside its well, and the screen is short.
+        assertTrue(BatteryScreen.STORED_Y + 9 < BatteryScreen.BAR_Y && BatteryScreen.BAR_Y + 7 < BatteryScreen.AMOUNT_Y);
+        assertTrue(BatteryScreen.AMOUNT_Y + 9 < BatteryScreen.IN_Y && BatteryScreen.IN_Y + 9 < BatteryScreen.OUT_Y + 1);
+        assertTrue(BatteryScreen.OUT_Y + 9 < BatteryScreen.FORECAST_Y && BatteryScreen.FORECAST_Y + 9 <= BatteryScreen.WELL_BOTTOM);
+        assertTrue(BatteryScreen.WELL_BOTTOM < BatteryScreen.HEIGHT - 3);
+        // The generator's well holds the fuel slot and its two lines, above its inventory's label.
+        assertTrue(DeviceScreen.GENERATOR_POWERING_Y + 9 < DeviceScreen.GENERATOR_CHARGING_Y + 1);
+        assertTrue(DeviceScreen.GENERATOR_CHARGING_Y + 9 <= DeviceScreen.GENERATOR_WELL_BOTTOM);
+        assertTrue(com.asagistudio.caac.menu.DeviceMenu.FUEL_Y + 18 <= DeviceScreen.GENERATOR_WELL_BOTTOM);
+        assertTrue(DeviceScreen.GENERATOR_WELL_BOTTOM < com.asagistudio.caac.menu.DeviceMenu.GENERATOR_INVENTORY_Y - 12);
+        assertTrue(com.asagistudio.caac.menu.DeviceMenu.GENERATOR_INVENTORY_Y + 78 <= 256);
+    }
+
+    @Test
+    public void lanBatteryChargeIsTheMean() {
+        assertTrue(DiagnosticsScreen.lanBatteryPercent(new int[]{78}) == 78);
+        assertTrue(DiagnosticsScreen.lanBatteryPercent(new int[]{100, 51}) == 75);
+        assertTrue(DiagnosticsScreen.lanBatteryPercent(new int[0]) == 0);
+    }
+
+    @Test
     public void partsOfEachScreenDoNotOverlap() {
         // The DHCP screen: the list above the naming well, the name field, ".local", Set and Clear on one row.
         assertTrue(DhcpScreen.LIST_BOTTOM < DhcpScreen.WELL_TOP && DhcpScreen.WELL_BOTTOM < DhcpScreen.HEIGHT - 3);

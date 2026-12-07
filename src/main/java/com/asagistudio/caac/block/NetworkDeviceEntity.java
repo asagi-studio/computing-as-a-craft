@@ -63,6 +63,9 @@ public abstract class NetworkDeviceEntity extends BlockEntity {
     /** What the device's settings screen is: 0 a host, 1 a Simple Router, 2 a Basic Router, 3 a generator. */
     public int menuKind() { return 0; }
 
+    /** Whether the device is a host on its LANs: everything but a Simple Battery, which only passes power. */
+    public boolean networkHost() { return true; }
+
     /** What the device draws from its LAN's router each tick, in FE. Routers and generators draw nothing here. */
     public int powerUse() { return 0; }
     /** Each device looks at its LAN once every {@link PowerSettings#WINDOW} ticks, spread over the window by position. */

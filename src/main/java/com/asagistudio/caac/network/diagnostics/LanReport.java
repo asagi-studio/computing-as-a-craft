@@ -40,15 +40,20 @@ public record LanReport(int cables, List<Gateway> gateways, List<Node> nodes, in
         }
     }
     /**
-     * The power of a router or generator. A router tells whether it runs, what it is offered and uses per tick, and
-     * its battery in percent. A generator tells whether it burns, its buffer in percent, and its {@code state}
-     * ({@link com.asagistudio.caac.power.GeneratorCore.State} ordinal).
+     * The power of a router, generator or Simple Battery. A router tells whether it runs, what it is offered and uses per
+     * tick, and its battery in percent. A generator tells whether it burns, what it hands out, its buffer in percent, and
+     * its {@code state} ({@link com.asagistudio.caac.power.GeneratorCore.State} ordinal). A battery tells what comes in
+     * ({@code supply}) and goes out ({@code use}) per tick, its charge in percent, and its {@code state}
+     * ({@link com.asagistudio.caac.power.SimpleBatteryCore.State} ordinal).
      */
-    public record NodePower(boolean router, boolean on, int supply, int use, int percent, int state) {
+    public record NodePower(Source source, boolean on, int supply, int use, int percent, int state) {
+        public enum Source { ROUTER, GENERATOR, BATTERY }
+        public boolean router() { return source == Source.ROUTER; }
+        public boolean battery() { return source == Source.BATTERY; }
         static void write(FriendlyByteBuf buf, Optional<NodePower> power) {
             buf.writeBoolean(power.isPresent());
             power.ifPresent(p -> {
-                buf.writeBoolean(p.router);
+                buf.writeEnum(p.source);
                 buf.writeBoolean(p.on);
                 buf.writeVarInt(p.supply);
                 buf.writeVarInt(p.use);
@@ -58,7 +63,7 @@ public record LanReport(int cables, List<Gateway> gateways, List<Node> nodes, in
         }
         static Optional<NodePower> read(FriendlyByteBuf buf) {
             if (!buf.readBoolean()) return Optional.empty();
-            return Optional.of(new NodePower(buf.readBoolean(), buf.readBoolean(), buf.readVarInt(), buf.readVarInt(),
+            return Optional.of(new NodePower(buf.readEnum(Source.class), buf.readBoolean(), buf.readVarInt(), buf.readVarInt(),
                     buf.readVarInt(), buf.readVarInt()));
         }
     }

@@ -64,6 +64,7 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         event.register(DeviceMenu.CRAFTMQ.get(), CraftMqScreen::new);
         event.register(DeviceMenu.CONSUMER.get(), ConsumerScreen::new);
         event.register(DeviceMenu.BALANCER.get(), LoadBalancerScreen::new);
+        event.register(DeviceMenu.BATTERY.get(), BatteryScreen::new);
         event.register(DeviceMenu.TYPE.get(), DeviceScreen::new);
     }
     DeviceScreen(DeviceMenu menu, Inventory inventory, Component title) {
@@ -206,7 +207,7 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
                 CaacGui.well(g, x + 7, top, x + CaacGui.WELL_RIGHT, top + 54);
             }
         } else if (menu.generator) {
-            CaacGui.well(g, x + 7, y + 66, x + CaacGui.WELL_RIGHT, y + 124);
+            CaacGui.well(g, x + 7, y + 66, x + CaacGui.WELL_RIGHT, y + GENERATOR_WELL_BOTTOM);
             if (menu.burn() > 0) {
                 // The furnace's flame, burnt down from the top as the fuel runs out.
                 int lit = Mth.ceil(menu.burn() / 1000F * 13) + 1;
@@ -435,9 +436,15 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         Component fromGenerators = generators == 0 ? null : generators == 1 ? Component.translatable("caac.power.generator")
                 : Component.translatable("caac.power.generators", Integer.toString(generators));
         Component pipe = menu.piped() ? Component.translatable("caac.power.pipe") : null;
-        if (fromGenerators != null && pipe != null) return Component.translatable("caac.power.and", fromGenerators, pipe);
-        if (fromGenerators != null) return fromGenerators;
-        return pipe != null ? pipe : Component.translatable("caac.power.none");
+        int batteries = menu.batteries();
+        Component fromBatteries = batteries == 0 ? null : batteries == 1 ? Component.translatable("caac.power.battery_one")
+                : Component.translatable("caac.power.batteries", Integer.toString(batteries));
+        Component said = null;
+        for (var source : new Component[]{fromGenerators, pipe, fromBatteries}) {
+            if (source == null) continue;
+            said = said == null ? source : Component.translatable("caac.power.and", said, source);
+        }
+        return said != null ? said : Component.translatable("caac.power.none");
     }
     private Component users() {
         int devices = menu.poweredDevices();
@@ -457,11 +464,24 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         state(g, CaacGui.RIGHT, 70, label, state == GeneratorCore.State.GENERATING);
         bar(g, 40, 86, CaacGui.RIGHT, menu.stored(), menu.capacity(), false);
         g.text(font, Component.translatable("caac.generator.buffer", number(menu.stored()), number(menu.capacity())), 40, 96, CaacGui.MUTED, false);
-        int routers = menu.sources();
-        if (routers == 0) g.text(font, Component.translatable("caac.generator.no_router"), 40, 109, CaacGui.LAMP_OFF_TEXT, false);
-        else g.text(font, routers == 1 ? Component.translatable("caac.generator.powering_one")
-                : Component.translatable("caac.generator.powering", Integer.toString(routers)), 40, 109, CaacGui.TEXT, false);
+        int routers = menu.sources(), batteries = menu.batteries();
+        int chargeY = GENERATOR_POWERING_Y;
+        if (routers > 0) {
+            g.text(font, routers == 1 ? Component.translatable("caac.generator.powering_one")
+                    : Component.translatable("caac.generator.powering", Integer.toString(routers)), 40, GENERATOR_POWERING_Y, CaacGui.TEXT, false);
+            chargeY = GENERATOR_CHARGING_Y;
+        } else if (batteries == 0) {
+            g.text(font, Component.translatable("caac.generator.no_router"), 40, GENERATOR_POWERING_Y, CaacGui.LAMP_OFF_TEXT, false);
+        }
+        // Under the routers, the batteries it charges with what they have no room for; alone when it reaches only batteries.
+        if (batteries > 0) {
+            var charging = batteries == 1 ? Component.translatable("caac.generator.charging_one", number(menu.charging()))
+                    : Component.translatable("caac.generator.charging", Integer.toString(batteries), number(menu.charging()));
+            CaacGui.fitted(g, font, charging, 40, chargeY, CaacGui.RIGHT - 40, CaacGui.TEXT, mouse);
+        }
     }
+    /** The generator's rows under its buffer: the routers it powers, then the batteries it charges, inside its well. */
+    static final int GENERATOR_POWERING_Y = 109, GENERATOR_CHARGING_Y = 120, GENERATOR_WELL_BOTTOM = 134;
     private static Component serviceName(Optional<Service> service) {
         return Component.translatable(service.map(s -> "caac.service." + s.name().toLowerCase(Locale.ROOT)).orElse("caac.service.none"));
     }

@@ -45,6 +45,7 @@ public final class ModItems {
         ITEMS.registerSimpleBlockItem(ModBlocks.CABLE);
         ITEMS.registerSimpleBlockItem(ModBlocks.FIBER_CABLE);
         ITEMS.registerSimpleBlockItem(ModBlocks.GENERATOR);
+        ITEMS.registerSimpleBlockItem(ModBlocks.BATTERY);
         ITEMS.registerSimpleBlockItem(ModBlocks.IMPORTER);
         ITEMS.registerSimpleBlockItem(ModBlocks.EXPORTER);
         COMPONENTS.register(bus);
@@ -60,6 +61,7 @@ public final class ModItems {
             event.accept(ModBlocks.CABLE.get());
             event.accept(ModBlocks.FIBER_CABLE.get());
             event.accept(ModBlocks.GENERATOR.get());
+            event.accept(ModBlocks.BATTERY.get());
             event.accept(ModBlocks.TERMINAL.get());
             event.accept(ModBlocks.IMPORTER.get());
             event.accept(ModBlocks.EXPORTER.get());
