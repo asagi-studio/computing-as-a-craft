@@ -54,4 +54,26 @@ public final class TopicTest {
     public void theSimpleCapacityIs6912Items() {
         assertEquals(6_912, com.asagistudio.caac.network.transfer.TransferSettings.CRAFTMQ_CAPACITY);
     }
+
+    @Test
+    public void itemsAndLiquidShareTheCapacityByWeight() {
+        // An item weighs 1,000; a mB of water weighs 1. Room for three items.
+        var topic = new Topic<String>(3_000, key -> key.equals("water") ? 1 : 1_000);
+        assertTrue(topic.offer("coal"));
+        assertTrue(topic.offer("water", 1_500));
+        assertEquals(2_500, topic.size());
+        assertEquals("half an item of room left: no coal fits", 0, topic.room("coal"));
+        assertEquals(500, topic.room("water"));
+        assertFalse("all or nothing", topic.offer("water", 501));
+        assertTrue(topic.offer("water", 500));
+        assertTrue(topic.full());
+        // The water is one run of 2,000 mB: a send takes at most what it asks for, oldest first.
+        assertEquals(2_000, topic.count("water"));
+        assertEquals(1_000, topic.take("water", 1_000));
+        assertEquals(1_000, topic.weightOf(topic.view().get(1)));
+        assertEquals(1, topic.room("coal"));
+        assertEquals(1_000, topic.take("water", 5_000));
+        assertEquals(List.of("coal"), topic.kinds());
+        assertEquals(1_000, topic.size());
+    }
 }

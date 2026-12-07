@@ -1,0 +1,788 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "caac:block/simple_liquid_exporter_off"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "caac:block/simple_liquid_exporter"
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "caac:block/simple_liquid_exporter_off",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "caac:block/simple_liquid_exporter",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "caac:block/simple_liquid_exporter_off",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "caac:block/simple_liquid_exporter",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "caac:block/simple_liquid_exporter_off",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "caac:block/simple_liquid_exporter",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "caac:block/simple_liquid_exporter_off",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "caac:block/simple_liquid_exporter",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "caac:block/simple_liquid_exporter_off",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "caac:block/simple_liquid_exporter",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "north"
+          },
+          {
+            "cable_north": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_north"
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "north"
+          },
+          {
+            "cable_west": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_west"
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "north"
+          },
+          {
+            "cable_east": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_east"
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "north"
+          },
+          {
+            "cable_up": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_up"
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "north"
+          },
+          {
+            "cable_down": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_down"
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "north"
+          },
+          {
+            "OR": [
+              {
+                "cable_north": "true"
+              },
+              {
+                "cable_west": "true"
+              },
+              {
+                "cable_east": "true"
+              },
+              {
+                "cable_up": "true"
+              },
+              {
+                "cable_down": "true"
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_hub"
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "south"
+          },
+          {
+            "cable_south": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_north",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "south"
+          },
+          {
+            "cable_east": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_west",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "south"
+          },
+          {
+            "cable_west": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_east",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "south"
+          },
+          {
+            "cable_up": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_up",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "south"
+          },
+          {
+            "cable_down": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_down",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "south"
+          },
+          {
+            "OR": [
+              {
+                "cable_south": "true"
+              },
+              {
+                "cable_east": "true"
+              },
+              {
+                "cable_west": "true"
+              },
+              {
+                "cable_up": "true"
+              },
+              {
+                "cable_down": "true"
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_hub",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "west"
+          },
+          {
+            "cable_west": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_north",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "west"
+          },
+          {
+            "cable_south": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_west",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "west"
+          },
+          {
+            "cable_north": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_east",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "west"
+          },
+          {
+            "cable_up": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_up",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "west"
+          },
+          {
+            "cable_down": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_down",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "west"
+          },
+          {
+            "OR": [
+              {
+                "cable_west": "true"
+              },
+              {
+                "cable_south": "true"
+              },
+              {
+                "cable_north": "true"
+              },
+              {
+                "cable_up": "true"
+              },
+              {
+                "cable_down": "true"
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_hub",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "east"
+          },
+          {
+            "cable_east": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_north",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "east"
+          },
+          {
+            "cable_north": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_west",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "east"
+          },
+          {
+            "cable_south": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_east",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "east"
+          },
+          {
+            "cable_up": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_up",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "east"
+          },
+          {
+            "cable_down": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_down",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "east"
+          },
+          {
+            "OR": [
+              {
+                "cable_east": "true"
+              },
+              {
+                "cable_north": "true"
+              },
+              {
+                "cable_south": "true"
+              },
+              {
+                "cable_up": "true"
+              },
+              {
+                "cable_down": "true"
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_hub",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "up"
+          },
+          {
+            "cable_up": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_north",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "up"
+          },
+          {
+            "cable_west": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_west",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "up"
+          },
+          {
+            "cable_east": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_east",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "up"
+          },
+          {
+            "cable_south": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_up",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "up"
+          },
+          {
+            "cable_north": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_down",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "up"
+          },
+          {
+            "OR": [
+              {
+                "cable_up": "true"
+              },
+              {
+                "cable_west": "true"
+              },
+              {
+                "cable_east": "true"
+              },
+              {
+                "cable_south": "true"
+              },
+              {
+                "cable_north": "true"
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_hub",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "down"
+          },
+          {
+            "cable_down": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_north",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "down"
+          },
+          {
+            "cable_west": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_west",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "down"
+          },
+          {
+            "cable_east": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_east",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "down"
+          },
+          {
+            "cable_north": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_up",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "down"
+          },
+          {
+            "cable_south": "true"
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_down",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "AND": [
+          {
+            "facing": "down"
+          },
+          {
+            "OR": [
+              {
+                "cable_down": "true"
+              },
+              {
+                "cable_west": "true"
+              },
+              {
+                "cable_east": "true"
+              },
+              {
+                "cable_north": "true"
+              },
+              {
+                "cable_south": "true"
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "caac:block/plate_cable_hub",
+        "x": 90
+      }
+    }
+  ]
+}

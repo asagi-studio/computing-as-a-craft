@@ -1,10 +1,10 @@
 package com.asagistudio.caac.block.transport.exporter;
 
 import com.asagistudio.caac.block.ModBlocks;
-import com.asagistudio.caac.block.transport.TransportPlateEntity;
+import com.asagistudio.caac.block.transport.ItemPlateEntity;
 import com.asagistudio.caac.network.service.Service;
 import com.asagistudio.caac.network.service.ServiceHost;
-import com.asagistudio.caac.network.transfer.ItemReceiver;
+import com.asagistudio.caac.network.transfer.DataReceiver;
 import com.asagistudio.caac.network.transfer.TransferRule;
 import com.asagistudio.caac.network.transfer.TransferStatus;
 import java.util.Optional;
@@ -23,11 +23,11 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
  * ticks it puts one item from the buffer into the block it sticks to, through that face (on top of a furnace its
  * input, on its side its fuel). Pipes may pull from the buffer. It does not fetch items itself.
  */
-public final class ItemExporterBlockEntity extends TransportPlateEntity implements ServiceHost {
+public final class ItemExporterBlockEntity extends ItemPlateEntity implements ServiceHost {
     /** The Simple Exporter receives on port 0 only. */
     public static final int PORT = 0;
     private int dropped;
-    private final ItemReceiver receiver = new ItemReceiver() {
+    private final DataReceiver receiver = new DataReceiver() {
         @Override public boolean hasRoom(ItemStack item) { return buffer.canAddItem(item); }
         @Override public void receive(ItemStack item) {
             var left = buffer.addItem(item);
@@ -41,7 +41,7 @@ public final class ItemExporterBlockEntity extends TransportPlateEntity implemen
     @Override public int menuKind() { return 5; }
     @Override public int servicePorts() { return 1; }
     @Override public Optional<Service> service(int port) { return port == PORT ? Optional.of(Service.EXPORTER) : Optional.empty(); }
-    @Override public Optional<ItemReceiver> receiver(int port) { return port == PORT ? Optional.of(receiver) : Optional.empty(); }
+    @Override public Optional<DataReceiver> receiver(int port) { return port == PORT ? Optional.of(receiver) : Optional.empty(); }
     /** How many items have dropped above it because its buffer was full. */
     public int dropped() { return dropped; }
 

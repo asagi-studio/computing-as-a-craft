@@ -1,11 +1,13 @@
 package com.asagistudio.caac.application;
 
 import com.asagistudio.caac.block.computer.pc.PcBlockEntity;
+import com.asagistudio.caac.item.liquid.LiquidSample;
 import com.asagistudio.caac.network.queue.Dispatch;
 import com.asagistudio.caac.network.balance.Answer;
 import com.asagistudio.caac.network.balance.BalancedTransfer;
 import com.asagistudio.caac.network.balance.Request;
 import com.asagistudio.caac.network.service.Service;
+import com.asagistudio.caac.network.transfer.Datum;
 import com.asagistudio.caac.network.transfer.Endpoint;
 import com.asagistudio.caac.network.transfer.ItemTransfer;
 import com.asagistudio.caac.network.transfer.Pacer;
@@ -20,14 +22,15 @@ import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.transfer.item.ItemResource;
 
 /**
- * A Simple Consumer on one PC port: reads one Simple CraftMQ ("Read from") and sends its items on by its routes,
- * each "one kind of item → one address", {@link TransferSettings#SIMPLE_INTERVAL} ticks an item in all. A kind whose
- * destination cannot take it waits in the queue while other kinds go ahead; a kind no route names stays in the queue.
- * One CraftMQ has one consumer: a second one says so and does nothing. "Read from" may be a Simple Load Balancer: the
- * consumer then reads the CraftMQs behind it in turn, and the one-consumer rule holds for each of them.
+ * A Simple Consumer on one PC port: reads one Simple CraftMQ ("Read from") and sends its data on by its routes, each
+ * "one kind of item or liquid → one address", one event every {@link TransferSettings#SIMPLE_INTERVAL} ticks in all
+ * (one item, or up to 1,000 mB of liquid). Before it takes an event out, it asks the destination how much it has room
+ * for, and takes only that. A kind whose destination cannot take it waits in the queue while other kinds go ahead; a
+ * kind no route names stays in the queue. One CraftMQ has one consumer: a second one says so and does nothing. "Read
+ * from" may be a Simple Load Balancer: the consumer then reads the CraftMQs behind it in turn, and the one-consumer
+ * rule holds for each of them.
  */
 public final class QueueConsumer {
     private Endpoint source = Endpoint.NONE;
@@ -49,7 +52,7 @@ public final class QueueConsumer {
     public void setSource(Endpoint source) { this.source = source; }
     public Endpoint destination(int route) { return destinations[route]; }
     public void setDestination(int route, Endpoint destination) { destinations[route] = destination; }
-    /** The item of each route, one slot each (a ghost: it only names the kind). */
+    /** The sample of each route, one slot each (a ghost: it only names the kind of item or liquid). */
     public SimpleContainer routeItems() { return routeItems; }
     public TransferStatus status() { return status; }
     public TransferStatus routeStatus(int route) { return routeStatus[route]; }
@@ -57,12 +60,10 @@ public final class QueueConsumer {
         return !source.set() && routeItems.isEmpty() && Arrays.stream(destinations).noneMatch(Endpoint::set);
     }
 
-    private List<Optional<ItemResource>> routes() {
-        var routes = new ArrayList<Optional<ItemResource>>();
-        for (int i = 0; i < destinations.length; i++) {
-            var item = routeItems.getItem(i);
-            routes.add(item.isEmpty() || !destinations[i].set() ? Optional.empty() : Optional.of(ItemResource.of(item)));
-        }
+    private List<Optional<Datum>> routes() {
+        var routes = new ArrayList<Optional<Datum>>();
+        for (int i = 0; i < destinations.length; i++)
+            routes.add(destinations[i].set() ? LiquidSample.datum(routeItems.getItem(i)) : Optional.empty());
         return routes;
     }
 
@@ -94,21 +95,27 @@ public final class QueueConsumer {
         if (!queue.claim(pc.getBlockPos(), port, label, now)) return Answer.refuse(TransferStatus.CLAIMED);
         var routes = routes();
         var targets = new ItemTransfer.Target[routes.size()];
+        var rooms = new int[routes.size()];
         var asked = new boolean[routes.size()];
         var pick = Dispatch.choose(queue.topic().kinds(), routes, route -> {
             var target = ItemTransfer.target(pc, destinations[route]);
             targets[route] = target;
             asked[route] = true;
             if (target.problem() != null) { routeStatus[route] = target.problem(); return false; }
-            var item = routes.get(route).orElseThrow().toStack(1);
-            boolean room = TransferRule.consumerTakes(target.receiver().hasRoom(item));
-            routeStatus[route] = room ? TransferStatus.SENDING : TransferStatus.FULL;
-            return room;
+            var kind = routes.get(route).orElseThrow();
+            // Every destination, an exporter too, is asked how much it has room for before the event leaves the topic.
+            int room = target.receiver().room(kind, Math.min(kind.mostPerSend(), queue.topic().count(kind)));
+            rooms[route] = room;
+            boolean ready = TransferRule.consumerTakes(room > 0);
+            routeStatus[route] = ready ? TransferStatus.SENDING : target.receiver().refusal(kind);
+            return ready;
         });
         TransferStatus status;
         if (pick.isPresent()) {
             var kind = pick.get().kind();
-            if (queue.take(kind)) targets[pick.get().route()].receiver().offer(kind.toStack(1));
+            int route = pick.get().route();
+            int sent = targets[route].receiver().offer(kind, rooms[route]);
+            queue.take(kind, sent);
             status = TransferStatus.SENDING;
         } else {
             status = firstProblem(asked);

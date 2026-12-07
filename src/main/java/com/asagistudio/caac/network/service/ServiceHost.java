@@ -1,6 +1,6 @@
 package com.asagistudio.caac.network.service;
 
-import com.asagistudio.caac.network.transfer.ItemReceiver;
+import com.asagistudio.caac.network.transfer.DataReceiver;
 import java.util.Optional;
 
 /** A device whose application ports each run at most one {@link Service}. */
@@ -17,7 +17,7 @@ public interface ServiceHost {
     }
 
     /** What takes items sent to {@code port}, when the application there takes items at all. */
-    default Optional<ItemReceiver> receiver(int port) { return Optional.empty(); }
+    default Optional<DataReceiver> receiver(int port) { return Optional.empty(); }
 
     /** The load balancer on {@code port}, when one runs there. */
     default Optional<com.asagistudio.caac.network.balance.Balancer> balancer(int port) { return Optional.empty(); }

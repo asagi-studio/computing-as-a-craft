@@ -27,14 +27,17 @@ public enum Request {
      */
     public boolean answeredBy(Service service) {
         return switch (this) {
-            case SEND -> service == Service.STORAGE || service == Service.CRAFTMQ || service == Service.EXPORTER;
-            case TAKE -> service == Service.STORAGE;
+            case SEND -> service == Service.STORAGE || service == Service.CRAFTMQ || service == Service.EXPORTER
+                    || service == Service.LIQUID_STORAGE || service == Service.LIQUID_EXPORTER;
+            case TAKE -> service == Service.STORAGE || service == Service.LIQUID_STORAGE;
             case READ -> service == Service.CRAFTMQ;
         };
     }
 
     /** Whether {@code status} only says that a row is of another kind, not that something is wrong with it. */
     public static boolean wrongKind(TransferStatus status) {
-        return status == TransferStatus.NOT_RECEIVER || status == TransferStatus.NOT_STORAGE || status == TransferStatus.NOT_QUEUE;
+        return status == TransferStatus.NOT_RECEIVER || status == TransferStatus.NOT_STORAGE || status == TransferStatus.NOT_QUEUE
+                // A row that takes only the other kind of data (items or liquid) is passed over like a device of another kind.
+                || status == TransferStatus.NO_ITEMS || status == TransferStatus.NO_LIQUIDS;
     }
 }

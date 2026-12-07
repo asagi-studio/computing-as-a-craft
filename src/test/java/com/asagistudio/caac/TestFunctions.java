@@ -65,6 +65,11 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "queue_pipeline"), QueueGameTest::pipeline);
             registry.register(Identifier.fromNamespaceAndPath("caac", "queue_destination_full"), QueueGameTest::destinationFull);
             registry.register(Identifier.fromNamespaceAndPath("caac", "queue_full"), QueueGameTest::queueFull);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_importer_to_exporter"), com.asagistudio.caac.block.transport.LiquidGameTest::importerToExporter);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_wrong_kind_stays"), com.asagistudio.caac.block.transport.LiquidGameTest::wrongKindStays);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_queue_and_balancer"), com.asagistudio.caac.block.transport.LiquidGameTest::queueAndBalancer);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_buckets_and_tank_workflow"), com.asagistudio.caac.block.transport.LiquidAcceptance::bucketsAndTank);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_filter_water_workflow"), com.asagistudio.caac.block.transport.LiquidAcceptance::filterWater);
             registry.register(Identifier.fromNamespaceAndPath("caac", "queue_second_consumer"), QueueGameTest::secondConsumer);
             registry.register(Identifier.fromNamespaceAndPath("caac", "queue_break_drops"), QueueGameTest::breakDrops);
             registry.register(Identifier.fromNamespaceAndPath("caac", "queue_exporter_full"), QueueGameTest::exporterFullWaits);

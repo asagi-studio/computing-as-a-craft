@@ -151,8 +151,10 @@ public final class TerminalBlockEntity extends NetworkDeviceEntity {
             case CRAFTMQ -> CraftMqMenu.open(player, Component.translatable("caac.craftmq.title", text, where), result.pc(), port, reachable, back);
             case CONSUMER -> ConsumerMenu.open(player, Component.translatable("caac.consumer.title", text, where), result.pc(), port, reachable, back);
             case BALANCER -> openBalancer(player, result, text, port, reachable, back, way);
+            case LIQUID_STORAGE -> com.asagistudio.caac.menu.LiquidStorageMenu.open(player, Component.translatable("caac.liquid_storage.title", text, where),
+                    result.pc(), port, reachable, back);
             // An exporter is no PC: resolve() has already turned it away.
-            case EXPORTER -> OptionalInt.empty();
+            case EXPORTER, LIQUID_EXPORTER -> OptionalInt.empty();
         };
     }
 

@@ -23,7 +23,7 @@ final class TransferText {
         var key = "caac.transfer.status." + status.name().toLowerCase(Locale.ROOT);
         return switch (status) {
             case SENDING -> Component.translatable(key, rate);
-            case FULL, NOT_RECEIVER -> Component.translatable(key,
+            case FULL, NOT_RECEIVER, NO_ITEMS, NO_LIQUIDS -> Component.translatable(key,
                     service.isPresent() ? service(service) : Component.translatable("caac.transfer.destination"));
             default -> Component.translatable(key);
         };

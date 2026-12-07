@@ -20,7 +20,7 @@ import com.asagistudio.caac.application.LoadBalancer;
 import com.asagistudio.caac.network.balance.BalancedTransfer;
 import com.asagistudio.caac.network.balance.Balancer;
 import com.asagistudio.caac.block.NetworkDeviceBlock;
-import com.asagistudio.caac.network.transfer.ItemReceiver;
+import com.asagistudio.caac.network.transfer.DataReceiver;
 import net.minecraft.world.item.ItemStack;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -42,6 +42,8 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
     private final QueueConsumer[] consumers;
     /** Each port's Simple Load Balancer: its destinations stay when the card is out. */
     private final LoadBalancer[] balancers;
+    /** Each port's Simple Liquid Storage: kept when the card is out, lost when the PC breaks (liquid cannot drop). */
+    private final com.asagistudio.caac.application.LiquidStorage[] liquids;
 
     public PcBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlocks.PC_ENTITY.get(), pos, state);
@@ -57,11 +59,13 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
         queues = new CraftMq[slots];
         consumers = new QueueConsumer[slots];
         balancers = new LoadBalancer[slots];
+        liquids = new com.asagistudio.caac.application.LiquidStorage[slots];
         for (int port = 0; port < slots; port++) {
             transporters[port] = new DataTransporter(this::setChanged);
             queues[port] = new CraftMq(this::setChanged);
             consumers[port] = new QueueConsumer(this::setChanged);
             balancers[port] = new LoadBalancer(this::setChanged);
+            liquids[port] = new com.asagistudio.caac.application.LiquidStorage(this::setChanged);
         }
     }
 
@@ -91,18 +95,21 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
     public CraftMq queue(int port) { return queues[port]; }
     public QueueConsumer consumer(int port) { return consumers[port]; }
     public LoadBalancer loadBalancer(int port) { return balancers[port]; }
+    public com.asagistudio.caac.application.LiquidStorage liquids(int port) { return liquids[port]; }
     @Override public Optional<Balancer> balancer(int port) {
         return service(port).orElse(null) == Service.BALANCER ? Optional.of(balancers[port]) : Optional.empty();
     }
 
-    /** A Simple Storage takes items while a slot has room; a Simple CraftMQ while its topic has. */
-    @Override public Optional<ItemReceiver> receiver(int port) {
+    /** A Simple Storage takes items while a slot has room, a Simple Liquid Storage liquid; a Simple CraftMQ both while its topic has. */
+    @Override public Optional<DataReceiver> receiver(int port) {
         return switch (service(port).orElse(null)) {
-            case STORAGE -> Optional.of(new ItemReceiver() {
+            case STORAGE -> Optional.of(new DataReceiver() {
                 @Override public boolean hasRoom(ItemStack item) { return volumes[port].canAddItem(item); }
+                // Items only: liquid sent here stays with the sender ("takes no liquid").
                 @Override public void receive(ItemStack item) { volumes[port].addItem(item); }
             });
             case CRAFTMQ -> Optional.of(queues[port].receiver);
+            case LIQUID_STORAGE -> Optional.of(liquids[port].receiver);
             // A Simple Load Balancer holds nothing: what it takes goes straight on to one of its destinations.
             case BALANCER -> Optional.of(BalancedTransfer.receiver(this, port, balancers[port]));
             case null, default -> Optional.empty();
@@ -161,6 +168,7 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
             if (!queues[port].topic().isEmpty()) queues[port].save(out.child("craftmq_" + port));
             if (!consumers[port].blank()) consumers[port].save(out.child("consumer_" + port));
             if (!balancers[port].blank()) balancers[port].save(out.child("balancer_" + port));
+            if (!liquids[port].isEmpty()) liquids[port].save(out.child("liquid_storage_" + port));
         }
     }
     @Override protected void loadAdditional(ValueInput in) {
@@ -176,6 +184,7 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
             queues[port].load(in.childOrEmpty("craftmq_" + port));
             consumers[port].load(in.childOrEmpty("consumer_" + port));
             balancers[port].load(in.childOrEmpty("balancer_" + port));
+            liquids[port].load(in.childOrEmpty("liquid_storage_" + port));
         }
     }
     /** Names that break the rules, or beyond the most a table holds, are left out. */
