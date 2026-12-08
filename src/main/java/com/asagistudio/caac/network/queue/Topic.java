@@ -1,8 +1,11 @@
 package com.asagistudio.caac.network.queue;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.ToIntFunction;
 
@@ -23,6 +26,8 @@ public final class Topic<K> {
     private final long capacity;
     private final ToIntFunction<K> weight;
     private final List<Run<K>> runs = new ArrayList<>();
+    /** How many units of each kind wait, kept up as runs come and go, so a consumer need not count the runs. */
+    private final Map<K, Long> totals = new HashMap<>();
     private long size;
 
     /** A topic where every unit weighs 1: {@code capacity} events. */
@@ -48,6 +53,7 @@ public final class Topic<K> {
         if (count <= 0 || room(key) < count) return false;
         if (!runs.isEmpty() && runs.getLast().key().equals(key)) runs.set(runs.size() - 1, new Run<>(key, runs.getLast().count() + count));
         else runs.add(new Run<>(key, count));
+        totals.merge(key, (long) count, Long::sum);
         size += (long) count * weight.applyAsInt(key);
         return true;
     }
@@ -55,19 +61,17 @@ public final class Topic<K> {
     /** The oldest event: what goes next when its destination takes it. */
     public Optional<K> head() { return runs.isEmpty() ? Optional.empty() : Optional.of(runs.getFirst().key()); }
 
-    /** Each kind once, in the order of its oldest event. */
+    /** Each kind once, in the order of its oldest event. It reads the runs only until it has met every kind. */
     public List<K> kinds() {
         var kinds = new LinkedHashSet<K>();
-        for (var run : runs) kinds.add(run.key());
+        for (int i = 0; i < runs.size() && kinds.size() < totals.size(); i++) kinds.add(runs.get(i).key());
         return List.copyOf(kinds);
     }
 
     /** How many units of {@code key} wait. */
-    public int count(K key) {
-        int count = 0;
-        for (var run : runs) if (run.key().equals(key)) count += run.count();
-        return count;
-    }
+    public int count(K key) { return (int) Math.min(Integer.MAX_VALUE, totals.getOrDefault(key, 0L)); }
+    /** How many units of each kind wait, without reading the runs. */
+    public Map<K, Long> totals() { return Collections.unmodifiableMap(totals); }
 
     /** Removes the oldest unit of {@code key}. Answers false when there is none. */
     public boolean take(K key) { return take(key, 1) == 1; }
@@ -77,27 +81,40 @@ public final class Topic<K> {
         int first = 0;
         while (first < runs.size() && !runs.get(first).key().equals(key)) first++;
         if (first == runs.size()) return 0;
-        // One pass from the first run of the kind: runs taken whole drop out, and the runs that come together where
-        // they were join. Removing them one by one would shift the rest of the list each time, and a topic of many
-        // short runs (a little water, a little lava, again and again) would stall the server.
-        int taken = 0, write = first;
-        for (int read = first; read < runs.size(); read++) {
+        // One pass from the first run of the kind to where the taking ends: runs taken whole drop out, and the runs
+        // that come together where they were join. The rest of the list moves up once, in one block. Removing the runs
+        // one by one would shift the rest of the list each time, and a topic of many short runs (a little water, a
+        // little lava, again and again) would stall the server.
+        int taken = 0, write = first, read = first;
+        for (; read < runs.size() && taken < most; read++) {
             var run = runs.get(read);
-            if (taken < most && run.key().equals(key)) {
+            if (run.key().equals(key)) {
                 int part = Math.min(run.count(), most - taken);
                 taken += part;
                 if (part == run.count()) continue;
                 run = new Run<>(key, run.count() - part);
             }
-            if (write > 0 && runs.get(write - 1).key().equals(run.key())) {
-                runs.set(write - 1, new Run<>(run.key(), runs.get(write - 1).count() + run.count()));
-            } else {
-                runs.set(write++, run);
-            }
+            write = keep(write, run);
         }
-        runs.subList(write, runs.size()).clear();
+        // The first run left untouched may join the last one kept.
+        if (read < runs.size() && write > 0 && write < read && runs.get(write - 1).key().equals(runs.get(read).key())) {
+            write = keep(write, runs.get(read++));
+        }
+        runs.subList(write, read).clear();
+        long left = totals.get(key) - taken;
+        if (left == 0) totals.remove(key);
+        else totals.put(key, left);
         size -= (long) taken * weight.applyAsInt(key);
         return taken;
+    }
+    /** Puts {@code run} at {@code write}, joining it to the run before when they are of one kind; answers the next place. */
+    private int keep(int write, Run<K> run) {
+        if (write > 0 && runs.get(write - 1).key().equals(run.key())) {
+            runs.set(write - 1, new Run<>(run.key(), runs.get(write - 1).count() + run.count()));
+            return write;
+        }
+        runs.set(write, run);
+        return write + 1;
     }
 
     /** How much of the capacity the units of {@code run} take. */
@@ -120,6 +137,7 @@ public final class Topic<K> {
 
     public void clear() {
         runs.clear();
+        totals.clear();
         size = 0;
     }
 }

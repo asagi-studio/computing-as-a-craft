@@ -37,12 +37,14 @@ public final class Dispatch {
     }
 
     /**
-     * How much of the topic no route names (its weight): it stays in the topic. One pass over the runs, each checked against
-     * the few routes, so a topic of many kinds costs no more than its runs (a consumer counts this every move).
+     * How much of the topic no route names (its weight): it stays in the topic. It reads the topic's totals per kind,
+     * not its runs, so a topic of many short runs costs no more than its kinds (a consumer counts this every move).
      */
     public static <K> long unrouted(Topic<K> topic, List<Optional<K>> routes) {
         long count = 0;
-        for (var run : topic.view()) if (routeOf(routes, run.key()) < 0) count += topic.weightOf(run);
+        for (var total : topic.totals().entrySet()) {
+            if (routeOf(routes, total.getKey()) < 0) count += topic.weightOf(new Topic.Run<>(total.getKey(), 1)) * total.getValue();
+        }
         return count;
     }
 }

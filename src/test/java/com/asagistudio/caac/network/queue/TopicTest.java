@@ -108,4 +108,57 @@ public final class TopicTest {
         assertEquals(new Topic.Run<>("lava", 20_000), topic.view().getFirst());
         assertEquals((long) 2 * pairs - 20_000, topic.size());
     }
+    /** Against a plain list of units: whatever is offered and taken, the runs, totals and order stay the same. */
+    @Test
+    public void matchesAPlainListOfUnits() {
+        var random = new java.util.Random(7);
+        var keys = List.of("water", "lava", "coal", "milk");
+        var topic = new Topic<String>(500);
+        var units = new java.util.ArrayList<String>();
+        for (int step = 0; step < 20_000; step++) {
+            var key = keys.get(random.nextInt(keys.size()));
+            if (random.nextInt(3) > 0) {
+                int count = 1 + random.nextInt(4);
+                if (topic.offer(key, count)) for (int i = 0; i < count; i++) units.add(key);
+            } else {
+                int most = random.nextInt(8);
+                int expected = 0;
+                for (var it = units.iterator(); it.hasNext() && expected < most; ) if (it.next().equals(key)) { it.remove(); expected++; }
+                assertEquals(expected, topic.take(key, most));
+            }
+            var runs = new java.util.ArrayList<Topic.Run<String>>();
+            for (var unit : units) {
+                if (!runs.isEmpty() && runs.getLast().key().equals(unit)) runs.set(runs.size() - 1, new Topic.Run<>(unit, runs.getLast().count() + 1));
+                else runs.add(new Topic.Run<>(unit, 1));
+            }
+            assertEquals("step " + step, runs, topic.runs());
+            for (var k : keys) assertEquals(units.stream().filter(k::equals).count(), topic.count(k));
+            assertEquals(new java.util.ArrayList<>(new java.util.LinkedHashSet<>(units)), topic.kinds());
+            assertEquals(units.size(), topic.size());
+        }
+    }
+
+    /**
+     * A full Simple CraftMQ of 1 mB runs, water and lava by turns: what a consumer does each send (its kinds, how much
+     * of one waits, taking 1,000 mB, what no route names) does not read the whole topic.
+     */
+    @Test(timeout = 20_000)
+    public void aConsumerSendDoesNotReadTheWholeTopic() {
+        long capacity = 6_912_000;
+        var topic = new Topic<String>(capacity, key -> 1);
+        for (long i = 0; i < capacity / 2; i++) {
+            topic.offer("water");
+            topic.offer("lava");
+        }
+        var routes = List.of(java.util.Optional.of("water"));
+        long start = System.nanoTime();
+        for (int send = 0; send < 50; send++) {
+            assertEquals(java.util.Set.of("water", "lava"), java.util.Set.copyOf(topic.kinds()));
+            assertEquals(capacity / 2 - send * 1_000L, topic.count("water"));
+            assertEquals(1_000, topic.take("water", 1_000));
+            assertEquals(capacity / 2, Dispatch.unrouted(topic, routes));
+        }
+        long millis = (System.nanoTime() - start) / 1_000_000;
+        assertTrue("50 sends took " + millis + " ms", millis < 2_000);
+    }
 }
