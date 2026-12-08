@@ -1,5 +1,6 @@
 package com.asagistudio.caac.client.screen;
 
+import com.asagistudio.caac.menu.HandCrusherMenu;
 import com.asagistudio.caac.menu.ConsumerMenu;
 import com.asagistudio.caac.menu.SlotLayout;
 import com.asagistudio.caac.menu.TransporterMenu;
@@ -345,6 +346,37 @@ public final class ScreenTextTest {
                 var text = words.get("caac.transfer.status." + status).replace("%s", "2.5");
                 assertTrue(name + " " + status + " \"" + text + "\"", lines(text, statusRoom) <= 2);
             }
+        }
+    }
+
+    /** The Hand Crusher's screen: its words fit where they are drawn, the parts do not overlap, and it fits a 240-pixel-high window. */
+    @Test
+    public void handCrusherScreenFits() {
+        // Material, arrow, dust along one row inside the well; the column on the right after the dust.
+        assertTrue(HandCrusherMenu.MATERIAL_X + 18 <= HandCrusherMenu.ARROW_X);
+        assertTrue(HandCrusherMenu.ARROW_X + 24 < HandCrusherMenu.RESULT_X);
+        assertTrue(HandCrusherMenu.RESULT_X + 18 < HandCrusherMenu.COLUMN_X);
+        assertTrue(HandCrusherMenu.WELL_TOP + 4 + 9 < HandCrusherMenu.SLOT_Y);
+        assertTrue(HandCrusherMenu.SLOT_Y + 17 < HandCrusherMenu.WELL_BOTTOM);
+        // The turns, the Turn button and "or right-click" one under another, inside the well.
+        assertTrue(HandCrusherMenu.WELL_TOP < HandCrusherMenu.TURNS_Y && HandCrusherMenu.TURNS_Y + 9 < HandCrusherMenu.TURN_Y);
+        assertTrue(HandCrusherMenu.TURN_Y + 18 < HandCrusherMenu.OR_Y && HandCrusherMenu.OR_Y + 9 < HandCrusherMenu.WELL_BOTTOM);
+        assertTrue(HandCrusherMenu.COLUMN_X + HandCrusherMenu.TURN_W <= CaacGui.RIGHT);
+        // The full lamp's two lines take the place of the button and "or right-click".
+        assertTrue(HandCrusherMenu.TURN_Y + 5 + 2 * 10 < HandCrusherMenu.WELL_BOTTOM);
+        // The note's two lines under the well, above the inventory's label.
+        assertTrue(HandCrusherMenu.WELL_BOTTOM < HandCrusherMenu.NOTE_Y && HandCrusherMenu.NOTE_Y + 2 * 10 <= HandCrusherMenu.INVENTORY_Y - 11);
+        assertTrue(HandCrusherScreen.HEIGHT <= 240);
+        int column = CaacGui.RIGHT - HandCrusherMenu.COLUMN_X;
+        for (var name : LANGS) {
+            var words = lang(name);
+            assertTrue(name + " title row", 8 + width(words.get("block.caac.hand_crusher")) + 4 + width(words.get("caac.hand_crusher.no_power")) <= CaacGui.TITLE_RIGHT);
+            fits(name, "caac.hand_crusher.turns", words.get("caac.hand_crusher.turns").replace("%s", "8"), column);
+            fits(name, "caac.hand_crusher.turn", words.get("caac.hand_crusher.turn"), HandCrusherMenu.TURN_W - 8);
+            fits(name, "caac.hand_crusher.or_click", words.get("caac.hand_crusher.or_click"), column);
+            fits(name, "caac.hand_crusher.crush", words.get("caac.hand_crusher.crush"), HandCrusherMenu.RESULT_X + 18 - 11);
+            assertTrue(name + " caac.hand_crusher.full", lines(words.get("caac.hand_crusher.full"), column - 8) <= 2);
+            assertTrue(name + " caac.hand_crusher.note", lines(words.get("caac.hand_crusher.note"), CaacGui.RIGHT - 8) <= 2);
         }
     }
 

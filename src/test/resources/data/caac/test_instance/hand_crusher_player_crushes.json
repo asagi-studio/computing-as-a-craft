@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:hand_crusher_player_crushes",
+  "max_ticks": 100,
+  "structure": "minecraft:empty"
+}

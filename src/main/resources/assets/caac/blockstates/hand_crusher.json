@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "turn=0": {
+      "model": "caac:block/hand_crusher"
+    },
+    "turn=1": {
+      "model": "caac:block/hand_crusher",
+      "y": 90
+    },
+    "turn=2": {
+      "model": "caac:block/hand_crusher",
+      "y": 180
+    },
+    "turn=3": {
+      "model": "caac:block/hand_crusher",
+      "y": 270
+    }
+  }
+}

@@ -38,6 +38,11 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_crusher_keeps_dust"), com.asagistudio.caac.block.machine.MachineGameTest::crusherKeepsDustForPipes);
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_no_power"), com.asagistudio.caac.block.machine.MachineGameTest::noPowerNoWork);
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_wire_line"), com.asagistudio.caac.block.machine.WireLineAcceptance::run);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "hand_crusher_player_crushes"), com.asagistudio.caac.block.machine.hand.HandCrusherGameTest::playerCrushesRawIron);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "hand_crusher_full_result"), com.asagistudio.caac.block.machine.hand.HandCrusherGameTest::fullResultDoesNotTurn);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "hand_crusher_new_material"), com.asagistudio.caac.block.machine.hand.HandCrusherGameTest::newMaterialStartsAgain);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "hand_crusher_hoppers"), com.asagistudio.caac.block.machine.hand.HandCrusherGameTest::hoppersFeedButDoNotTurn);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "hand_crusher_screen_button"), com.asagistudio.caac.block.machine.hand.HandCrusherGameTest::screenButtonTurns);
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_cut_cable_finishes_nothing"), com.asagistudio.caac.block.machine.MachineEdgeGameTest::cutCableFinishesNothing);
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_router_live_rate"), com.asagistudio.caac.block.machine.MachineEdgeGameTest::routerDrawsTheLiveRate);
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_results_stack_first"), com.asagistudio.caac.block.machine.MachineEdgeGameTest::resultsStackFirst);

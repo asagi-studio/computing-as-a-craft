@@ -97,6 +97,7 @@ public final class ModItems {
         ITEMS.registerSimpleBlockItem(ModBlocks.CRUSHER);
         ITEMS.registerSimpleBlockItem(ModBlocks.CRYSTALLIZER);
         ITEMS.registerSimpleBlockItem(ModBlocks.EXPOSURE);
+        ITEMS.registerSimpleBlockItem(ModBlocks.HAND_CRUSHER);
         COMPONENTS.register(bus);
         ITEMS.register(bus);
         bus.addListener(ModItems::creative);
@@ -120,6 +121,7 @@ public final class ModItems {
             event.accept(ModBlocks.CRUSHER.get());
             event.accept(ModBlocks.CRYSTALLIZER.get());
             event.accept(ModBlocks.EXPOSURE.get());
+            event.accept(ModBlocks.HAND_CRUSHER.get());
             event.accept(CARD.get());
             event.accept(DHCP_CARD.get());
             event.accept(TRANSPORTER_CARD.get());
