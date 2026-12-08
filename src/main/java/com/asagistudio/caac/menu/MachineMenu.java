@@ -51,6 +51,8 @@ public final class MachineMenu extends AbstractContainerMenu {
     public int shown;
 
     private final MachineBlockEntity machine;
+    /** The machine whose rules decide what goes in a slot: on the client, its block entity there (it holds no items, only the rules). */
+    private final MachineBlockEntity rules;
     public final MachineBlockEntity.Layout layout;
     public BlockPos pos = BlockPos.ZERO;
     /** What each port's destination was when the screen opened: the text and the port. */
@@ -78,6 +80,7 @@ public final class MachineMenu extends AbstractContainerMenu {
     private MachineMenu(int id, Inventory inventory, MachineBlockEntity machine, BlockPos pos, MachineBlockEntity.Layout layout) {
         super(DeviceMenu.MACHINE.get(), id);
         this.machine = machine;
+        this.rules = machine != null ? machine : inventory.player.level().getBlockEntity(pos) instanceof MachineBlockEntity there ? there : null;
         this.layout = layout;
         this.pos = pos;
         this.targets = new String[layout.ports()];
@@ -96,7 +99,7 @@ public final class MachineMenu extends AbstractContainerMenu {
     }
     public MachineBlockEntity machine() { return machine; }
 
-    /** A machine slot: the machine decides what goes in (on the server; the client lets the server answer). */
+    /** A machine slot: the machine's rules decide what goes in, the same on both sides, with the tool the slot's port holds. */
     private final class MachineSlot extends Slot {
         private final int port;
         MachineSlot(Container container, int index, int x, int y, int port) { super(container, index, x, y); this.port = port; }
@@ -105,8 +108,14 @@ public final class MachineMenu extends AbstractContainerMenu {
         boolean shown() { return !tabbed(layout) || port == shown; }
         @Override public boolean mayPlace(ItemStack stack) {
             if (layout.kindOf(getContainerSlot()) == 2) return false;
-            return machine == null || machine.canPlaceItem(getContainerSlot(), stack);
+            if (rules == null) return true;
+            int slot = getContainerSlot();
+            if (layout.kindOf(slot) == 0) return rules.isTool(stack);
+            var tool = layout.tools() > 0 ? container.getItem(layout.tool(port)) : ItemStack.EMPTY;
+            return rules.acceptsWith(tool, slot % layout.perPort() - layout.tools(), stack);
         }
+        /** A hidden port's slots give nothing up: no double-click or shift-double-click reaches them. */
+        @Override public boolean mayPickup(Player player) { return shown(); }
         @Override public int getMaxStackSize() { return layout.kindOf(getContainerSlot()) == 0 ? 1 : super.getMaxStackSize(); }
     }
 
@@ -178,7 +187,7 @@ public final class MachineMenu extends AbstractContainerMenu {
     }
     @Override public ItemStack quickMoveStack(Player player, int index) {
         Slot slot = slots.get(index);
-        if (!slot.hasItem()) return ItemStack.EMPTY;
+        if (!slot.hasItem() || slot instanceof MachineSlot machineSlot && !machineSlot.shown()) return ItemStack.EMPTY;
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
         boolean moved;

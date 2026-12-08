@@ -48,8 +48,8 @@ public final class ExposureBlockEntity extends MachineBlockEntity {
 
     @Override protected int workUse() { return USE; }
     @Override public boolean isTool(ItemStack stack) { return mask(stack).isPresent(); }
-    @Override public boolean accepts(int port, int index, ItemStack stack) {
-        var mask = mask(tool(port));
+    @Override public boolean acceptsWith(ItemStack tool, int index, ItemStack stack) {
+        var mask = mask(tool);
         if (mask.isEmpty()) return false;
         return index == 0 ? stack.is(ModItems.SILICON_WAFER.get()) : stack.is(mask.get().additive());
     }

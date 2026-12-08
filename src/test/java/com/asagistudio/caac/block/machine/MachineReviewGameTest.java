@@ -20,7 +20,8 @@ import net.minecraft.world.level.block.Blocks;
 /**
  * The machines at the edges the second review found: the cable beside a machine taken away, exposure yields that
  * fit one by one, a refused result that does not hold back the others, double-clicks on a tabbed screen, and a piece
- * saved and loaded.
+ * saved and loaded; then from the third: shift-double-clicks on hidden ports, a swap saved at once, and an unplugged
+ * machine beginning nothing.
  */
 public final class MachineReviewGameTest {
     private MachineReviewGameTest() {}
@@ -123,6 +124,65 @@ public final class MachineReviewGameTest {
                 })
                 .thenIdle(1)
                 .thenExecute(() -> test.assertTrue(loaded[0].core().progress(0) < 50, "The copper starts from nothing: " + loaded[0].core().progress(0)))
+                .thenSucceed();
+    }
+
+    /** Shift-double-click on a tabbed screen: a hidden port's slot gives nothing up, though the server sees it. */
+    public static void quickMoveKeepsOffHiddenPorts(GameTestHelper test) {
+        var bench = new TransportBench(test, 3);
+        var exposure = MachineGameTest.machine(bench, ModBlocks.EXPOSURE.get(), ExposureBlockEntity.class, 1, "192.168.1.42");
+        var layout = exposure.layout();
+        exposure.setItem(layout.input(2, 0), new ItemStack(ModItems.SILICON_WAFER.get(), 5));
+        var player = bench.player;
+        player.setPos(exposure.getBlockPos().getCenter());
+        exposure.open(player, Direction.SOUTH);
+        var menu = (MachineMenu) player.containerMenu;
+        int hidden = -1;
+        for (int i = 0; i < menu.slots.size() && hidden < 0; i++) if (menu.slots.get(i).getContainerSlot() == layout.input(2, 0) && menu.slots.get(i).container == exposure) hidden = i;
+        menu.clicked(hidden, 0, ContainerInput.QUICK_MOVE, player);
+        test.assertTrue(exposure.input(2, 0).getCount() == 5, "Port 2 is hidden behind port 0's tab: it keeps its five: " + exposure.input(2, 0));
+        test.succeed();
+    }
+
+    /** Iron swapped for copper and saved in the same tick: loaded, the copper starts from nothing. */
+    public static void swapSavedAtOnceStartsAgain(GameTestHelper test) {
+        var bench = new TransportBench(test, 3);
+        var crusher = MachineGameTest.machine(bench, ModBlocks.CRUSHER.get(), CrusherBlockEntity.class, 1, "192.168.1.41");
+        var layout = crusher.layout();
+        crusher.setItem(layout.input(0, 0), new ItemStack(Items.RAW_IRON));
+        var registries = test.getLevel().registryAccess();
+        var pos = new BlockPos(1, 1, 1);
+        CrusherBlockEntity[] loaded = new CrusherBlockEntity[1];
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(crusher.core().progress(0) >= 500, "Half way"))
+                .thenExecute(() -> {
+                    crusher.setItem(layout.input(0, 0), new ItemStack(Items.RAW_COPPER));
+                    var tag = crusher.saveWithFullMetadata(registries);
+                    var state = crusher.getBlockState();
+                    crusher.clearContent();
+                    test.setBlock(pos, Blocks.AIR);
+                    test.setBlock(pos, state);
+                    loaded[0] = test.getBlockEntity(pos, CrusherBlockEntity.class);
+                    loaded[0].loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
+                            net.minecraft.util.ProblemReporter.DISCARDING, registries, tag));
+                })
+                .thenIdle(1)
+                .thenExecute(() -> test.assertTrue(loaded[0].core().progress(0) < 50, "The copper starts from nothing: " + loaded[0].core().progress(0)))
+                .thenSucceed();
+    }
+
+    /** Unplugged while its lamp still glows, a machine begins nothing either: two ticks in a row, no piece in work. */
+    public static void unpluggedBeginsNothing(GameTestHelper test) {
+        var bench = new TransportBench(test, 3);
+        var crusher = MachineGameTest.machine(bench, ModBlocks.CRUSHER.get(), CrusherBlockEntity.class, 1, "192.168.1.41");
+        crusher.setItem(crusher.layout().input(0, 0), new ItemStack(Items.RAW_IRON));
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(crusher.core().working(), "The crusher works"))
+                .thenExecute(() -> test.setBlock(new BlockPos(1, 1, TransportBench.CABLE_Z), Blocks.AIR))
+                .thenIdle(2)
+                .thenExecute(() -> test.assertTrue(crusher.powered() && !crusher.core().working(), "The lamp still glows, nothing in work"))
+                .thenIdle(1)
+                .thenExecute(() -> test.assertTrue(!crusher.core().working(), "Nor a tick later"))
                 .thenSucceed();
     }
 }

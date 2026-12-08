@@ -26,7 +26,7 @@ public final class PressBlockEntity extends MachineBlockEntity {
 
     @Override protected int workUse() { return USE; }
     @Override public boolean isTool(ItemStack stack) { return stack.is(ModItems.PLATE_MOLD.get()) || stack.is(ModItems.WIRE_MOLD.get()); }
-    @Override public boolean accepts(int port, int index, ItemStack stack) { return !pressed(tool(port), stack).isEmpty(); }
+    @Override public boolean acceptsWith(ItemStack tool, int index, ItemStack stack) { return !pressed(tool, stack).isEmpty(); }
     @Override protected Optional<Work> work(int port) {
         var material = input(port, 0);
         if (material.isEmpty()) return Optional.empty();

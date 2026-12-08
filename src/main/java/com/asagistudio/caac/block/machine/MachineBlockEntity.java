@@ -89,7 +89,12 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
     /** Whether {@code stack} goes in a tool slot. */
     public abstract boolean isTool(ItemStack stack);
     /** Whether the port, with the tools it has now, works {@code stack} as its material number {@code index}. */
-    public abstract boolean accepts(int port, int index, ItemStack stack);
+    public final boolean accepts(int port, int index, ItemStack stack) { return acceptsWith(tool(port), index, stack); }
+    /**
+     * Whether a port with {@code tool} works {@code stack} as its material number {@code index}: the rule alone, from
+     * nothing but its arguments, so a screen on the client asks it too.
+     */
+    public abstract boolean acceptsWith(ItemStack tool, int index, ItemStack stack);
     /** The work the port can do with what it holds now, if any. */
     protected abstract Optional<Work> work(int port);
     /**
@@ -115,8 +120,8 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
 
     @Override public void serverTick() {
         super.serverTick();
-        // A machine without a cable beside it has no power at once, before its lamp goes out: the piece is dropped.
-        if (!powered() || core.working() && !cabled()) {
+        // A machine without a cable beside it has no power at once, before its lamp goes out: no piece goes on or begins.
+        if (!powered() || !cabled()) {
             if (core.working()) dirty();
             core.stop();
             for (int port = 0; port < layout.ports(); port++) statuses[port] = TransferStatus.NO_POWER;
@@ -147,6 +152,15 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
         startedPort = core.current();
         startedWith.clear();
         if (startedPort >= 0) for (int i = 0; i < layout.inputs(); i++) startedWith.add(input(startedPort, i).getItem());
+    }
+    /**
+     * A material of the piece in work taken out or swapped: the piece is dropped now, not at the next tick, so a save
+     * between the two never pairs the new material with the old one's progress.
+     */
+    private void materialChanged(int slot) {
+        if (layout.kindOf(slot) != 1 || layout.portOf(slot) != startedPort || !core.working()) return;
+        int index = slot % layout.perPort() - layout.tools();
+        if (index < startedWith.size() && items.get(slot).getItem() != startedWith.get(index)) core.stop();
     }
     private boolean sameMaterials(int port) {
         if (port != startedPort) return true;
@@ -298,13 +312,14 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
     @Override public ItemStack getItem(int slot) { return items.get(slot); }
     @Override public ItemStack removeItem(int slot, int count) {
         var taken = ContainerHelper.removeItem(items, slot, count);
-        if (!taken.isEmpty()) setChanged();
+        if (!taken.isEmpty()) { materialChanged(slot); setChanged(); }
         return taken;
     }
     @Override public ItemStack removeItemNoUpdate(int slot) { return ContainerHelper.takeItem(items, slot); }
     @Override public void setItem(int slot, ItemStack stack) {
         items.set(slot, stack);
         stack.limitSize(getMaxStackSize(stack));
+        materialChanged(slot);
         setChanged();
     }
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {

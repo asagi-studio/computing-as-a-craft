@@ -26,7 +26,7 @@ public final class CrystallizerBlockEntity extends MachineBlockEntity {
 
     @Override protected int workUse() { return USE; }
     @Override public boolean isTool(ItemStack stack) { return false; }
-    @Override public boolean accepts(int port, int index, ItemStack stack) {
+    @Override public boolean acceptsWith(ItemStack tool, int index, ItemStack stack) {
         return stack.is(MaterialTags.SILICON) || stack.is(ModItems.DEFECTIVE_CHIP.get());
     }
     @Override protected Optional<Work> work(int port) {

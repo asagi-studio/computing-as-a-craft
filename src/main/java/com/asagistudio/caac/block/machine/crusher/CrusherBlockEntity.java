@@ -24,7 +24,7 @@ public final class CrusherBlockEntity extends MachineBlockEntity {
 
     @Override protected int workUse() { return USE; }
     @Override public boolean isTool(ItemStack stack) { return false; }
-    @Override public boolean accepts(int port, int index, ItemStack stack) { return !crushed(stack).isEmpty(); }
+    @Override public boolean acceptsWith(ItemStack tool, int index, ItemStack stack) { return !crushed(stack).isEmpty(); }
     @Override protected Optional<Work> work(int port) {
         var made = crushed(input(port, 0));
         return made.isEmpty() ? Optional.empty() : Optional.of(new Work(new int[] {1}, List.of(made)));
