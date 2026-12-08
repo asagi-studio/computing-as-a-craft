@@ -17,6 +17,8 @@ public final class MachineCore {
     private int next;
     /** Whether the last tick began a new piece. */
     private boolean began;
+    /** Whether the last tick finished a piece: that tick was worked too, so it draws the working rate. */
+    private boolean finished;
 
     /** {@code duration} is how many ticks one piece takes. */
     public MachineCore(int ports, int duration) {
@@ -28,6 +30,7 @@ public final class MachineCore {
     /** One tick of work: answers the port whose piece is done now, or -1. */
     public int tick(IntPredicate ready) {
         began = false;
+        finished = false;
         if (current >= 0 && !ready.test(current)) stop();
         if (current < 0) {
             for (int i = 0; i < ports; i++) {
@@ -40,15 +43,22 @@ public final class MachineCore {
         int done = current;
         next = (done + 1) % ports;
         stop();
+        finished = true;
         return done;
     }
     /** Drops the piece in progress, as when the machine loses power. */
     public void stop() {
         current = -1;
         progress = 0;
+        finished = false;
     }
     /** Whether the last tick began a new piece: the materials it began with are the ones it may finish. */
     public boolean began() { return began; }
+    /**
+     * Whether the machine draws its working rate now: a piece is in progress, or the last tick finished one. A piece of
+     * {@code duration} ticks draws it for {@code duration} ticks, whichever of the machine and its router ticks first.
+     */
+    public boolean drawing() { return current >= 0 || finished; }
     /** Whether a piece is in progress. */
     public boolean working() { return current >= 0; }
     /** The port being worked, or -1. */

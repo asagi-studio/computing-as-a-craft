@@ -107,7 +107,8 @@ public final class MachineMenu extends AbstractContainerMenu {
         @Override public boolean isActive() { return machine != null || !tabbed(layout) || port == shown; }
         boolean shown() { return !tabbed(layout) || port == shown; }
         @Override public boolean mayPlace(ItemStack stack) {
-            if (layout.kindOf(getContainerSlot()) == 2) return false;
+            // A hidden port takes nothing: a drag begun on another tab does not drop into it.
+            if (layout.kindOf(getContainerSlot()) == 2 || !shown()) return false;
             if (rules == null) return true;
             int slot = getContainerSlot();
             if (layout.kindOf(slot) == 0) return rules.isTool(stack);

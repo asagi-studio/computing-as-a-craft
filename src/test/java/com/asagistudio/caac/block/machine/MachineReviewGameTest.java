@@ -21,7 +21,7 @@ import net.minecraft.world.level.block.Blocks;
  * The machines at the edges the second review found: the cable beside a machine taken away, exposure yields that
  * fit one by one, a refused result that does not hold back the others, double-clicks on a tabbed screen, and a piece
  * saved and loaded; then from the third: shift-double-clicks on hidden ports, a swap saved at once, and an unplugged
- * machine beginning nothing.
+ * machine beginning nothing; from the fourth, a drag into a hidden port.
  */
 public final class MachineReviewGameTest {
     private MachineReviewGameTest() {}
@@ -184,5 +184,23 @@ public final class MachineReviewGameTest {
                 .thenIdle(1)
                 .thenExecute(() -> test.assertTrue(!crusher.core().working(), "Nor a tick later"))
                 .thenSucceed();
+    }
+
+    /** A drag begun on port 2's tab and let go on port 0's: port 2's slots, hidden now, take nothing. */
+    public static void hiddenPortTakesNoDrag(GameTestHelper test) {
+        var bench = new TransportBench(test, 3);
+        var exposure = MachineGameTest.machine(bench, ModBlocks.EXPOSURE.get(), ExposureBlockEntity.class, 1, "192.168.1.42");
+        var layout = exposure.layout();
+        exposure.setItem(layout.tool(2), new ItemStack(ModItems.IO_MASK.get()));
+        var player = bench.player;
+        player.setPos(exposure.getBlockPos().getCenter());
+        exposure.open(player, Direction.SOUTH);
+        var menu = (MachineMenu) player.containerMenu;
+        net.minecraft.world.inventory.Slot wafer = null;
+        for (var slot : menu.slots) if (slot.container == exposure && slot.getContainerSlot() == layout.input(2, 0)) wafer = slot;
+        var stack = new ItemStack(ModItems.SILICON_WAFER.get());
+        test.assertTrue(menu.clickMenuButton(player, 2) && wafer.mayPlace(stack), "Shown, port 2 takes a wafer");
+        test.assertTrue(menu.clickMenuButton(player, 0) && !wafer.mayPlace(stack), "Hidden, it takes none");
+        test.succeed();
     }
 }

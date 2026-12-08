@@ -112,7 +112,7 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
     public ItemStack tool(int port) { return layout.tools() > 0 ? items.get(layout.tool(port)) : ItemStack.EMPTY; }
     public ItemStack input(int port, int index) { return items.get(layout.input(port, index)); }
 
-    @Override public int powerUse() { return core.working() ? workUse() : IDLE_USE; }
+    @Override public int powerUse() { return core.drawing() ? workUse() : IDLE_USE; }
     /** Whether the LAN's router powers the machine, as its lamp shows. */
     public boolean powered() { return getBlockState().getValue(NetworkDeviceBlock.LIT); }
 

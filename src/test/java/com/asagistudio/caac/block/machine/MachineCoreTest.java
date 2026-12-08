@@ -26,6 +26,20 @@ public class MachineCoreTest {
         assertEquals(0, core.progress(0));
     }
 
+    /** A piece of 80 ticks draws the working rate for 80 ticks: the tick that finishes it too. */
+    @Test
+    public void aPieceDrawsForItsWholeDuration() {
+        var core = new MachineCore(1, 80);
+        int drawn = 0;
+        for (int i = 0; i < 80; i++) {
+            core.tick(p -> true);
+            if (core.drawing()) drawn++;
+        }
+        assertEquals(80, drawn);
+        core.tick(p -> false);
+        assertFalse(core.drawing());
+    }
+
     @Test
     public void portsTakeTurnsWhenBothAreReady() {
         var core = new MachineCore(2, 10);

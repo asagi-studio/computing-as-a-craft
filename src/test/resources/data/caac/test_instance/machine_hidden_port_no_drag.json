@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:machine_hidden_port_no_drag",
+  "max_ticks": 100,
+  "structure": "minecraft:empty"
+}

@@ -66,8 +66,10 @@ public final class ChipGameTest {
                 .thenWaitUntil(() -> test.assertTrue(crystallizer.getItem(layout.output(0, 0)).is(ModItems.SILICON_WAFER.get()), "Four silicon make a wafer"))
                 .thenExecute(() -> {
                     test.assertTrue(crystallizer.getItem(layout.input(0, 0)).getCount() == 1, "One silicon is left");
-                    test.assertTrue(crystallizer.powerUse() == MachineBlockEntity.IDLE_USE, "Nothing more to grow");
                 })
+                // The tick that finished the wafer drew the working rate; the next draws the idle rate.
+                .thenIdle(1)
+                .thenExecute(() -> test.assertTrue(crystallizer.powerUse() == MachineBlockEntity.IDLE_USE, "Nothing more to grow"))
                 .thenSucceed();
     }
 

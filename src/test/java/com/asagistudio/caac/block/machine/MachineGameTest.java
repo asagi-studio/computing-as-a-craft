@@ -128,6 +128,8 @@ public final class MachineGameTest {
                 .thenWaitUntil(() -> test.assertTrue(crusher.core().working() && crusher.powerUse() == CrusherBlockEntity.USE,
                         "Working, it draws its working power"))
                 .thenWaitUntil(() -> test.assertTrue(crusher.getItem(layout.output(0, 0)).is(ModItems.COPPER_DUST.get()), "Raw copper makes copper dust"))
+                // The tick that finished the dust drew the working rate; the next draws the idle rate.
+                .thenIdle(1)
                 .thenExecute(() -> test.assertTrue(crusher.powerUse() == MachineBlockEntity.IDLE_USE, "Idle, it draws " + MachineBlockEntity.IDLE_USE))
                 .thenSucceed();
     }
