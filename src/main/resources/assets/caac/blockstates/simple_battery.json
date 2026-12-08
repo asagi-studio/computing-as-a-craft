@@ -1,0 +1,9 @@
+{
+  "variants": {
+    "charge=0": { "model": "caac:block/simple_battery_0" },
+    "charge=1": { "model": "caac:block/simple_battery_1" },
+    "charge=2": { "model": "caac:block/simple_battery_2" },
+    "charge=3": { "model": "caac:block/simple_battery_3" },
+    "charge=4": { "model": "caac:block/simple_battery_4" }
+  }
+}

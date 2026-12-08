@@ -2,6 +2,7 @@ package com.asagistudio.caac.network.diagnostics;
 
 import com.asagistudio.caac.block.NetworkDeviceEntity;
 import com.asagistudio.caac.block.generator.GeneratorBlockEntity;
+import com.asagistudio.caac.block.battery.BatteryBlockEntity;
 import com.asagistudio.caac.network.dhcp.DhcpHost;
 import com.asagistudio.caac.network.dhcp.DhcpScope;
 import com.asagistudio.caac.network.service.Service;
@@ -43,8 +44,18 @@ public final class Diagnostics {
         var generators = new ArrayList<PowerDiagnosis.GeneratorReading>();
         int consumers = 0;
         var names = LanNames.table(network);
+        // A battery cabled to this LAN on two faces is one battery: one row, counted once.
+        var batteriesSeen = new java.util.HashSet<BatteryBlockEntity>();
+        int batteries = 0;
+        long batteryStored = 0, batteryCapacity = 0;
         for (var port : network.ports()) {
             var device = port.device();
+            if (device instanceof BatteryBlockEntity battery && !batteriesSeen.add(battery)) continue;
+            if (device instanceof BatteryBlockEntity battery) {
+                batteries++;
+                batteryStored += battery.core().stored();
+                batteryCapacity += battery.core().capacity();
+            }
             var address = network.addressOf(port);
             List<Optional<Service>> services = List.of();
             List<DhcpScope> scopes = List.of();
@@ -65,7 +76,8 @@ public final class Diagnostics {
                 generators.add(new PowerDiagnosis.GeneratorReading(address.map(Ipv4Address::toString).orElseGet(() -> position(device.getBlockPos())),
                         generator.state() == GeneratorCore.State.NO_FUEL, shared.map(Object::toString)));
             }
-            nics.add(new LanDiagnosis.Nic(device, device instanceof RouterBlockEntity, address, scopes,
+            // A battery is no host: it has no address to check and does not make two routers a LAN with hosts.
+            if (device.networkHost()) nics.add(new LanDiagnosis.Nic(device, device instanceof RouterBlockEntity, address, scopes,
                     device instanceof GeneratorBlockEntity));
             nodes.add(new LanReport.Node(device.getBlockState().getBlock().getDescriptionId(), device.getBlockPos(),
                     device.nicKey(port.face()), !device.singleAddress(), address, services, power(device),
@@ -79,20 +91,45 @@ public final class Diagnostics {
         problems.addAll(LanDiagnosis.problems(nics,
                 gateways.stream().map(gateway -> new LanDiagnosis.Router(gateway.subnet(), gateway.forwards())).toList(), network.fiber()));
         var kept = problems.size() > LanReport.MAX_PROBLEMS ? problems.subList(0, LanReport.MAX_PROBLEMS) : problems;
-        int shown = Math.min(nodes.size(), LanReport.MAX_NODES);
-        return new LanReport(network.cables(), gateways, nodes.subList(0, shown), nodes.size() - shown, kept, network.fiber());
+        var listed = listed(nodes, LanReport.MAX_NODES);
+        // The batteries' charge over the whole LAN: the list it sends may stop before them.
+        return new LanReport(network.cables(), gateways, listed, nodes.size() - listed.size(), kept, network.fiber(),
+                batteries, PowerDiagnosis.chargePercent(batteryStored, batteryCapacity));
     }
 
-    /** What the tester tells about a router's or generator's power; other devices have nothing of their own to tell. */
+    /**
+     * The first {@code most} of {@code nodes} (sorted), but always with the routers: the LAN's power line on the
+     * tester is its router's, and a router whose address sorts late must not fall off the list of a large LAN.
+     */
+    static List<LanReport.Node> listed(List<LanReport.Node> nodes, int most) {
+        if (nodes.size() <= most) return nodes;
+        var routers = nodes.stream().filter(node -> node.power().filter(LanReport.NodePower::router).isPresent()).limit(most).toList();
+        var listed = new ArrayList<>(routers);
+        for (var node : nodes) {
+            if (listed.size() >= most) break;
+            if (!routers.contains(node)) listed.add(node);
+        }
+        listed.sort(NODE_ORDER);
+        return listed;
+    }
+
+    /** What the tester tells about a router's, generator's or battery's power; other devices have nothing of their own to tell. */
     public static Optional<LanReport.NodePower> power(NetworkDeviceEntity device) {
         if (device instanceof RouterBlockEntity router) {
-            return Optional.of(new LanReport.NodePower(true, router.running(), router.supply(), router.totalUse(),
+            return Optional.of(new LanReport.NodePower(LanReport.NodePower.Source.ROUTER, router.running(), router.supply(), router.totalUse(),
                     router.battery().percent(), 0));
         }
         if (device instanceof GeneratorBlockEntity generator) {
             var core = generator.core();
-            return Optional.of(new LanReport.NodePower(false, core.generating(), core.output(), 0,
+            return Optional.of(new LanReport.NodePower(LanReport.NodePower.Source.GENERATOR, core.generating(), core.output(), 0,
                     (int)(core.buffer() * 100L / com.asagistudio.caac.power.PowerSettings.GENERATOR_BUFFER), generator.state().ordinal()));
+        }
+        if (device instanceof BatteryBlockEntity battery) {
+            var core = battery.core();
+            var state = core.state();
+            return Optional.of(new LanReport.NodePower(LanReport.NodePower.Source.BATTERY,
+                    state != com.asagistudio.caac.power.SimpleBatteryCore.State.EMPTY, core.inRate(), core.outRate(),
+                    core.percent(), state.ordinal()));
         }
         return Optional.empty();
     }
@@ -104,7 +141,15 @@ public final class Diagnostics {
         var lans = new ArrayList<LanReport>();
         // One row per NIC: a single-address device has one; a Basic Router one for LAN cable and one for fiber,
         // each named by its key face. A generator has a LAN per cabled face, its address on the one that takes it.
-        if (device instanceof GeneratorBlockEntity generator) {
+        if (device instanceof BatteryBlockEntity battery) {
+            // A battery has no address: one row per cabled face, each its own LAN.
+            for (Direction face : Direction.values()) {
+                if (!battery.connected(face)) continue;
+                lans.add(lan(CableNetwork.scan(battery, face)));
+                faces.add(new DeviceReport.Face(face, Optional.empty(), lans.size() - 1));
+            }
+            if (faces.isEmpty()) faces.add(new DeviceReport.Face(Direction.NORTH, Optional.empty(), -1));
+        } else if (device instanceof GeneratorBlockEntity generator) {
             var home = generator.home();
             for (Direction face : Direction.values()) {
                 if (!generator.connected(face)) continue;

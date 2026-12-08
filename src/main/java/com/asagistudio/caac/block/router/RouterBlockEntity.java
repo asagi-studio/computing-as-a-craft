@@ -8,7 +8,10 @@ import com.asagistudio.caac.network.routing.RouterInterface;
 import com.asagistudio.caac.network.routing.RouterLinks;
 import com.asagistudio.caac.network.topology.CableKind;
 import com.asagistudio.caac.network.topology.CableNetwork;
+import com.asagistudio.caac.network.topology.CableTopology;
 import com.asagistudio.caac.power.Battery;
+import com.asagistudio.caac.power.PowerFlow;
+import com.asagistudio.caac.block.battery.BatteryBlockEntity;
 import com.asagistudio.caac.power.PowerSettings;
 import com.asagistudio.caac.power.RateMeter;
 import java.util.*;
@@ -38,10 +41,16 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
     /** When each generator last offered power, by game time, and when a pipe last delivered. */
     private final Map<BlockPos, Long> generators = new HashMap<>();
     private long pipeAt = Long.MIN_VALUE / 2;
+    /** When each Simple Battery last gave power, by game time. */
+    private final Map<BlockPos, Long> batteriesAt = new HashMap<>();
+    /** The Simple Batteries on its LAN, as last counted: it draws on them for what its generators leave short. */
+    private final List<BatteryBlockEntity> banks = new ArrayList<>();
     /** What the devices on the router's LAN use, and how many they are, as last counted. */
     private int deviceUse;
     private int devices;
     private boolean counted;
+    /** The cabling's change count at the last count: when it moves, the router counts again before drawing. */
+    private long countedAt = -1;
     /** The devices on its LAN that use power, as last counted: the router tells them whether it runs. */
     private final List<NetworkDeviceEntity> consumers = new ArrayList<>();
     private final EnergyInput energyInput = new EnergyInput();
@@ -84,6 +93,11 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
         long now = level == null ? 0 : level.getGameTime();
         return (int)generators.values().stream().filter(at -> now - at <= PowerSettings.WINDOW).count();
     }
+    /** How many Simple Batteries gave power lately. */
+    public int batteries() {
+        long now = level == null ? 0 : level.getGameTime();
+        return (int)batteriesAt.values().stream().filter(at -> now - at <= PowerSettings.WINDOW).count();
+    }
     /** Whether a pipe delivered power lately. */
     public boolean piped() { return level != null && level.getGameTime() - pipeAt <= PowerSettings.WINDOW; }
     /** What the router is called in messages: its LAN address, or where it stands when it has none. */
@@ -100,6 +114,8 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
         if (level != null) generators.put(generator, level.getGameTime());
         int taken = battery.accept(amount);
         supply.add(taken);
+        // Saved at once, as the generator saves what it gave: no power is lost or made if only one of them is saved.
+        if (taken > 0) setChanged();
         return taken;
     }
     /** Takes power from other mods' pipes, on any face. The router never gives power back. */
@@ -113,12 +129,16 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
     /** Counts again what the devices on its LAN use, on the next look. */
     public void recount() { counted = false; }
     private void count() {
-        if (counted || level == null) return;
+        if (counted && countedAt == CableTopology.changes() || level == null) return;
         counted = true;
+        countedAt = CableTopology.changes();
         deviceUse = devices = 0;
         consumers.clear();
+        banks.clear();
         poweredFace().ifPresent(face -> {
             for (var port : CableNetwork.scan(this, face).ports()) {
+                // A battery cabled to this LAN on two faces is still one battery.
+                if (port.device() instanceof BatteryBlockEntity bank && !banks.contains(bank)) banks.add(bank);
                 int use = port.device().powerUse();
                 if (use <= 0) continue;
                 deviceUse += use;
@@ -137,8 +157,10 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
         if (beat) {
             counted = false;
             generators.values().removeIf(at -> level.getGameTime() - at > PowerSettings.WINDOW);
+            batteriesAt.values().removeIf(at -> level.getGameTime() - at > PowerSettings.WINDOW);
             setChanged();
         }
+        drawOnBatteries();
         boolean was = battery.running();
         boolean now = battery.tick(totalUse());
         supply.tick();
@@ -146,6 +168,29 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
         setLit(now);
         if (beat || now != was) {
             for (var device : consumers) if (!device.isRemoved()) device.powerNotice(getBlockPos(), now);
+        }
+    }
+
+    /**
+     * Takes from the Simple Batteries on its LAN what its generators and pipes left short: the room left in its own
+     * battery, which is what it is about to use and what it still has to charge. One round of generators has handed
+     * out since its last tick, whichever ticks first, so a router they cover draws nothing. Shared equally among the
+     * batteries by what each can give this tick.
+     */
+    private void drawOnBatteries() {
+        count();
+        int shortfall = battery.room();
+        if (shortfall <= 0 || banks.isEmpty()) return;
+        var live = banks.stream().filter(BatteryBlockEntity::live).toList();
+        int[] given = PowerFlow.discharge(shortfall, live.stream().mapToInt(BatteryBlockEntity::available).toArray());
+        for (int i = 0; i < live.size(); i++) {
+            if (given[i] <= 0) continue;
+            int got = battery.accept(live.get(i).discharge(getBlockPos(), given[i]));
+            if (got <= 0) continue;
+            supply.add(got);
+            batteriesAt.put(live.get(i).getBlockPos(), level.getGameTime());
+            // Saved at once, as the battery saves what it gave.
+            setChanged();
         }
     }
 

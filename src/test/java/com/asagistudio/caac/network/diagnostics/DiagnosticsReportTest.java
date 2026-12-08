@@ -33,4 +33,37 @@ public final class DiagnosticsReportTest {
         assertEquals(report, DeviceReport.read(buf));
         assertEquals("nothing left over", 0, buf.readableBytes());
     }
+
+    @Test
+    public void theBatteriesChargeTravelsWithTheLan() {
+        // 1,024 listed nodes may leave the batteries out; their count and charge come apart from the list.
+        var lan = new LanReport(1, List.of(), List.of(), 1_030, List.of(), false, 3, 78);
+        var buf = new FriendlyByteBuf(Unpooled.buffer());
+        LanReport.write(buf, lan);
+        var read = LanReport.read(buf);
+        assertEquals(lan, read);
+        assertEquals(3, read.batteries());
+        assertEquals(78, read.batteryPercent());
+        assertEquals("none by default", 0, new LanReport(1, List.of(), List.of(), 0, List.of(), false).batteries());
+        assertEquals(50, com.asagistudio.caac.power.PowerDiagnosis.averagePercent(new int[]{100, 0, 51}));
+        assertEquals("from the energy, not the rounded percents", 10,
+                com.asagistudio.caac.power.PowerDiagnosis.chargePercent(39_600 + 43_600, 800_000));
+        assertEquals(0, com.asagistudio.caac.power.PowerDiagnosis.chargePercent(0, 0));
+    }
+
+    @Test
+    public void aLargeLanKeepsItsRouterInTheList() {
+        var nodes = new java.util.ArrayList<LanReport.Node>();
+        for (int i = 0; i < 5; i++) {
+            nodes.add(new LanReport.Node("block.caac.pc", new BlockPos(i, 0, 0), Direction.DOWN, false, ip("192.168.0." + (10 + i)), List.of()));
+        }
+        // The router's address sorts last.
+        var router = new LanReport.Node("block.caac.basic_router", new BlockPos(9, 0, 0), Direction.DOWN, true, ip("192.168.0.254"), List.of(),
+                Optional.of(new LanReport.NodePower(LanReport.NodePower.Source.ROUTER, true, 4, 4, 100, 0)), Optional.empty());
+        nodes.add(router);
+        var listed = Diagnostics.listed(nodes, 3);
+        assertEquals(3, listed.size());
+        assertEquals("the router stays, after the first addresses", List.of(nodes.get(0), nodes.get(1), router), listed);
+        assertEquals("a list that fits is kept whole", nodes, Diagnostics.listed(nodes, 6));
+    }
 }

@@ -135,8 +135,8 @@ public final class CableNetwork {
     }
 
     public List<Port> owners(Ipv4Address ip) { return byAddress.getOrDefault(ip, List.of()); }
-    /** Whether a device other than a router is attached, addressed or not. */
-    public boolean hasHosts() { return ports.stream().anyMatch(port -> !(port.device() instanceof RouterBlockEntity)); }
+    /** Whether a device other than a router is attached, addressed or not (a Simple Battery does not count). */
+    public boolean hasHosts() { return ports.stream().anyMatch(port -> !(port.device() instanceof RouterBlockEntity) && port.device().networkHost()); }
     /** Every address held on this LAN. */
     public Set<Ipv4Address> addresses() { return Set.copyOf(byAddress.keySet()); }
     /** Addresses held on this LAN by any port other than {@code self}. */

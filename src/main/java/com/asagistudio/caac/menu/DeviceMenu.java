@@ -50,6 +50,7 @@ public final class DeviceMenu extends AbstractContainerMenu implements SavedFiel
     public static final Supplier<MenuType<CraftMqMenu>> CRAFTMQ = MENUS.register("terminal_craftmq", () -> IMenuTypeExtension.create(CraftMqMenu::new));
     public static final Supplier<MenuType<ConsumerMenu>> CONSUMER = MENUS.register("terminal_consumer", () -> IMenuTypeExtension.create(ConsumerMenu::new));
     public static final Supplier<MenuType<LoadBalancerMenu>> BALANCER = MENUS.register("terminal_load_balancer", () -> IMenuTypeExtension.create(LoadBalancerMenu::new));
+    public static final Supplier<MenuType<BatteryMenu>> BATTERY = MENUS.register("battery", () -> IMenuTypeExtension.create(BatteryMenu::new));
     private static ChestMenu clientStorage(int id, Inventory inventory) {
         return new ChestMenu(STORAGE.get(), id, inventory, new SimpleContainer(54), 6);
     }
@@ -301,7 +302,7 @@ public final class DeviceMenu extends AbstractContainerMenu implements SavedFiel
     }
 
     /** Where a generator's fuel slot is, and where its player inventory starts. */
-    public static final int FUEL_X = 12, FUEL_Y = 99, GENERATOR_INVENTORY_Y = 140;
+    public static final int FUEL_X = 12, FUEL_Y = 99, GENERATOR_INVENTORY_Y = 150;
 
     /**
      * The power of a router or generator, refreshed as the server sends data. Values above a short are sent in two
@@ -309,7 +310,7 @@ public final class DeviceMenu extends AbstractContainerMenu implements SavedFiel
      * many routers it reaches.
      */
     private final ContainerData powerData;
-    private static final int POWER_FIELDS = 11;
+    private static final int POWER_FIELDS = 13;
     private static final int ON = 1, PIPE = 2;
     private int power(int index) { return powerData.get(index); }
     private int wide(int index) { return (power(index) << 16) | (power(index + 1) & 65535); }
@@ -324,6 +325,10 @@ public final class DeviceMenu extends AbstractContainerMenu implements SavedFiel
     public int use() { return power(6); }
     /** How many generators feed a router, or how many routers a generator reaches. */
     public int sources() { return power(7); }
+    /** How many Simple Batteries a router drew on lately, or how many a generator reaches. */
+    public int batteries() { return power(11); }
+    /** What a generator charged its batteries with lately, per tick. */
+    public int charging() { return power(12); }
     public boolean piped() { return (power(0) & PIPE) != 0; }
     /** How many devices on a router's LAN draw power from it. */
     public int poweredDevices() { return power(8); }
@@ -350,6 +355,7 @@ public final class DeviceMenu extends AbstractContainerMenu implements SavedFiel
                     case 6 -> Math.min(router.totalUse(), Short.MAX_VALUE);
                     case 7 -> router.generators();
                     case 8 -> Math.min(router.poweredDevices(), Short.MAX_VALUE);
+                    case 11 -> Math.min(router.batteries(), Short.MAX_VALUE);
                     default -> 0;
                 };
             }
@@ -364,6 +370,8 @@ public final class DeviceMenu extends AbstractContainerMenu implements SavedFiel
                     case 7 -> generator.routers().size();
                     case 9 -> (int)Math.ceil(core.burnFraction() * 1000);
                     case 10 -> generator.state().ordinal();
+                    case 11 -> Math.min(generator.batteries().size(), Short.MAX_VALUE);
+                    case 12 -> Math.min(generator.chargeRate(), Short.MAX_VALUE);
                     default -> 0;
                 };
             }

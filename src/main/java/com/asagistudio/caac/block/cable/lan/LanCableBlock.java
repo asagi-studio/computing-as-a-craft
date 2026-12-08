@@ -39,6 +39,16 @@ public class LanCableBlock extends Block implements EntityBlock {
     }
     private final Function<BlockState, VoxelShape> shapes;
 
+    /** A cable placed or taken away changes what the cables reach (its ends changing shape does not). */
+    @Override protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
+        super.onPlace(state, level, pos, old, moved);
+        if (!old.is(state.getBlock())) com.asagistudio.caac.network.topology.CableTopology.changed();
+    }
+    @Override protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
+        super.affectNeighborsAfterRemoval(state, level, pos, moved);
+        com.asagistudio.caac.network.topology.CableTopology.changed();
+    }
+
     public LanCableBlock(Properties properties) {
         super(properties);
         BlockState state = defaultBlockState();

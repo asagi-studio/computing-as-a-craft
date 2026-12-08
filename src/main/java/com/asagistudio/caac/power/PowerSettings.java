@@ -24,6 +24,11 @@ public final class PowerSettings {
     /** A Simple Item Importer or Exporter. */
     public static final int TRANSPORT_PLATE_USE = 1;
 
+    /** What a Simple Battery holds. */
+    public static final int BATTERY_CAPACITY = 400_000;
+    /** The most a Simple Battery takes in, and the most it gives out, in one tick. */
+    public static final int BATTERY_RATE = 40;
+
     /** A stopped router runs again once its battery holds this share of its capacity, in percent. */
     public static final int RESTART_PERCENT = 1;
     /** How many ticks a router averages what it receives over, and how often routers and devices look again at their LAN. */

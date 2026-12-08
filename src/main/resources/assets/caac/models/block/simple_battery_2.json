@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "caac:block/simple_battery_top",
+    "side": "caac:block/simple_battery_side_2"
+  }
+}

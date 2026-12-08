@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:battery_empty_restart",
+  "max_ticks": 400,
+  "structure": "minecraft:empty"
+}

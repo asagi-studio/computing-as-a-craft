@@ -23,6 +23,10 @@ public final class ModItems {
     // Keep the old selection component readable on wrenches saved before single-click targeting.
     public static final Supplier<DataComponentType<GlobalPos>> WRENCH_SELECTION = COMPONENTS.register("wrench_selection",
             () -> DataComponentType.<GlobalPos>builder().persistent(GlobalPos.CODEC).networkSynchronized(GlobalPos.STREAM_CODEC).build());
+    /** The power a Simple Battery item holds, in FE: kept when the battery is broken, given back when it is placed. */
+    public static final Supplier<DataComponentType<Integer>> STORED_ENERGY = COMPONENTS.register("stored_energy",
+            () -> DataComponentType.<Integer>builder().persistent(net.minecraft.util.ExtraCodecs.NON_NEGATIVE_INT)
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT).build());
     public static final DeferredItem<WiringWrench> WRENCH = ITEMS.registerItem("wiring_wrench", WiringWrench::new, p -> p.stacksTo(1));
     public static final DeferredItem<NetworkTester> TESTER = ITEMS.registerItem("network_tester", NetworkTester::new, p -> p.stacksTo(1));
     public static final DeferredItem<SimpleStorageCard> CARD = ITEMS.registerItem("simple_storage_card", SimpleStorageCard::new, p -> p.stacksTo(1));
@@ -45,6 +49,7 @@ public final class ModItems {
         ITEMS.registerSimpleBlockItem(ModBlocks.CABLE);
         ITEMS.registerSimpleBlockItem(ModBlocks.FIBER_CABLE);
         ITEMS.registerSimpleBlockItem(ModBlocks.GENERATOR);
+        ITEMS.registerItem("simple_battery", p -> new com.asagistudio.caac.block.battery.BatteryItem(ModBlocks.BATTERY.get(), p), p -> p.useBlockDescriptionPrefix());
         ITEMS.registerSimpleBlockItem(ModBlocks.IMPORTER);
         ITEMS.registerSimpleBlockItem(ModBlocks.EXPORTER);
         COMPONENTS.register(bus);
@@ -60,6 +65,7 @@ public final class ModItems {
             event.accept(ModBlocks.CABLE.get());
             event.accept(ModBlocks.FIBER_CABLE.get());
             event.accept(ModBlocks.GENERATOR.get());
+            event.accept(ModBlocks.BATTERY.get());
             event.accept(ModBlocks.TERMINAL.get());
             event.accept(ModBlocks.IMPORTER.get());
             event.accept(ModBlocks.EXPORTER.get());

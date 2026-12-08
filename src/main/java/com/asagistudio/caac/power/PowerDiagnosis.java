@@ -28,6 +28,19 @@ public final class PowerDiagnosis {
             "generator_no_fuel", "generator_same_subnet");
 
     /**
+     * What several batteries hold together, in whole percent of what they could, rounded down; 0 for none. Counted from
+     * the energy, not from each battery's rounded percent, so 39,600 and 43,600 FE of 400,000 each make 10 %, not 9.
+     */
+    public static int chargePercent(long stored, long capacity) { return capacity <= 0 ? 0 : (int)(stored * 100 / capacity); }
+    /** The average of several batteries' charges in percent, rounded down; 0 for none. */
+    public static int averagePercent(int[] percents) {
+        if (percents.length == 0) return 0;
+        long sum = 0;
+        for (int percent : percents) sum += percent;
+        return (int)(sum / percents.length);
+    }
+
+    /**
      * {@code consumers} counts the devices on the LAN that need power (PCs and terminals): without a router there,
      * they have none. A router that is stopped, or that takes in less than it uses and is not full, is reported with
      * its battery.
