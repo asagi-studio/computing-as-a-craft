@@ -21,7 +21,8 @@ public record LanSummary(boolean cabled, Optional<Ipv4Subnet> subnet, int device
         face = device.nic(face);
         if (!device.connected(face)) return UNPLUGGED;
         var lan = CableNetwork.scan(device, face);
-        int devices = (int)lan.ports().stream().filter(port -> !(port.device() instanceof RouterBlockEntity)).count();
+        // A device cabled to the LAN on two faces (a battery, a PC) is one device.
+        int devices = (int)lan.ports().stream().map(port -> port.device()).filter(d -> !(d instanceof RouterBlockEntity)).distinct().count();
         Optional<Ipv4Subnet> subnet = device instanceof RouterBlockEntity router ? router.subnet(face)
                 : lan.gateways().size() == 1 ? Optional.of(lan.gateways().getFirst().subnet()) : Optional.empty();
         return new LanSummary(true, subnet, devices);

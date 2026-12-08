@@ -46,11 +46,16 @@ public final class Diagnostics {
         var names = LanNames.table(network);
         // A battery cabled to this LAN on two faces is one battery: one row, counted once.
         var batteriesSeen = new java.util.HashSet<BatteryBlockEntity>();
-        var batteryPercents = new ArrayList<Integer>();
+        int batteries = 0;
+        long batteryStored = 0, batteryCapacity = 0;
         for (var port : network.ports()) {
             var device = port.device();
             if (device instanceof BatteryBlockEntity battery && !batteriesSeen.add(battery)) continue;
-            if (device instanceof BatteryBlockEntity battery) batteryPercents.add(battery.core().percent());
+            if (device instanceof BatteryBlockEntity battery) {
+                batteries++;
+                batteryStored += battery.core().stored();
+                batteryCapacity += battery.core().capacity();
+            }
             var address = network.addressOf(port);
             List<Optional<Service>> services = List.of();
             List<DhcpScope> scopes = List.of();
@@ -86,10 +91,26 @@ public final class Diagnostics {
         problems.addAll(LanDiagnosis.problems(nics,
                 gateways.stream().map(gateway -> new LanDiagnosis.Router(gateway.subnet(), gateway.forwards())).toList(), network.fiber()));
         var kept = problems.size() > LanReport.MAX_PROBLEMS ? problems.subList(0, LanReport.MAX_PROBLEMS) : problems;
-        int shown = Math.min(nodes.size(), LanReport.MAX_NODES);
+        var listed = listed(nodes, LanReport.MAX_NODES);
         // The batteries' charge over the whole LAN: the list it sends may stop before them.
-        return new LanReport(network.cables(), gateways, nodes.subList(0, shown), nodes.size() - shown, kept, network.fiber(),
-                batteryPercents.size(), PowerDiagnosis.averagePercent(batteryPercents.stream().mapToInt(Integer::intValue).toArray()));
+        return new LanReport(network.cables(), gateways, listed, nodes.size() - listed.size(), kept, network.fiber(),
+                batteries, PowerDiagnosis.chargePercent(batteryStored, batteryCapacity));
+    }
+
+    /**
+     * The first {@code most} of {@code nodes} (sorted), but always with the routers: the LAN's power line on the
+     * tester is its router's, and a router whose address sorts late must not fall off the list of a large LAN.
+     */
+    static List<LanReport.Node> listed(List<LanReport.Node> nodes, int most) {
+        if (nodes.size() <= most) return nodes;
+        var routers = nodes.stream().filter(node -> node.power().filter(LanReport.NodePower::router).isPresent()).limit(most).toList();
+        var listed = new ArrayList<>(routers);
+        for (var node : nodes) {
+            if (listed.size() >= most) break;
+            if (!routers.contains(node)) listed.add(node);
+        }
+        listed.sort(NODE_ORDER);
+        return listed;
     }
 
     /** What the tester tells about a router's, generator's or battery's power; other devices have nothing of their own to tell. */
