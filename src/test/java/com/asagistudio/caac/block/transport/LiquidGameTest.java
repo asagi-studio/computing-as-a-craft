@@ -181,6 +181,20 @@ public final class LiquidGameTest {
                 test.absolutePos(new BlockPos(2, 1, 3)), net.minecraft.core.Direction.UP);
         test.assertTrue(taken.getAmount() == 1_000 && exporter.bufferAmount() == 2_000,
                 "One bucket comes out: " + taken.getAmount() + ", the buffer keeps " + exporter.bufferAmount());
+
+        // A player's click on the exporter with an empty tank: the tank draws a bucket, and the exporter's screen stays shut.
+        var player = bench.player;
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(ModItems.LIQUID_TANK.get()));
+        var at = test.absolutePos(new BlockPos(2, 1, 3));
+        player.setPos(at.getCenter());
+        var hit = new net.minecraft.world.phys.BlockHitResult(at.getCenter(), net.minecraft.core.Direction.UP, at, false);
+        player.gameMode.useItemOn(player, test.getLevel(), player.getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND),
+                net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+        var held = com.asagistudio.caac.item.liquid.SimpleLiquidTank.content(player.getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND));
+        test.assertTrue(held.getAmount() == 1_000 && exporter.bufferAmount() == 1_000,
+                "The click draws one bucket: tank " + held.getAmount() + ", buffer " + exporter.bufferAmount());
+        test.assertTrue(player.containerMenu == player.inventoryMenu, "The exporter's screen does not open: " + player.containerMenu);
         test.succeed();
     }
 

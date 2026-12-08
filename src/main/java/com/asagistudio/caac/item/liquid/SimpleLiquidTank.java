@@ -62,6 +62,29 @@ public final class SimpleLiquidTank extends Item {
     }
 
     /**
+     * Clicked on a block with a liquid tank of its own (a liquid exporter, another mod's tank), the tank draws one
+     * bucket from it before the block has its say, so a block that opens a screen on a click does not open it. A block
+     * with nothing to give, and a sneaking click (which places), go on as usual.
+     */
+    @Override public InteractionResult onItemUseFirst(ItemStack stack, net.minecraft.world.item.context.UseOnContext context) {
+        var player = context.getPlayer();
+        var level = context.getLevel();
+        if (player == null || player.isSecondaryUseActive()) return InteractionResult.PASS;
+        var block = level.getCapability(Capabilities.Fluid.BLOCK, context.getClickedPos(), context.getClickedFace());
+        if (block == null || !holds(block)) return InteractionResult.PASS;
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
+        var tank = ItemAccess.forPlayerInteraction(player, context.getHand()).getCapability(Capabilities.Fluid.ITEM);
+        if (tank == null) return InteractionResult.PASS;
+        var moved = fromBlock(block, tank, player, level, context.getClickedPos());
+        // Nothing fits (the tank is full, or holds another liquid): the click is still the tank's, and does nothing.
+        return moved.isEmpty() ? InteractionResult.FAIL : InteractionResult.SUCCESS;
+    }
+    private static boolean holds(ResourceHandler<FluidResource> block) {
+        for (int i = 0; i < block.size(); i++) if (!block.getResource(i).isEmpty() && block.getAmountAsLong(i) > 0) return true;
+        return false;
+    }
+
+    /**
      * Takes one bucket: from a liquid's source, or else out of the block's liquid handler (a cauldron, another mod's
      * tank), never more than {@link LiquidUnits#SEND_MB} mB however much the block holds.
      */
@@ -69,7 +92,11 @@ public final class SimpleLiquidTank extends Item {
         var source = FluidUtil.tryPickupFluid(tank, player, level, pos, (TransactionContext) null);
         if (!source.isEmpty()) return source;
         var block = level.getCapability(Capabilities.Fluid.BLOCK, pos, side);
-        if (block == null) return FluidStack.EMPTY;
+        return block == null ? FluidStack.EMPTY : fromBlock(block, tank, player, level, pos);
+    }
+    /** Moves one bucket, at most, out of a block's liquid tank into the hand-held tank. */
+    private static FluidStack fromBlock(ResourceHandler<FluidResource> block, ResourceHandler<FluidResource> tank, Player player,
+                                        Level level, BlockPos pos) {
         ResourceStack<FluidResource> moved;
         try (var tx = Transaction.openRoot()) {
             moved = ResourceHandlerUtil.moveFirst(block, tank, liquid -> true, LiquidUnits.SEND_MB, tx);

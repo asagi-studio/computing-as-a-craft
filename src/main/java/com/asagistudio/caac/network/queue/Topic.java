@@ -29,6 +29,8 @@ public final class Topic<K> {
     /** How many units of each kind wait, kept up as runs come and go, so a consumer need not count the runs. */
     private final Map<K, Long> totals = new HashMap<>();
     private long size;
+    /** How many runs it has read, all told: for tests that a send reads only what it needs, not the whole topic. */
+    private long runsRead;
 
     /** A topic where every unit weighs 1: {@code capacity} events. */
     public Topic(int capacity) { this(capacity, key -> 1); }
@@ -64,12 +66,14 @@ public final class Topic<K> {
     /** Each kind once, in the order of its oldest event. It reads the runs only until it has met every kind. */
     public List<K> kinds() {
         var kinds = new LinkedHashSet<K>();
-        for (int i = 0; i < runs.size() && kinds.size() < totals.size(); i++) kinds.add(runs.get(i).key());
+        for (int i = 0; i < runs.size() && kinds.size() < totals.size(); i++, runsRead++) kinds.add(runs.get(i).key());
         return List.copyOf(kinds);
     }
 
     /** How many units of {@code key} wait. */
     public int count(K key) { return (int) Math.min(Integer.MAX_VALUE, totals.getOrDefault(key, 0L)); }
+    /** How many runs it has read so far, all told. */
+    long runsRead() { return runsRead; }
     /** How many units of each kind wait, without reading the runs. */
     public Map<K, Long> totals() { return Collections.unmodifiableMap(totals); }
 
@@ -79,14 +83,14 @@ public final class Topic<K> {
     public int take(K key, int most) {
         if (most <= 0) return 0;
         int first = 0;
-        while (first < runs.size() && !runs.get(first).key().equals(key)) first++;
+        while (first < runs.size() && !runs.get(first).key().equals(key)) { first++; runsRead++; }
         if (first == runs.size()) return 0;
         // One pass from the first run of the kind to where the taking ends: runs taken whole drop out, and the runs
         // that come together where they were join. The rest of the list moves up once, in one block. Removing the runs
         // one by one would shift the rest of the list each time, and a topic of many short runs (a little water, a
         // little lava, again and again) would stall the server.
         int taken = 0, write = first, read = first;
-        for (; read < runs.size() && taken < most; read++) {
+        for (; read < runs.size() && taken < most; read++, runsRead++) {
             var run = runs.get(read);
             if (run.key().equals(key)) {
                 int part = Math.min(run.count(), most - taken);

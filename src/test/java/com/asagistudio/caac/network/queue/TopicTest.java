@@ -93,8 +93,11 @@ public final class TopicTest {
         assertEquals(0, topic.take("lava", 0));
     }
 
-    /** A little water, a little lava, two million times: taking 1,000 mB of water is one pass, not a shift per run. */
-    @Test(timeout = 5_000)
+    /**
+     * A little water, a little lava, a million times each: taking 1,000 mB of water reads only the runs up to where it
+     * stops (about 2,000), not the whole topic, and does not shift the rest once per run.
+     */
+    @Test
     public void manyShortRunsTakeOnePass() {
         int pairs = 1_000_000;
         var topic = new Topic<String>(Long.MAX_VALUE, key -> 1);
@@ -102,7 +105,12 @@ public final class TopicTest {
             topic.offer("water");
             topic.offer("lava");
         }
-        for (int send = 0; send < 20; send++) assertEquals(1_000, topic.take("water", 1_000));
+        for (int send = 0; send < 20; send++) {
+            long before = topic.runsRead();
+            assertEquals(1_000, topic.take("water", 1_000));
+            long read = topic.runsRead() - before;
+            assertTrue("one take reads " + read + " runs", read <= 2_002);
+        }
         assertEquals(pairs - 20_000, topic.count("water"));
         // The first 20,000 lava units now stand together in one run, ahead of the water and lava that still alternate.
         assertEquals(new Topic.Run<>("lava", 20_000), topic.view().getFirst());
@@ -142,7 +150,7 @@ public final class TopicTest {
      * A full Simple CraftMQ of 1 mB runs, water and lava by turns: what a consumer does each send (its kinds, how much
      * of one waits, taking 1,000 mB, what no route names) does not read the whole topic.
      */
-    @Test(timeout = 20_000)
+    @Test
     public void aConsumerSendDoesNotReadTheWholeTopic() {
         long capacity = 6_912_000;
         var topic = new Topic<String>(capacity, key -> 1);
@@ -151,14 +159,16 @@ public final class TopicTest {
             topic.offer("lava");
         }
         var routes = List.of(java.util.Optional.of("water"));
-        long start = System.nanoTime();
+        long start = topic.runsRead();
         for (int send = 0; send < 50; send++) {
             assertEquals(java.util.Set.of("water", "lava"), java.util.Set.copyOf(topic.kinds()));
             assertEquals(capacity / 2 - send * 1_000L, topic.count("water"));
             assertEquals(1_000, topic.take("water", 1_000));
             assertEquals(capacity / 2, Dispatch.unrouted(topic, routes));
         }
-        long millis = (System.nanoTime() - start) / 1_000_000;
-        assertTrue("50 sends took " + millis + " ms", millis < 2_000);
+        // Counted, not timed: each send reads its kinds (two runs) and the runs up to where taking stops (about
+        // 2,000), never the 6.9 million of the whole topic, however slow the machine.
+        long read = topic.runsRead() - start;
+        assertTrue("50 sends read " + read + " runs", read <= 50 * 2_010L);
     }
 }
