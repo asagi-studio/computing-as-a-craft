@@ -53,6 +53,7 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_swap_saved_at_once"), com.asagistudio.caac.block.machine.MachineReviewGameTest::swapSavedAtOnceStartsAgain);
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_unplugged_begins_nothing"), com.asagistudio.caac.block.machine.MachineReviewGameTest::unpluggedBeginsNothing);
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_hidden_port_no_drag"), com.asagistudio.caac.block.machine.MachineReviewGameTest::hiddenPortTakesNoDrag);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_leftover_silicon"), com.asagistudio.caac.block.machine.MachineReviewGameTest::leftoverSiliconTakesChips);
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_client_slot_rules"), com.asagistudio.caac.menu.MachineMenuGameTest::clientSlotsKnowTheRules);
             registry.register(Identifier.fromNamespaceAndPath("caac", "chip_exposure_masks"), com.asagistudio.caac.block.machine.ChipGameTest::exposureTakesWhatItsMaskAsks);
             registry.register(Identifier.fromNamespaceAndPath("caac", "chip_crystallizer_wafers"), com.asagistudio.caac.block.machine.ChipGameTest::crystallizerGrowsWafers);

@@ -82,7 +82,7 @@ public final class ChipLineAcceptance {
                         "Four silicon and two wire reach the storage as two I/O chips"))
                 .thenExecute(() -> {
                     test.assertTrue(siliconChest.isEmpty() && wireChest.isEmpty(), "Both chests are empty");
-                    test.assertTrue(crystallizer.input(0, 0).isEmpty() && exposure.input(0, 0).isEmpty() && exposure.input(0, 1).isEmpty(),
+                    test.assertTrue(crystallizer.input(0, 0).isEmpty() && crystallizer.input(0, 1).isEmpty() && exposure.input(0, 0).isEmpty() && exposure.input(0, 1).isEmpty(),
                             "Nothing is left in the machines");
                     test.assertTrue(exposure.tool(0).is(ModItems.IO_MASK.get()), "The mask does not wear");
                 })

@@ -21,7 +21,8 @@ import net.minecraft.world.level.block.Blocks;
  * The machines at the edges the second review found: the cable beside a machine taken away, exposure yields that
  * fit one by one, a refused result that does not hold back the others, double-clicks on a tabbed screen, and a piece
  * saved and loaded; then from the third: shift-double-clicks on hidden ports, a swap saved at once, and an unplugged
- * machine beginning nothing; from the fourth, a drag into a hidden port.
+ * machine beginning nothing; from the fourth, a drag into a hidden port;
+ * from the fifth, leftover silicon that keeps no chip out.
  */
 public final class MachineReviewGameTest {
     private MachineReviewGameTest() {}
@@ -71,7 +72,7 @@ public final class MachineReviewGameTest {
         exposure.setItem(layout.output(0, 1), new ItemStack(ModItems.DEFECTIVE_CHIP.get()));
         exposure.setTarget(bench.player, 0, Destination.parse("192.168.1.43").destination(), 0);
         test.startSequence()
-                .thenWaitUntil(() -> test.assertTrue(crystallizer.input(0, 0).is(ModItems.DEFECTIVE_CHIP.get()), "The defective chip goes on"))
+                .thenWaitUntil(() -> test.assertTrue(crystallizer.input(0, 1).is(ModItems.DEFECTIVE_CHIP.get()), "The defective chip goes on"))
                 .thenExecute(() -> test.assertTrue(exposure.getItem(layout.output(0, 0)).is(ModItems.LOGIC_CHIP.get()), "The good chip stays"))
                 .thenSucceed();
     }
@@ -202,5 +203,22 @@ public final class MachineReviewGameTest {
         test.assertTrue(menu.clickMenuButton(player, 2) && wafer.mayPlace(stack), "Shown, port 2 takes a wafer");
         test.assertTrue(menu.clickMenuButton(player, 0) && !wafer.mayPlace(stack), "Hidden, it takes none");
         test.succeed();
+    }
+
+    /** One silicon left short of a wafer: a defective chip sent back still goes in, and melts into silicon. */
+    public static void leftoverSiliconTakesChips(GameTestHelper test) {
+        var bench = new TransportBench(test, 3);
+        TestPower.keepCharged(test, bench.router);
+        var crystallizer = MachineGameTest.machine(bench, ModBlocks.CRYSTALLIZER.get(), CrystallizerBlockEntity.class, 1, "192.168.1.43");
+        var layout = crystallizer.layout();
+        crystallizer.setItem(layout.input(0, 0), new ItemStack(ModItems.SILICON.get()));
+        var receiver = crystallizer.dataReceiver(0).orElseThrow();
+        var chip = new ItemStack(ModItems.DEFECTIVE_CHIP.get());
+        test.assertTrue(receiver.hasRoom(chip), "The chip has a slot of its own");
+        receiver.receive(chip);
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(MachineGameTest.count(crystallizer, ModItems.SILICON.get()) == 3, "The chip melts into two silicon"))
+                .thenExecute(() -> test.assertTrue(crystallizer.input(0, 0).getCount() == 1, "The leftover silicon waits for more"))
+                .thenSucceed();
     }
 }

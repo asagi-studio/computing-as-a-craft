@@ -317,7 +317,8 @@ public final class ScreenTextTest {
     public void machineScreenFits() {
         var press = new com.asagistudio.caac.block.machine.MachineBlockEntity.Layout(2, 1, 1, 1);
         var crusher = new com.asagistudio.caac.block.machine.MachineBlockEntity.Layout(1, 0, 1, 1);
-        for (var layout : List.of(press, crusher)) {
+        var crystallizer = new com.asagistudio.caac.block.machine.MachineBlockEntity.Layout(1, 0, 2, 2);
+        for (var layout : List.of(press, crusher, crystallizer)) {
             // Tool, materials, the arrow and the results along one row, the state after them.
             int arrowX = com.asagistudio.caac.menu.MachineMenu.arrowX(layout);
             assertTrue(com.asagistudio.caac.menu.MachineMenu.inputX(layout, layout.inputs() - 1) + 18 <= arrowX);
