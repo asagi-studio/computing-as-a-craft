@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "caac:block/terminal_interface"
+    "model": "caac:item/terminal_interface"
   }
 }

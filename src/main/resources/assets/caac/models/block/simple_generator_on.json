@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/orientable",
   "textures": {
-    "top": "caac:block/case",
+    "top": "caac:block/case_top",
     "side": "caac:block/case",
     "front": "caac:block/simple_generator_front_on"
   }

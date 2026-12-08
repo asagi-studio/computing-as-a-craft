@@ -30,10 +30,24 @@
           "texture": "#wire"
         },
         "up": {
-          "texture": "#wire"
+          "texture": "#wire",
+          "uv": [
+            0,
+            6,
+            6,
+            10
+          ],
+          "rotation": 90
         },
         "down": {
-          "texture": "#wire"
+          "texture": "#wire",
+          "uv": [
+            0,
+            6,
+            6,
+            10
+          ],
+          "rotation": 90
         }
       }
     }

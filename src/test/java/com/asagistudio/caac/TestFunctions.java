@@ -30,6 +30,7 @@ public final class TestFunctions {
     public static void register(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, registry -> {
             registry.register(Identifier.fromNamespaceAndPath("caac", "terminal_storage"), StorageGameTest::run);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "device_front_faces_player"), com.asagistudio.caac.block.FacingGameTest::frontFacesThePlayer);
             registry.register(Identifier.fromNamespaceAndPath("caac", "router_lans"), RouterGameTest::run);
             registry.register(Identifier.fromNamespaceAndPath("caac", "routed_storage_workflow"), RoutedStorageAcceptance::run);
             registry.register(Identifier.fromNamespaceAndPath("caac", "dhcp_leases"), DhcpGameTest::run);
