@@ -389,5 +389,12 @@
   "caac.liquid_storage.contents": "液体",
   "caac.liquid_storage.total": "%s / %s B",
   "caac.liquid_storage.amount": "%s / %s mB",
-  "caac.battery.item_stored": "蓄電：%s / %s FE"
+  "caac.battery.item_stored": "蓄電：%s / %s FE",
+  "item.caac.forge_hammer": "工作ハンマー",
+  "item.caac.wire_cutter": "ワイヤーカッター",
+  "item.caac.iron_plate": "鉄板",
+  "item.caac.copper_plate": "銅板",
+  "item.caac.copper_wire": "銅線",
+  "item.caac.simple_circuit_board": "シンプル回路基板",
+  "item.caac.blank_card": "空のアプリケーションカード"
 }

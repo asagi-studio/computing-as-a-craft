@@ -1,14 +1,14 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    "III",
-    "RCR",
-    "III"
+    "PPP",
+    "BLB",
+    "PPP"
   ],
   "key": {
-    "I": "minecraft:iron_ingot",
-    "R": "minecraft:repeater",
-    "C": "caac:lan_cable"
+    "P": "#c:plates/iron",
+    "B": "caac:simple_circuit_board",
+    "L": "caac:lan_cable"
   },
   "result": {
     "id": "caac:simple_router",

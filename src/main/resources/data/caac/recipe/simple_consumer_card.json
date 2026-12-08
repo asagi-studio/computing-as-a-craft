@@ -1,14 +1,9 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "pattern": [
-    "IX",
-    "RI"
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "caac:blank_card",
+    "minecraft:dropper"
   ],
-  "key": {
-    "I": "minecraft:iron_nugget",
-    "X": "minecraft:dropper",
-    "R": "minecraft:redstone"
-  },
   "result": {
     "id": "caac:simple_consumer_card",
     "count": 1

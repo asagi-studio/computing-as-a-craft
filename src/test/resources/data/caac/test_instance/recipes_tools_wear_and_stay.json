@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:recipes_tools_wear_and_stay",
+  "max_ticks": 100,
+  "structure": "minecraft:empty"
+}

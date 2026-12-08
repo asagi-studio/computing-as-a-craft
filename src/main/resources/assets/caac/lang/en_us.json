@@ -389,5 +389,12 @@
   "caac.liquid_storage.contents": "Liquids",
   "caac.liquid_storage.total": "%s / %s B",
   "caac.liquid_storage.amount": "%s / %s mB",
-  "caac.battery.item_stored": "Stored: %s / %s FE"
+  "caac.battery.item_stored": "Stored: %s / %s FE",
+  "item.caac.forge_hammer": "Forge Hammer",
+  "item.caac.wire_cutter": "Wire Cutter",
+  "item.caac.iron_plate": "Iron Plate",
+  "item.caac.copper_plate": "Copper Plate",
+  "item.caac.copper_wire": "Copper Wire",
+  "item.caac.simple_circuit_board": "Simple Circuit Board",
+  "item.caac.blank_card": "Blank Application Card"
 }

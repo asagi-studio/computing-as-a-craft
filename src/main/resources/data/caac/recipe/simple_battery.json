@@ -1,15 +1,15 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    "IRI",
-    "RBR",
-    "ICI"
+    "PRP",
+    "RXR",
+    "PLP"
   ],
   "key": {
-    "I": "minecraft:iron_ingot",
+    "P": "#c:plates/iron",
     "R": "minecraft:redstone",
-    "B": "minecraft:redstone_block",
-    "C": "caac:lan_cable"
+    "X": "minecraft:redstone_block",
+    "L": "caac:lan_cable"
   },
   "result": {
     "id": "caac:simple_battery",

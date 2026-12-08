@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:recipes_share_no_layout",
+  "max_ticks": 100,
+  "structure": "minecraft:empty"
+}

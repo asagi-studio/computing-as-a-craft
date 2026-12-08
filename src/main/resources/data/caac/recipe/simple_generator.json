@@ -1,15 +1,16 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    "III",
-    "RFR",
-    "ICI"
+    "PPP",
+    "BFR",
+    "PLP"
   ],
   "key": {
-    "I": "minecraft:iron_ingot",
-    "R": "minecraft:redstone",
+    "P": "#c:plates/iron",
+    "B": "caac:simple_circuit_board",
     "F": "minecraft:furnace",
-    "C": "caac:lan_cable"
+    "R": "minecraft:redstone",
+    "L": "caac:lan_cable"
   },
   "result": {
     "id": "caac:simple_generator",

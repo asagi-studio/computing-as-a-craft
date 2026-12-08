@@ -1,6 +1,16 @@
 {
   "type": "minecraft:crafting_shaped",
-  "pattern": ["I I", " CI", "C  "],
-  "key": {"I": "minecraft:iron_ingot", "C": "minecraft:copper_ingot"},
-  "result": {"id": "caac:wiring_wrench"}
+  "pattern": [
+    "P P",
+    " CP",
+    "C  "
+  ],
+  "key": {
+    "P": "#c:plates/iron",
+    "C": "#c:plates/copper"
+  },
+  "result": {
+    "id": "caac:wiring_wrench",
+    "count": 1
+  }
 }

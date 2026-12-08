@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "P P",
+    " I ",
+    "S S"
+  ],
+  "key": {
+    "P": "#c:plates/iron",
+    "I": "minecraft:iron_ingot",
+    "S": "minecraft:stick"
+  },
+  "result": {
+    "id": "caac:wire_cutter",
+    "count": 1
+  }
+}

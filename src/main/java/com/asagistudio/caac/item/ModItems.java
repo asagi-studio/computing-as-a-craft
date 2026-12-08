@@ -48,6 +48,16 @@ public final class ModItems {
     public static final Supplier<DataComponentType<SimpleFluidContent>> LIQUID = COMPONENTS.register("liquid",
             () -> DataComponentType.<SimpleFluidContent>builder().persistent(SimpleFluidContent.CODEC).networkSynchronized(SimpleFluidContent.STREAM_CODEC).build());
     public static final DeferredItem<SimpleLiquidTank> LIQUID_TANK = ITEMS.registerItem("simple_liquid_tank", SimpleLiquidTank::new, p -> p.stacksTo(1));
+    /** Simple materials: the tools that make plates and wire, the plates and wire, the circuit board, the blank card. */
+    public static final DeferredItem<com.asagistudio.caac.item.material.CraftingTool> FORGE_HAMMER = ITEMS.registerItem("forge_hammer",
+            com.asagistudio.caac.item.material.CraftingTool::new, p -> p.durability(128));
+    public static final DeferredItem<com.asagistudio.caac.item.material.CraftingTool> WIRE_CUTTER = ITEMS.registerItem("wire_cutter",
+            com.asagistudio.caac.item.material.CraftingTool::new, p -> p.durability(128));
+    public static final DeferredItem<net.minecraft.world.item.Item> IRON_PLATE = ITEMS.registerSimpleItem("iron_plate");
+    public static final DeferredItem<net.minecraft.world.item.Item> COPPER_PLATE = ITEMS.registerSimpleItem("copper_plate");
+    public static final DeferredItem<net.minecraft.world.item.Item> COPPER_WIRE = ITEMS.registerSimpleItem("copper_wire");
+    public static final DeferredItem<net.minecraft.world.item.Item> SIMPLE_CIRCUIT_BOARD = ITEMS.registerSimpleItem("simple_circuit_board");
+    public static final DeferredItem<net.minecraft.world.item.Item> BLANK_CARD = ITEMS.registerSimpleItem("blank_card");
     public static final DeferredItem<LiquidSample> LIQUID_SAMPLE = ITEMS.registerItem("liquid_sample", LiquidSample::new, p -> p.stacksTo(1));
 
     public static void register(IEventBus bus) {
@@ -93,6 +103,17 @@ public final class ModItems {
             event.accept(LIQUID_TANK.get());
             event.accept(WRENCH.get());
             event.accept(TESTER.get());
+        }
+        if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
+            event.accept(IRON_PLATE.get());
+            event.accept(COPPER_PLATE.get());
+            event.accept(COPPER_WIRE.get());
+            event.accept(SIMPLE_CIRCUIT_BOARD.get());
+            event.accept(BLANK_CARD.get());
+        }
+        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+            event.accept(FORGE_HAMMER.get());
+            event.accept(WIRE_CUTTER.get());
         }
     }
 }

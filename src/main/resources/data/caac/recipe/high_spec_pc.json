@@ -1,13 +1,14 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    "III",
-    "RCR",
-    "III"
+    "PGP",
+    "BCB",
+    "PGP"
   ],
   "key": {
-    "I": "minecraft:iron_ingot",
-    "R": "minecraft:comparator",
+    "P": "#c:plates/iron",
+    "G": "minecraft:gold_ingot",
+    "B": "caac:simple_circuit_board",
     "C": "caac:pc"
   },
   "result": {
