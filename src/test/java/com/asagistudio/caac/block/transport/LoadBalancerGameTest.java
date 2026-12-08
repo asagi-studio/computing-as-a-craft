@@ -136,12 +136,12 @@ public final class LoadBalancerGameTest {
                         "The consumer waits: " + line.pc().consumer(1).status()))
                 .thenIdle(40)
                 .thenExecute(() -> {
-                    test.assertTrue(line.pc().queue(0).topic().size() == 5, "The events stay in the CraftMQ: " + line.pc().queue(0).topic().size());
+                    test.assertTrue(line.pc().queue(0).lagUnits() == 5, "The events stay in the CraftMQ: " + line.pc().queue(0).lagUnits());
                     test.assertTrue(line.exporters().stream().allMatch(e -> e.dropped() == 0), "Nothing drops");
                     line.chests().get(5).clearContent();
                     line.exporters().get(5).buffer().clearContent();
                 })
-                .thenWaitUntil(() -> test.assertTrue(line.pc().queue(0).topic().isEmpty(), "With room at one, all go there: " + line.pc().queue(0).topic().size() + " " + line.pc().consumer(1).status() + " " + line.exporters().get(5).buffer().getItem(0) + " " + line.pc().loadBalancer(2).state(5)))
+                .thenWaitUntil(() -> test.assertTrue(line.pc().queue(0).topic().isEmpty(), "With room at one, all go there: " + line.pc().queue(0).lagUnits() + " " + line.pc().consumer(1).status() + " " + line.exporters().get(5).buffer().getItem(0) + " " + line.pc().loadBalancer(2).state(5)))
                 .thenExecute(() -> test.assertTrue(line.exporters().get(5).dropped() == 0, "Still nothing drops"))
                 .thenSucceed();
     }
@@ -227,7 +227,7 @@ public final class LoadBalancerGameTest {
                 .thenWaitUntil(() -> test.assertTrue(count(a.storage(2), Items.COAL) == 12, "All twelve come out"))
                 .thenIdle(20)
                 .thenExecute(() -> {
-                    test.assertTrue(c.queue(0).topic().size() == 1, "The CraftMQ row is not taken from");
+                    test.assertTrue(c.queue(0).lagUnits() == 1, "The CraftMQ row is not taken from");
                     test.assertTrue(a.transporter(1).status() == TransferStatus.IDLE, "All empty: nothing to send, " + a.transporter(1).status());
                 })
                 .thenSucceed();
@@ -292,7 +292,7 @@ public final class LoadBalancerGameTest {
                 .thenIdle(20)
                 .thenExecute(() -> {
                     test.assertTrue(count(a.storage(1), Items.COAL) == 2, "Two in the storage");
-                    test.assertTrue(a.queue(2).topic().size() == 2, "Two in the CraftMQ");
+                    test.assertTrue(a.queue(2).lagUnits() == 2, "Two in the CraftMQ");
                     test.assertTrue(count(exportChest, Items.COAL) + count(exporter.buffer(), Items.COAL) == 2, "Two through the exporter");
                     test.assertTrue(lb.sent(5) == 2, "Two in the generator");
                     test.assertTrue(lb.sent(1) == 0 && lb.sent(3) == 0 && rowImporter.buffer().isEmpty(), "None to DHCP or the importer");

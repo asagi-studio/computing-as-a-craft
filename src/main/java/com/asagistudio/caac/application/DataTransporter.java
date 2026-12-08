@@ -1,21 +1,26 @@
 package com.asagistudio.caac.application;
 
 import com.asagistudio.caac.block.computer.pc.PcBlockEntity;
+import com.asagistudio.caac.item.liquid.LiquidSample;
 import com.asagistudio.caac.network.balance.Answer;
 import com.asagistudio.caac.network.balance.BalancedTransfer;
 import com.asagistudio.caac.network.balance.Request;
 import com.asagistudio.caac.network.service.Service;
-import com.asagistudio.caac.network.transfer.ItemReceiver;
+import com.asagistudio.caac.network.transfer.DataReceiver;
+import com.asagistudio.caac.network.transfer.Datum;
 import com.asagistudio.caac.network.transfer.Endpoint;
 import com.asagistudio.caac.network.transfer.FilterMode;
 import com.asagistudio.caac.network.transfer.ItemTransfer;
+import com.asagistudio.caac.network.transfer.LiquidUnits;
 import com.asagistudio.caac.network.transfer.Pacer;
 import com.asagistudio.caac.network.transfer.TransferRule;
 import com.asagistudio.caac.network.transfer.TransferSettings;
 import com.asagistudio.caac.network.transfer.TransferSpeed;
 import com.asagistudio.caac.network.transfer.TransferStatus;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.level.storage.ValueInput;
@@ -23,12 +28,13 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 
 /**
- * A Simple Data Transporter on one PC port: takes items out of a Simple Storage at "From" and sends them to "To" (a
- * Simple Storage, a Simple CraftMQ, a Simple Item Exporter or a Simple Load Balancer), one at a time at its speed. "From"
- * may be a load balancer too: it then takes from the storages behind it in turn, one item each time. The filter lets through only
- * the kinds it shows, or everything while it is empty. When the destination keeps data and has no room, nothing is
- * taken; an exporter is sent to without asking, and drops what it cannot hold. Its settings stay in the PC when the
- * card is taken out.
+ * A Simple Data Transporter on one PC port: takes data out of a Simple Storage or a Simple Liquid Storage at "From"
+ * and sends it to "To" (a storage, a Simple CraftMQ, an exporter or a Simple Load Balancer), one send at a time at its
+ * speed: one item, or up to {@link LiquidUnits#SEND_MB} mB of liquid. "From" may be a load balancer too: it then takes
+ * from the storages behind it in turn. The filter's slots name items and liquids alike. It takes out only what the
+ * destination has room for (an Item Exporter is sent items without asking, and drops what it cannot hold); a
+ * destination that takes no such data (liquid to a Simple Storage) leaves it where it is. Its settings stay in the
+ * PC when the card is taken out.
  */
 public final class DataTransporter {
     private Endpoint from = Endpoint.NONE, to = Endpoint.NONE;
@@ -59,6 +65,13 @@ public final class DataTransporter {
     /** Whether the settings are all as a new card starts. */
     public boolean blank() { return !from.set() && !to.set() && speed == TransferSpeed.SIMPLE_MAX && filterMode == FilterMode.ALL && filter.isEmpty(); }
 
+    /** The kinds the filter names: items, and liquids from the samples. */
+    private List<Datum> kinds() {
+        var kinds = new ArrayList<Datum>();
+        for (var stack : filter.getItems()) LiquidSample.datum(stack).ifPresent(kinds::add);
+        return kinds;
+    }
+
     public void tick(PcBlockEntity pc, boolean powered) {
         if (!powered) { status(TransferStatus.NO_POWER, null); return; }
         if (!speed.moves()) { status(TransferStatus.STOPPED, null); return; }
@@ -67,40 +80,65 @@ public final class DataTransporter {
         if (!from.set() || !to.set()) { status(TransferStatus.NO_TARGET, null); return; }
         var source = ItemTransfer.find(pc, from);
         if (!source.ok()) { status(source.status(), null); return; }
-        // From a Simple Storage, or a load balancer that takes it from the storages behind it in turn.
-        if (!(source.host() instanceof PcBlockEntity sourcePc)
-                || source.service() != Service.STORAGE && source.service() != Service.BALANCER) {
+        // From a Simple (Liquid) Storage, or a load balancer that takes it from the storages behind it in turn.
+        if (!(source.host() instanceof PcBlockEntity sourcePc) || source.service() != Service.STORAGE
+                && source.service() != Service.LIQUID_STORAGE && source.service() != Service.BALANCER) {
             status(TransferStatus.NOT_STORAGE, source.service());
             return;
         }
         var target = ItemTransfer.target(pc, to);
         if (target.problem() != null) { status(target.problem(), target.service()); return; }
-        var kinds = new ArrayList<ItemResource>();
-        for (var stack : filter.getItems()) if (!stack.isEmpty()) kinds.add(ItemResource.of(stack));
+        var kinds = kinds();
         var receiver = target.receiver();
-        var answer = source.service() == Service.STORAGE
-                ? takeOne(sourcePc.storage(from.port()), kinds, receiver)
-                : BalancedTransfer.serve(sourcePc, from.port(), sourcePc.loadBalancer(from.port()), Request.TAKE, true,
-                        leaf -> leaf.device() instanceof PcBlockEntity storagePc
-                                ? takeOne(storagePc.storage(leaf.port()), kinds, receiver) : Answer.refuse(TransferStatus.NOT_STORAGE));
+        var answer = source.service() == Service.BALANCER
+                ? BalancedTransfer.serve(sourcePc, from.port(), sourcePc.loadBalancer(from.port()), Request.TAKE, true,
+                        leaf -> leaf.device() instanceof PcBlockEntity storagePc ? takeFrom(storagePc, leaf.port(), leaf.service(), kinds, receiver)
+                                : Answer.refuse(TransferStatus.NOT_STORAGE))
+                : takeFrom(sourcePc, from.port(), source.service(), kinds, receiver);
         status(answer.done() ? TransferStatus.SENDING : answer.status(), target.service());
+    }
+    private Answer takeFrom(PcBlockEntity pc, int port, Service service, List<Datum> kinds, DataReceiver receiver) {
+        return service == Service.LIQUID_STORAGE ? takeLiquid(pc.liquids(port), kinds, receiver) : takeOne(pc.storage(port), kinds, receiver);
     }
     /**
      * Sends one item of {@code volume} that the filter lets through to {@code receiver}. Answers done, idle when the
-     * storage has nothing to send, or full when the receiver has no room for what it has.
+     * storage has nothing to send, or full (or "takes no items") when the receiver has no room for what it has.
      */
-    private Answer takeOne(net.minecraft.world.Container volume, java.util.List<ItemResource> kinds, ItemReceiver receiver) {
-        boolean waiting = false;
+    private Answer takeOne(Container volume, List<Datum> kinds, DataReceiver receiver) {
+        TransferStatus waiting = null;
         for (int slot = 0; slot < volume.getContainerSize(); slot++) {
             var stack = volume.getItem(slot);
-            if (stack.isEmpty() || !TransferRule.passes(filterMode, kinds, ItemResource.of(stack))) continue;
+            if (stack.isEmpty()) continue;
+            var kind = Datum.of(ItemResource.of(stack));
+            if (!TransferRule.passes(filterMode, kinds, kind)) continue;
             if (receiver.offer(stack.copyWithCount(1))) {
                 volume.removeItem(slot, 1);
                 return Answer.DONE;
             }
-            waiting = true;
+            if (waiting == null) waiting = receiver.refusal(kind);
         }
-        return waiting ? Answer.past(TransferStatus.FULL) : Answer.refuse(TransferStatus.IDLE);
+        return waiting != null ? Answer.past(waiting) : Answer.refuse(TransferStatus.IDLE);
+    }
+    /**
+     * Sends up to one send of the first liquid in {@code liquids} that the filter lets through, as much as
+     * {@code receiver} has room for; the rest stays in the storage.
+     */
+    private Answer takeLiquid(LiquidStorage liquids, List<Datum> kinds, DataReceiver receiver) {
+        TransferStatus waiting = null;
+        for (int slot = 0; slot < LiquidStorage.SLOTS; slot++) {
+            var liquid = liquids.liquid(slot);
+            if (liquid.isEmpty()) continue;
+            var kind = Datum.of(liquid);
+            if (!TransferRule.passes(filterMode, kinds, kind)) continue;
+            int room = receiver.room(kind, Math.min(LiquidUnits.SEND_MB, liquids.amount(slot)));
+            if (room > 0) {
+                int sent = receiver.offer(kind, room);
+                liquids.drain(slot, sent);
+                return Answer.DONE;
+            }
+            if (waiting == null) waiting = receiver.refusal(kind);
+        }
+        return waiting != null ? Answer.past(waiting) : Answer.refuse(TransferStatus.IDLE);
     }
     private void status(TransferStatus status, Service service) {
         this.status = status;

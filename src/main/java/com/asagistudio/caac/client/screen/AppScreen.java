@@ -134,6 +134,16 @@ abstract class AppScreen<M extends AppMenu> extends AbstractContainerScreen<M> {
         for (var slot : menu.slots) CaacGui.slot(g, leftPos + slot.x, topPos + slot.y);
     }
 
+    /** A liquid sample shows its liquid and the droplet instead of the sample item. */
+    @Override protected void renderSlotContents(GuiGraphicsExtractor g, net.minecraft.world.item.ItemStack stack,
+                                                net.minecraft.world.inventory.Slot slot, String count) {
+        if (!LiquidRender.sample(g, stack, slot.x, slot.y)) super.renderSlotContents(g, stack, slot, count);
+    }
+    @Override protected List<Component> getTooltipFromContainerItem(net.minecraft.world.item.ItemStack stack) {
+        return com.asagistudio.caac.item.liquid.LiquidSample.liquid(stack).isPresent()
+                ? LiquidRender.sampleTooltip(stack) : super.getTooltipFromContainerItem(stack);
+    }
+
     @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
         return CaacGui.typing(getFocused(), event) || super.keyPressed(event);
     }

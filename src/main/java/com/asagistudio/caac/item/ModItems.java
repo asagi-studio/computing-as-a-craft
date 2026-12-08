@@ -3,6 +3,9 @@ package com.asagistudio.caac.item;
 import com.asagistudio.caac.CaaC;
 import com.asagistudio.caac.item.tool.NetworkTester;
 import com.asagistudio.caac.item.tool.WiringWrench;
+import com.asagistudio.caac.item.liquid.LiquidSample;
+import com.asagistudio.caac.item.liquid.SimpleLiquidTank;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -39,6 +42,13 @@ public final class ModItems {
             p -> new SimpleApplicationCard(p, Service.CONSUMER), p -> p.stacksTo(1));
     public static final DeferredItem<SimpleApplicationCard> BALANCER_CARD = ITEMS.registerItem("simple_load_balancer_card",
             p -> new SimpleApplicationCard(p, Service.BALANCER), p -> p.stacksTo(1));
+    public static final DeferredItem<SimpleApplicationCard> LIQUID_STORAGE_CARD = ITEMS.registerItem("simple_liquid_storage_card",
+            p -> new SimpleApplicationCard(p, Service.LIQUID_STORAGE), p -> p.stacksTo(1));
+    /** The liquid a Simple Liquid Tank holds, or a filter's liquid sample names. */
+    public static final Supplier<DataComponentType<SimpleFluidContent>> LIQUID = COMPONENTS.register("liquid",
+            () -> DataComponentType.<SimpleFluidContent>builder().persistent(SimpleFluidContent.CODEC).networkSynchronized(SimpleFluidContent.STREAM_CODEC).build());
+    public static final DeferredItem<SimpleLiquidTank> LIQUID_TANK = ITEMS.registerItem("simple_liquid_tank", SimpleLiquidTank::new, p -> p.stacksTo(1));
+    public static final DeferredItem<LiquidSample> LIQUID_SAMPLE = ITEMS.registerItem("liquid_sample", LiquidSample::new, p -> p.stacksTo(1));
 
     public static void register(IEventBus bus) {
         ITEMS.registerSimpleBlockItem(ModBlocks.PC);
@@ -52,6 +62,8 @@ public final class ModItems {
         ITEMS.registerItem("simple_battery", p -> new com.asagistudio.caac.block.battery.BatteryItem(ModBlocks.BATTERY.get(), p), p -> p.useBlockDescriptionPrefix());
         ITEMS.registerSimpleBlockItem(ModBlocks.IMPORTER);
         ITEMS.registerSimpleBlockItem(ModBlocks.EXPORTER);
+        ITEMS.registerSimpleBlockItem(ModBlocks.LIQUID_IMPORTER);
+        ITEMS.registerSimpleBlockItem(ModBlocks.LIQUID_EXPORTER);
         COMPONENTS.register(bus);
         ITEMS.register(bus);
         bus.addListener(ModItems::creative);
@@ -69,12 +81,16 @@ public final class ModItems {
             event.accept(ModBlocks.TERMINAL.get());
             event.accept(ModBlocks.IMPORTER.get());
             event.accept(ModBlocks.EXPORTER.get());
+            event.accept(ModBlocks.LIQUID_IMPORTER.get());
+            event.accept(ModBlocks.LIQUID_EXPORTER.get());
             event.accept(CARD.get());
             event.accept(DHCP_CARD.get());
             event.accept(TRANSPORTER_CARD.get());
             event.accept(CRAFTMQ_CARD.get());
             event.accept(CONSUMER_CARD.get());
             event.accept(BALANCER_CARD.get());
+            event.accept(LIQUID_STORAGE_CARD.get());
+            event.accept(LIQUID_TANK.get());
             event.accept(WRENCH.get());
             event.accept(TESTER.get());
         }

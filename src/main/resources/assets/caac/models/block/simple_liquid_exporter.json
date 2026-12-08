@@ -1,0 +1,33 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "caac:block/case",
+    "case": "caac:block/case",
+    "face": "caac:block/simple_liquid_exporter_face"
+  },
+  "elements": [
+    {
+      "from": [2, 2, 14],
+      "to": [14, 14, 16],
+      "faces": {
+        "north": {"uv": [2, 2, 14, 14], "texture": "#case"},
+        "south": {"uv": [2, 2, 14, 14], "texture": "#case", "cullface": "south"},
+        "west": {"uv": [14, 2, 16, 14], "texture": "#case"},
+        "east": {"uv": [0, 2, 2, 14], "texture": "#case"},
+        "up": {"uv": [2, 14, 14, 16], "texture": "#case"},
+        "down": {"uv": [2, 0, 14, 2], "texture": "#case"}
+      }
+    },
+    {
+      "from": [4, 4, 10],
+      "to": [12, 12, 14],
+      "faces": {
+        "north": {"uv": [0, 0, 16, 16], "texture": "#face"},
+        "west": {"uv": [10, 4, 14, 12], "texture": "#case"},
+        "east": {"uv": [2, 4, 6, 12], "texture": "#case"},
+        "up": {"uv": [4, 10, 12, 14], "texture": "#case"},
+        "down": {"uv": [4, 2, 12, 6], "texture": "#case"}
+      }
+    }
+  ]
+}

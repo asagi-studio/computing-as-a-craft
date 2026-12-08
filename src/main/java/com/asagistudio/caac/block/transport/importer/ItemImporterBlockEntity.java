@@ -1,7 +1,7 @@
 package com.asagistudio.caac.block.transport.importer;
 
 import com.asagistudio.caac.block.ModBlocks;
-import com.asagistudio.caac.block.transport.TransportPlateEntity;
+import com.asagistudio.caac.block.transport.ItemPlateEntity;
 import com.asagistudio.caac.network.naming.Destination;
 import com.asagistudio.caac.network.transfer.Endpoint;
 import com.asagistudio.caac.network.transfer.ItemTransfer;
@@ -24,7 +24,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
  * that face offers (a furnace's output from below). When the destination cannot take the item, the item stays where
  * it is and the screen says why. It has no application port: a terminal cannot open it, but it answers ping.
  */
-public final class ItemImporterBlockEntity extends TransportPlateEntity {
+public final class ItemImporterBlockEntity extends ItemPlateEntity implements com.asagistudio.caac.block.transport.Importer {
     private Endpoint target = Endpoint.NONE;
 
     public ItemImporterBlockEntity(BlockPos pos, BlockState state) { super(ModBlocks.IMPORTER_ENTITY.get(), pos, state); }
@@ -33,13 +33,13 @@ public final class ItemImporterBlockEntity extends TransportPlateEntity {
     @Override public String savedTarget() { return target.text(); }
     @Override public int savedApplicationPort() { return target.port(); }
     /** Where the items go: an address or a name, and a port. */
-    public Endpoint target() { return target; }
+    @Override public Endpoint target() { return target; }
     /** An importer sends items on: it stands in front of a load balancer, never behind one. */
     @Override public boolean requester() { return true; }
     /** Items sent here (port 0) join the buffer while it has room, and go on like any other. */
-    @Override public Optional<com.asagistudio.caac.network.transfer.ItemReceiver> itemReceiver(int port) {
+    @Override public Optional<com.asagistudio.caac.network.transfer.DataReceiver> dataReceiver(int port) {
         if (port != 0) return Optional.empty();
-        return Optional.of(new com.asagistudio.caac.network.transfer.ItemReceiver() {
+        return Optional.of(new com.asagistudio.caac.network.transfer.DataReceiver() {
             @Override public boolean hasRoom(ItemStack item) { return buffer.canAddItem(item); }
             @Override public void receive(ItemStack item) { buffer.addItem(item); }
         });
@@ -49,7 +49,7 @@ public final class ItemImporterBlockEntity extends TransportPlateEntity {
         setTarget(player, new Destination.Address(destination), port);
     }
     /** Sets where the items go: an address, or a name looked up each time items move. */
-    public void setTarget(ServerPlayer player, Destination destination, int port) {
+    @Override public void setTarget(ServerPlayer player, Destination destination, int port) {
         if (port < 0) { message(player, "invalid_port"); return; }
         target = Endpoint.of(destination, port);
         setChanged();
@@ -67,6 +67,7 @@ public final class ItemImporterBlockEntity extends TransportPlateEntity {
         var receiver = to.receiver();
         // A device without applications (a generator, another importer) takes items on port 0 and names no service.
         var service = Optional.ofNullable(to.service());
+        if (!receiver.takesItems()) { status(TransferStatus.NO_ITEMS, service); return; }
         int slot = firstBufferSlot();
         if (slot >= 0) {
             var item = buffer.getItem(slot);

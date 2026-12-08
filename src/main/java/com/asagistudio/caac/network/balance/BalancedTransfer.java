@@ -4,10 +4,13 @@ import com.asagistudio.caac.block.NetworkDeviceEntity;
 import com.asagistudio.caac.network.service.Service;
 import com.asagistudio.caac.network.service.ServiceHost;
 import com.asagistudio.caac.network.transfer.Endpoint;
-import com.asagistudio.caac.network.transfer.ItemReceiver;
+import com.asagistudio.caac.network.transfer.DataReceiver;
 import com.asagistudio.caac.network.transfer.ItemTransfer;
 import com.asagistudio.caac.network.transfer.TransferStatus;
 import java.util.function.Function;
+import com.asagistudio.caac.network.transfer.Datum;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -26,7 +29,7 @@ public final class BalancedTransfer {
      * An application a request reached behind the balancers: the device, its port and what runs there ({@code null}
      * for a device without applications, such as a generator), and what takes items there for {@link Request#SEND}.
      */
-    public record Leaf(NetworkDeviceEntity device, int port, Service service, ItemReceiver receiver) {
+    public record Leaf(NetworkDeviceEntity device, int port, Service service, DataReceiver receiver) {
         // The same application, however its receiver was found: one request asks it once (Balancing remembers refusals).
         @Override public boolean equals(Object other) {
             return other instanceof Leaf leaf && leaf.device == device && leaf.port == port && leaf.service == service;
@@ -91,18 +94,42 @@ public final class BalancedTransfer {
      * item goes straight on, and when no row has room the sender keeps it. A row is asked whether it has room even
      * when it is an exporter, which never overflows through a balancer.
      */
-    public static ItemReceiver receiver(NetworkDeviceEntity device, int port, Balancer balancer) {
-        return new ItemReceiver() {
+    public static DataReceiver receiver(NetworkDeviceEntity device, int port, Balancer balancer) {
+        return new DataReceiver() {
             @Override public boolean hasRoom(ItemStack item) {
+                var kind = Datum.of(ItemResource.of(item));
                 return serve(device, port, balancer, Request.SEND, false,
-                        leaf -> leaf.receiver().hasRoom(item) ? Answer.DONE : Answer.refuse(TransferStatus.FULL)).done();
+                        leaf -> leaf.receiver().room(kind, 1) > 0 ? Answer.DONE : Answer.refuse(leaf.receiver().refusal(kind))).done();
             }
             @Override public void receive(ItemStack item) {
+                var kind = Datum.of(ItemResource.of(item));
                 serve(device, port, balancer, Request.SEND, true, leaf -> {
-                    if (!leaf.receiver().hasRoom(item)) return Answer.refuse(TransferStatus.FULL);
+                    if (leaf.receiver().room(kind, 1) <= 0) return Answer.refuse(leaf.receiver().refusal(kind));
                     leaf.receiver().receive(item.copyWithCount(1));
                     return Answer.DONE;
                 });
+            }
+            // Liquid goes to the row the next send would go to, as much as that row has room for.
+            @Override public boolean takesLiquids() { return true; }
+            @Override public int liquidRoom(FluidResource liquid, int most) {
+                var kind = Datum.of(liquid);
+                var room = new int[1];
+                serve(device, port, balancer, Request.SEND, false, leaf -> {
+                    room[0] = leaf.receiver().room(kind, most);
+                    return room[0] > 0 ? Answer.DONE : Answer.refuse(leaf.receiver().refusal(kind));
+                });
+                return room[0];
+            }
+            @Override public int receiveLiquid(FluidResource liquid, int most) {
+                var kind = Datum.of(liquid);
+                var sent = new int[1];
+                serve(device, port, balancer, Request.SEND, true, leaf -> {
+                    int room = leaf.receiver().room(kind, most);
+                    if (room <= 0) return Answer.refuse(leaf.receiver().refusal(kind));
+                    sent[0] = leaf.receiver().offer(kind, room);
+                    return Answer.DONE;
+                });
+                return sent[0];
             }
         };
     }

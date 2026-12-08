@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:liquid_buckets_and_tank_workflow",
+  "max_ticks": 400,
+  "structure": "minecraft:empty"
+}

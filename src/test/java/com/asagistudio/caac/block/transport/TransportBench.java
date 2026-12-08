@@ -70,6 +70,12 @@ public final class TransportBench {
     public ItemExporterBlockEntity exporter(int x, String ip, Block behind) {
         return plate(ModBlocks.EXPORTER.get(), ItemExporterBlockEntity.class, x, ip, behind);
     }
+    public com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity liquidImporter(int x, String ip, Block behind) {
+        return plate(ModBlocks.LIQUID_IMPORTER.get(), com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.class, x, ip, behind);
+    }
+    public com.asagistudio.caac.block.transport.liquid.LiquidExporterBlockEntity liquidExporter(int x, String ip, Block behind) {
+        return plate(ModBlocks.LIQUID_EXPORTER.get(), com.asagistudio.caac.block.transport.liquid.LiquidExporterBlockEntity.class, x, ip, behind);
+    }
     /** The block a plate at {@code x} sticks to. */
     public BlockPos behind(int x) { return new BlockPos(x, 1, 4); }
     public static Block air() { return Blocks.AIR; }

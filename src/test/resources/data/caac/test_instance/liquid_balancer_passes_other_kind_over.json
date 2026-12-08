@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:liquid_balancer_passes_other_kind_over",
+  "max_ticks": 400,
+  "structure": "minecraft:empty"
+}

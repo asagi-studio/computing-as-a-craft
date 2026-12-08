@@ -2,6 +2,7 @@ package com.asagistudio.caac.client.screen;
 
 import com.asagistudio.caac.menu.CraftMqMenu;
 import com.asagistudio.caac.network.transfer.TransferStatus;
+import com.asagistudio.caac.network.transfer.LiquidUnits;
 import java.util.Optional;
 import java.util.function.IntUnaryOperator;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -24,8 +25,8 @@ final class CraftMqScreen extends AppScreen<CraftMqMenu> {
         CaacGui.well(g, x + 7, y + 16, x + CaacGui.WELL_RIGHT, y + 92);
         // The topic: how much of its capacity waits.
         CaacGui.inset(g, x + 11, y + 29, x + CaacGui.RIGHT, y + 35);
-        int filled = (int)Math.round((CaacGui.RIGHT - 11.0) * Math.min(1.0, (double)menu.lag() / menu.capacity()));
-        g.fill(x + 11, y + 29, x + 11 + filled, y + 35, menu.lag() >= menu.capacity() ? CaacGui.LAMP_OFF : CaacGui.LAMP_ON);
+        int filled = (int)Math.round((CaacGui.RIGHT - 11.0) * Math.min(1.0, (double)menu.lag() / ((long) menu.capacity() * LiquidUnits.ITEM_WEIGHT)));
+        g.fill(x + 11, y + 29, x + 11 + filled, y + 35, menu.lag() >= (long) menu.capacity() * LiquidUnits.ITEM_WEIGHT ? CaacGui.LAMP_OFF : CaacGui.LAMP_ON);
         int n = menu.history();
         int peak = 1;
         for (int i = 0; i < n; i++) peak = Math.max(peak, Math.max(menu.in(i), menu.out(i)));
@@ -60,7 +61,7 @@ final class CraftMqScreen extends AppScreen<CraftMqMenu> {
         var mouse = mouse(x, y);
         heading(g, mouse);
         g.text(font, Component.translatable("caac.craftmq.topic"), 11, 19, CaacGui.TEXT, false);
-        TransferText.right(g, font, Component.translatable("caac.craftmq.lag", DeviceScreen.number(menu.lag()),
+        TransferText.right(g, font, Component.translatable("caac.craftmq.lag", LiquidUnits.units(menu.lag()),
                 DeviceScreen.number(menu.capacity())), CaacGui.RIGHT, 19, CaacGui.MUTED);
         var next = menu.getSlot(0).getItem();
         CaacGui.fitted(g, font, next.isEmpty() ? Component.translatable("caac.craftmq.next_none")
@@ -73,7 +74,7 @@ final class CraftMqScreen extends AppScreen<CraftMqMenu> {
         } else {
             TransferText.lampLine(g, font, 11, 70, CaacGui.RIGHT - 11, Component.translatable("caac.craftmq.no_consumer"), false, 1, mouse);
         }
-        if (menu.unrouted() > 0) g.text(font, Component.translatable("caac.craftmq.unrouted", DeviceScreen.number(menu.unrouted())),
+        if (menu.unrouted() > 0) g.text(font, Component.translatable("caac.craftmq.unrouted", LiquidUnits.units(menu.unrouted())),
                 11, 82, CaacGui.LAMP_OFF_TEXT, false);
         g.text(font, Component.translatable("caac.craftmq.events"), GRAPH_X0, EVENTS_TOP - 10, CaacGui.TEXT, false);
         var legendOut = Component.translatable("caac.craftmq.out");

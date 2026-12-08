@@ -28,7 +28,7 @@ import net.minecraft.world.item.ItemStack;
 public final class CraftMqMenu extends AppMenu {
     public static final int NEXT_X = 12, NEXT_Y = 50;
     private static final int HISTORY = TransferSettings.HISTORY_SECONDS;
-    private static final int HEAD = 7, FIELDS = HEAD + HISTORY * 3;
+    private static final int HEAD = 9, FIELDS = HEAD + HISTORY * 3;
     private final ContainerData data;
     private final SimpleContainer next = new SimpleContainer(1);
     private final CraftMq queue;
@@ -57,12 +57,15 @@ public final class CraftMqMenu extends AppMenu {
                     return i < HISTORY ? in[i] : i < HISTORY * 2 ? out[i - HISTORY] : lag[i - HISTORY * 2];
                 }
                 return switch (index) {
-                    case 0 -> queue.topic().size();
-                    case 1 -> reader.map(CraftMq.Reader::unrouted).orElse(0);
-                    case 2 -> reader.isPresent() ? 1 : 0;
-                    case 3 -> reader.map(r -> r.status().ordinal()).orElse(0);
-                    case 4 -> bits >>> 16;
-                    case 5 -> bits & 65535;
+                    // The lag and what no route names, in thousandths of an item (1 mB of liquid each), sent in halves.
+                    case 0 -> (int) (queue.topic().size() >>> 16);
+                    case 1 -> (int) (queue.topic().size() & 65535);
+                    case 2 -> (int) (reader.map(CraftMq.Reader::unrouted).orElse(0L) >>> 16);
+                    case 3 -> (int) (reader.map(CraftMq.Reader::unrouted).orElse(0L) & 65535);
+                    case 4 -> reader.isPresent() ? 1 : 0;
+                    case 5 -> reader.map(r -> r.status().ordinal()).orElse(0);
+                    case 6 -> bits >>> 16;
+                    case 7 -> bits & 65535;
                     default -> reader.map(CraftMq.Reader::port).orElse(0);
                 };
             }
@@ -80,21 +83,27 @@ public final class CraftMqMenu extends AppMenu {
 
     @Override public void broadcastChanges() {
         if (queue != null) {
-            var head = queue.topic().head().map(kind -> kind.toStack(1)).orElse(ItemStack.EMPTY);
+            var head = queue.topic().head().map(kind -> switch (kind) {
+                case com.asagistudio.caac.network.transfer.Datum.Item item -> item.stack();
+                case com.asagistudio.caac.network.transfer.Datum.Liquid liquid -> com.asagistudio.caac.item.liquid.LiquidSample.of(liquid.resource());
+            }).orElse(ItemStack.EMPTY);
             if (!ItemStack.matches(head, next.getItem(0))) next.setItem(0, head);
         }
         super.broadcastChanges();
     }
 
-    public int lag() { return data.get(0); }
+    /** How much waits, in thousandths of an item: an item weighs 1,000, a mB of liquid 1. */
+    public long lag() { return ((long) data.get(0) << 16) | (data.get(1) & 65535); }
+    /** The topic's capacity, in items. */
     public int capacity() { return TransferSettings.CRAFTMQ_CAPACITY; }
-    public int unrouted() { return data.get(1); }
+    /** How much no route names, in thousandths of an item. */
+    public long unrouted() { return ((long) data.get(2) << 16) | (data.get(3) & 65535); }
     /** The consumer reading the queue, as "IP:port", while one reads it. */
     public Optional<String> reader() {
-        if (data.get(2) == 0) return Optional.empty();
-        return Optional.of(new Ipv4Address((data.get(4) << 16) | (data.get(5) & 65535)) + ":" + data.get(6));
+        if (data.get(4) == 0) return Optional.empty();
+        return Optional.of(new Ipv4Address((data.get(6) << 16) | (data.get(7) & 65535)) + ":" + data.get(8));
     }
-    public TransferStatus readerStatus() { return TransferStatus.byOrdinal(data.get(3)); }
+    public TransferStatus readerStatus() { return TransferStatus.byOrdinal(data.get(5)); }
     public int in(int second) { return data.get(HEAD + second); }
     public int out(int second) { return data.get(HEAD + HISTORY + second); }
     public int lagAt(int second) { return data.get(HEAD + HISTORY * 2 + second); }

@@ -33,9 +33,9 @@ public final class ItemTransfer {
      * {@code address} is what it stood for, or {@code nameProblem} says why it stood for nothing. {@code device} is the
      * device that answers the address, when the way there is open.
      */
-    public record Target(ItemReceiver receiver, Service service, TransferStatus problem, Ipv4Address address,
+    public record Target(DataReceiver receiver, Service service, TransferStatus problem, Ipv4Address address,
                          NameLookup.Problem nameProblem, NetworkDeviceEntity device) {
-        Target(ItemReceiver receiver, Service service, TransferStatus problem) { this(receiver, service, problem, null, null, null); }
+        Target(DataReceiver receiver, Service service, TransferStatus problem) { this(receiver, service, problem, null, null, null); }
         Target at(Reached reached) { return new Target(receiver, service, problem, reached.address(), null, reached.device()); }
     }
 
@@ -84,7 +84,7 @@ public final class ItemTransfer {
             return host.receiver(port).map(r -> new Target(r, service.get(), null))
                     .orElseGet(() -> new Target(null, service.get(), TransferStatus.NOT_RECEIVER)).at(reached);
         }
-        return reached.device().itemReceiver(port).map(r -> new Target(r, null, null))
+        return reached.device().dataReceiver(port).map(r -> new Target(r, null, null))
                 .orElseGet(() -> new Target(null, null, TransferStatus.NOT_RECEIVER)).at(reached);
     }
 }

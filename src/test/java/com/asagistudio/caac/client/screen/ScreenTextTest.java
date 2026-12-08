@@ -288,6 +288,31 @@ public final class ScreenTextTest {
     }
 
     @Test
+    public void liquidScreensFit() {
+        int gridX = com.asagistudio.caac.menu.LiquidStorageMenu.GRID_X, gridY = com.asagistudio.caac.menu.LiquidStorageMenu.GRID_Y;
+        int inventoryY = com.asagistudio.caac.menu.LiquidStorageMenu.INVENTORY_Y;
+        // The 9 x 6 grid inside the panel, below the heading row and above the inventory's label.
+        assertTrue("liquid grid", gridX + 9 * 18 <= CaacGui.RIGHT && gridY - 11 >= 16 && gridY + 6 * 18 <= inventoryY - 11 - 1);
+        // A slot's amount in B, at most "64", inside the 16-pixel slot.
+        fits("-", "slot amount", com.asagistudio.caac.network.transfer.LiquidUnits.buckets(64_000), 16);
+        for (var name : LANGS) {
+            var words = lang(name);
+            // "Liquids" on the left and "3,455.9 / 3,456 B" on the right of the row above the grid.
+            var total = words.get("caac.liquid_storage.total").formatted("3,455.9", "3,456");
+            fits(name, "caac.liquid_storage.contents + total", words.get("caac.liquid_storage.contents") + "    " + total, CaacGui.RIGHT - 8);
+            // A liquid plate's buffer line, with a long liquid name.
+            var buffer = words.get("caac.transfer.liquid_buffer").formatted("Liquid Name Long", "4,000", "4,000");
+            fits(name, "caac.transfer.liquid_buffer", buffer, CaacGui.RIGHT - 11);
+            fits(name, "caac.transfer.liquid_buffer_empty", words.get("caac.transfer.liquid_buffer_empty").formatted("4,000"), CaacGui.RIGHT - 11);
+            for (var key : List.of("caac.transfer.status.no_items", "caac.transfer.status.no_liquids")) {
+                int n = lines(words.get(key).formatted(longestService(words)), CaacGui.W - 16 - 9);
+                assertTrue(name + " " + key + " takes " + n + " lines", n <= 2);
+            }
+            fits(name, "caac.transfer.status.pouring", words.get("caac.transfer.status.pouring"), CaacGui.RIGHT - 11 - 9);
+        }
+    }
+
+    @Test
     public void partsOfEachScreenDoNotOverlap() {
         // The DHCP screen: the list above the naming well, the name field, ".local", Set and Clear on one row.
         assertTrue(DhcpScreen.LIST_BOTTOM < DhcpScreen.WELL_TOP && DhcpScreen.WELL_BOTTOM < DhcpScreen.HEIGHT - 3);

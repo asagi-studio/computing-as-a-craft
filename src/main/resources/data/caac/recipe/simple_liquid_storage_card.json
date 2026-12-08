@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IB",
+    "RI"
+  ],
+  "key": {
+    "I": "minecraft:iron_nugget",
+    "B": "minecraft:bucket",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "caac:simple_liquid_storage_card",
+    "count": 1
+  }
+}

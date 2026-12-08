@@ -23,8 +23,9 @@ import net.minecraft.world.item.ItemStack;
 /**
  * An application screen a terminal opens on a PC port: the Simple Data Transporter, Simple CraftMQ and Simple
  * Consumer. Like the DHCP screen, it stays open while the terminal still reaches the port, and Back returns to the
- * terminal's settings. Item slots that only name a kind of item (a filter, a route) are ghosts: clicking with an item
- * shows one of it there, clicking with an empty hand clears it, and no item moves.
+ * terminal's settings. Slots that only name a kind of item or liquid (a filter, a route) are ghosts: clicking with an item
+ * shows one of it there (a container of liquid shows its liquid, or itself with Shift), clicking with an empty hand
+ * clears it, and no item moves.
  */
 public abstract class AppMenu extends AbstractContainerMenu implements SavedField.Holder {
     private final Predicate<Player> reachable;
@@ -53,7 +54,8 @@ public abstract class AppMenu extends AbstractContainerMenu implements SavedFiel
     @Override public void clicked(int slotIndex, int button, ContainerInput input, Player player) {
         if (slotIndex >= 0 && slotIndex < slots.size() && slots.get(slotIndex) instanceof GhostSlot ghost) {
             if (!(ghost instanceof ShowSlot) && (input == ContainerInput.PICKUP || input == ContainerInput.QUICK_MOVE)) {
-                ghost.set(getCarried().isEmpty() ? ItemStack.EMPTY : getCarried().copyWithCount(1));
+                // A container of liquid names its liquid; with Shift (a quick move) it names the container itself.
+                ghost.set(com.asagistudio.caac.item.liquid.LiquidSample.ghost(getCarried(), input == ContainerInput.QUICK_MOVE));
             }
             return;
         }
@@ -65,7 +67,7 @@ public abstract class AppMenu extends AbstractContainerMenu implements SavedFiel
         if (stack.isEmpty() || slots.get(index) instanceof GhostSlot) return ItemStack.EMPTY;
         for (var slot : slots) {
             if (slot instanceof GhostSlot ghost && !(ghost instanceof ShowSlot) && !ghost.hasItem()) {
-                ghost.set(stack.copyWithCount(1));
+                ghost.set(com.asagistudio.caac.item.liquid.LiquidSample.ghost(stack, false));
                 break;
             }
         }

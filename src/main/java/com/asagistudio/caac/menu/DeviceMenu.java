@@ -51,6 +51,7 @@ public final class DeviceMenu extends AbstractContainerMenu implements SavedFiel
     public static final Supplier<MenuType<ConsumerMenu>> CONSUMER = MENUS.register("terminal_consumer", () -> IMenuTypeExtension.create(ConsumerMenu::new));
     public static final Supplier<MenuType<LoadBalancerMenu>> BALANCER = MENUS.register("terminal_load_balancer", () -> IMenuTypeExtension.create(LoadBalancerMenu::new));
     public static final Supplier<MenuType<BatteryMenu>> BATTERY = MENUS.register("battery", () -> IMenuTypeExtension.create(BatteryMenu::new));
+    public static final Supplier<MenuType<LiquidStorageMenu>> LIQUID_STORAGE = MENUS.register("terminal_liquid_storage", () -> IMenuTypeExtension.create(LiquidStorageMenu::new));
     private static ChestMenu clientStorage(int id, Inventory inventory) {
         return new ChestMenu(STORAGE.get(), id, inventory, new SimpleContainer(54), 6);
     }
@@ -118,6 +119,8 @@ public final class DeviceMenu extends AbstractContainerMenu implements SavedFiel
     public final boolean generator;
     /** A Simple Item Importer sends to an address and port; an Exporter shows its buffer and the player's inventory. */
     public final boolean importer, exporter;
+    /** A Simple Liquid Importer (with {@link #importer}) or Liquid Exporter: a liquid buffer instead of item slots. */
+    public final boolean liquid, liquidExporter;
     /** Where the device stands, so the screen can name the block a plate sticks to. */
     public BlockPos pos = BlockPos.ZERO;
     /** The slots of the device itself, before the player's inventory: its cards, or a generator's fuel. */
@@ -145,7 +148,9 @@ public final class DeviceMenu extends AbstractContainerMenu implements SavedFiel
         this.router = kind == 1 || kind == 2;
         this.basicRouter = kind == 2;
         this.generator = kind == 3;
-        this.importer = kind == 4;
+        this.importer = kind == 4 || kind == 6;
+        this.liquid = kind == 6 || kind == 7;
+        this.liquidExporter = kind == 7;
         this.exporter = kind == 5;
         this.cardSlots = cardSlots;
         int routerKind = router ? kind : 0;
@@ -176,12 +181,12 @@ public final class DeviceMenu extends AbstractContainerMenu implements SavedFiel
         transportData = device == null ? new SimpleContainerData(TRANSPORT_FIELDS) : new TransportData(device);
         addDataSlots(transportData);
         if (device != null) pos = device.getBlockPos();
-        if (importer) {
+        if (importer || liquidExporter) {
             ownSlots = 0;
             return;
         }
         if (exporter) {
-            Container buffer = device == null ? new SimpleContainer(TransferSettings.BUFFER_SLOTS) : ((TransportPlateEntity) device).buffer();
+            Container buffer = device == null ? new SimpleContainer(TransferSettings.BUFFER_SLOTS) : ((com.asagistudio.caac.block.transport.ItemPlateEntity) device).buffer();
             for (int i = 0; i < TransferSettings.BUFFER_SLOTS; i++) addSlot(new Slot(buffer, i, BUFFER_X + i * 18, EXPORTER_BUFFER_Y));
             ownSlots = TransferSettings.BUFFER_SLOTS;
             addStandardInventorySlots(inv, INVENTORY_X, EXPORTER_INVENTORY_Y);
@@ -269,7 +274,7 @@ public final class DeviceMenu extends AbstractContainerMenu implements SavedFiel
         @Override public int getCount() { return LAN_FIELDS; }
     }
     /** A terminal has no card slots and one extra row for its destination and ping. */
-    public boolean terminal() { return !router && !generator && !importer && !exporter && cardSlots == 0; }
+    public boolean terminal() { return !router && !generator && !importer && !exporter && !liquidExporter && cardSlots == 0; }
 
     /** Where an exporter's buffer row is, and where the player's inventory starts below it. */
     public static final int EXPORTER_BUFFER_Y = 112, EXPORTER_INVENTORY_Y = 160;
@@ -277,13 +282,18 @@ public final class DeviceMenu extends AbstractContainerMenu implements SavedFiel
     public static final int BUFFER_X = (SCREEN_WIDTH - TransferSettings.BUFFER_SLOTS * 18 + 2) / 2;
     /** An importer's or exporter's state: the status, the application it names (ordinal + 1), and what dropped. */
     private final ContainerData transportData;
-    private static final int TRANSPORT_FIELDS = 4;
+    private static final int TRANSPORT_FIELDS = 6;
     public TransferStatus transportStatus() { return TransferStatus.byOrdinal(transportData.get(0)); }
     public Optional<Service> transportService() {
         int service = transportData.get(1) - 1;
         return service < 0 || service >= Service.values().length ? Optional.empty() : Optional.of(Service.values()[service]);
     }
     public int dropped() { return (transportData.get(2) << 16) | (transportData.get(3) & 65535); }
+    /** What a liquid plate's buffer holds: the liquid (by its registry number), and how many mB. */
+    public net.minecraft.world.level.material.Fluid bufferLiquid() {
+        return net.minecraft.core.registries.BuiltInRegistries.FLUID.byId(transportData.get(4));
+    }
+    public int bufferAmount() { return transportData.get(5); }
     private static final class TransportData implements ContainerData {
         private final NetworkDeviceEntity device;
         TransportData(NetworkDeviceEntity device) { this.device = device; }
@@ -294,7 +304,10 @@ public final class DeviceMenu extends AbstractContainerMenu implements SavedFiel
                 case 0 -> plate.status().ordinal();
                 case 1 -> plate.statusService().map(s -> s.ordinal() + 1).orElse(0);
                 case 2 -> dropped >>> 16;
-                default -> dropped & 65535;
+                case 3 -> dropped & 65535;
+                case 4 -> plate instanceof com.asagistudio.caac.block.transport.LiquidPlateEntity liquid
+                        ? net.minecraft.core.registries.BuiltInRegistries.FLUID.getId(liquid.bufferLiquid().getFluid()) : 0;
+                default -> plate instanceof com.asagistudio.caac.block.transport.LiquidPlateEntity liquid ? liquid.bufferAmount() : 0;
             };
         }
         @Override public void set(int index, int value) {}

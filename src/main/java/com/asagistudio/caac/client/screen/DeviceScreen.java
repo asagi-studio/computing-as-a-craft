@@ -65,6 +65,7 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         event.register(DeviceMenu.CONSUMER.get(), ConsumerScreen::new);
         event.register(DeviceMenu.BALANCER.get(), LoadBalancerScreen::new);
         event.register(DeviceMenu.BATTERY.get(), BatteryScreen::new);
+        event.register(DeviceMenu.LIQUID_STORAGE.get(), LiquidStorageScreen::new);
         event.register(DeviceMenu.TYPE.get(), DeviceScreen::new);
     }
     DeviceScreen(DeviceMenu menu, Inventory inventory, Component title) {
@@ -77,6 +78,7 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         if (menu.router) return menu.basicRouter ? 236 : 202;
         if (menu.generator) return DeviceMenu.GENERATOR_INVENTORY_Y + 78;
         if (menu.importer) return IMPORTER_HEIGHT;
+        if (menu.liquidExporter) return LIQUID_EXPORTER_HEIGHT;
         if (menu.exporter) return DeviceMenu.EXPORTER_INVENTORY_Y + 78;
         if (menu.cardSlots == 1) return 216;
         if (menu.cardSlots > 1) return 256;
@@ -215,6 +217,8 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
             }
         } else if (menu.importer) {
             CaacGui.well(g, x + 7, y + 66, x + CaacGui.WELL_RIGHT, y + 136);
+        } else if (menu.liquidExporter) {
+            CaacGui.well(g, x + 7, y + 66, x + CaacGui.WELL_RIGHT, y + LIQUID_EXPORTER_HEIGHT - 8);
         } else if (menu.exporter) {
             CaacGui.well(g, x + 7, y + 66, x + CaacGui.WELL_RIGHT, y + 106);
         } else if (menu.terminal()) {
@@ -237,7 +241,7 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         var status = statusLabel();
         int lampX = CaacGui.TITLE_RIGHT - font.width(status) - 8;
         CaacGui.fitted(g, font, title, titleLabelX, titleLabelY, lampX - 4 - titleLabelX, CaacGui.TEXT, mouse);
-        if (!menu.router && !menu.importer) g.text(font, Component.translatable("container.inventory"), inventoryLabelX, inventoryLabelY, CaacGui.TEXT, false);
+        if (!menu.router && !menu.importer && !menu.liquidExporter) g.text(font, Component.translatable("container.inventory"), inventoryLabelX, inventoryLabelY, CaacGui.TEXT, false);
         CaacGui.status(g, font, CaacGui.TITLE_RIGHT, status, lastLink);
         if (menu.basicRouter) {
             nicLabels(g);
@@ -253,6 +257,7 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         lanLabel().ifPresent(lan -> g.text(font, lan, 8, 54, CaacGui.MUTED, false));
         if (menu.terminal()) terminalLabels(g);
         else if (menu.importer) importerLabels(g);
+        else if (menu.liquidExporter) liquidExporterLabels(g);
         else if (menu.exporter) exporterLabels(g);
         else if (menu.generator) generatorLabels(g);
         else cardLabels(g);
@@ -335,6 +340,7 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         return com.asagistudio.caac.network.transfer.Endpoint.parse(target.getValue(), 0).text();
     }
     private static final int IMPORTER_HEIGHT = 162;
+    private static final int LIQUID_EXPORTER_HEIGHT = 126;
     /** An application name right-aligned on a heading row at {@code y}, cut with "…" when it would reach {@code left}. */
     private void rightName(GuiGraphicsExtractor g, Component name, int left, int y) {
         int width = Math.min(font.width(name), CaacGui.RIGHT - left);
@@ -364,9 +370,30 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         }
         CaacGui.fitted(g, font, Component.translatable("caac.transfer.takes_from", attachedName()), 11, 118,
                 CaacGui.RIGHT - 11, CaacGui.MUTED, mouse);
+        if (menu.liquid) liquidBuffer(g, 129);
         var status = menu.transportStatus();
         TransferText.lampLine(g, font, 8, 144, CaacGui.W - 16, TransferText.status(status, menu.transportService(),
                 com.asagistudio.caac.network.transfer.TransferSpeed.SIMPLE_MAX.perSecond()), status.fine(), 1, mouse);
+    }
+    /** A liquid plate's buffer at {@code y}: "Buffer: Water 2,500 / 4,000 mB", or that it is empty. */
+    private void liquidBuffer(GuiGraphicsExtractor g, int y) {
+        var cap = com.asagistudio.caac.network.transfer.LiquidUnits.milli(com.asagistudio.caac.block.transport.LiquidPlateEntity.BUFFER_MB);
+        var held = menu.bufferAmount();
+        var text = held <= 0 ? Component.translatable("caac.transfer.liquid_buffer_empty", cap)
+                : Component.translatable("caac.transfer.liquid_buffer", new net.neoforged.neoforge.fluids.FluidStack(menu.bufferLiquid(), 1).getHoverName(),
+                        com.asagistudio.caac.network.transfer.LiquidUnits.milli(held), cap);
+        CaacGui.fitted(g, font, text, 11, y, CaacGui.RIGHT - 11, CaacGui.MUTED, mouse);
+    }
+    /** A liquid exporter: where it receives, what it pours into, its state and its buffer. It never overflows. */
+    private void liquidExporterLabels(GuiGraphicsExtractor g) {
+        var ip = menu.address(menu.face).isEmpty() ? Component.translatable("caac.transfer.no_ip") : Component.literal(menu.address(menu.face));
+        g.text(font, Component.translatable("caac.transfer.receives_on", ip, "0"), 11, 70, CaacGui.TEXT, false);
+        CaacGui.fitted(g, font, Component.translatable("caac.transfer.pours_into", attachedName()), 11, 81, CaacGui.RIGHT - 11, CaacGui.TEXT, mouse);
+        var status = menu.transportStatus();
+        var text = status == com.asagistudio.caac.network.transfer.TransferStatus.SENDING
+                ? Component.translatable("caac.transfer.status.pouring") : TransferText.status(status, Optional.empty(), "");
+        TransferText.lampLine(g, font, 11, 93, CaacGui.RIGHT - 11, text, status.fine(), 1, mouse);
+        liquidBuffer(g, 106);
     }
     private void exporterLabels(GuiGraphicsExtractor g) {
         var ip = menu.address(menu.face).isEmpty() ? Component.translatable("caac.transfer.no_ip") : Component.literal(menu.address(menu.face));

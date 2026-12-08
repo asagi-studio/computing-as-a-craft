@@ -7,6 +7,8 @@ import com.asagistudio.caac.network.queue.Topic;
 import com.asagistudio.caac.network.transfer.Endpoint;
 import com.asagistudio.caac.network.transfer.TransferSettings;
 import com.asagistudio.caac.network.transfer.TransferStatus;
+import com.asagistudio.caac.network.transfer.Datum;
+import com.asagistudio.caac.network.transfer.LiquidUnits;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -74,11 +76,11 @@ public final class QueueGameTest {
                 .thenIdle(20)
                 .thenExecute(() -> {
                     var topic = queue.topic();
-                    test.assertTrue(topic.count(ItemResource.of(Items.COAL)) == 2, "The coal waits for the full storage");
-                    test.assertTrue(topic.count(ItemResource.of(Items.DIRT)) == 1, "Dirt matches no route and stays");
+                    test.assertTrue(topic.count(Datum.of(ItemResource.of(Items.COAL))) == 2, "The coal waits for the full storage");
+                    test.assertTrue(topic.count(Datum.of(ItemResource.of(Items.DIRT))) == 1, "Dirt matches no route and stays");
                     test.assertTrue(consumer.routeStatus(0) == TransferStatus.FULL, "Route 1 says full: " + consumer.routeStatus(0));
                     var reader = queue.reader(test.getLevel().getGameTime()).orElseThrow();
-                    test.assertTrue(reader.unrouted() == 1, "The CraftMQ counts the dirt as unrouted: " + reader.unrouted());
+                    test.assertTrue(reader.unrouted() == LiquidUnits.ITEM_WEIGHT, "The CraftMQ counts the dirt as unrouted: " + reader.unrouted());
                     storage.setItem(0, ItemStack.EMPTY);
                 })
                 .thenWaitUntil(() -> test.assertTrue(storage.getItem(0).is(Items.COAL) && storage.getItem(0).getCount() == 2,
@@ -90,7 +92,7 @@ public final class QueueGameTest {
     public static void queueFull(GameTestHelper test) {
         var bench = new TransportBench(test, 4);
         var a = bench.pc(1, false, "192.168.1.10", new ItemStack(ModItems.CRAFTMQ_CARD.get()));
-        a.queue(0).topic().load(List.of(new Topic.Run<>(ItemResource.of(Items.STONE), TransferSettings.CRAFTMQ_CAPACITY)));
+        a.queue(0).topic().load(List.of(new Topic.Run<>(Datum.of(ItemResource.of(Items.STONE)), TransferSettings.CRAFTMQ_CAPACITY)));
         var importer = bench.importer(2, "192.168.1.20", Blocks.CHEST);
         var chest = test.getBlockEntity(bench.behind(2), ChestBlockEntity.class);
         chest.setItem(0, new ItemStack(Items.COBBLESTONE, 2));
@@ -98,7 +100,7 @@ public final class QueueGameTest {
         test.startSequence()
                 .thenWaitUntil(() -> test.assertTrue(importer.status() == TransferStatus.FULL, "The CraftMQ is full: " + importer.status()))
                 .thenExecute(() -> test.assertTrue(count(chest, Items.COBBLESTONE) == 2
-                        && a.queue(0).topic().size() == TransferSettings.CRAFTMQ_CAPACITY, "The chest keeps its items"))
+                        && a.queue(0).lagUnits() == TransferSettings.CRAFTMQ_CAPACITY, "The chest keeps its items"))
                 .thenSucceed();
     }
 
@@ -125,7 +127,7 @@ public final class QueueGameTest {
         a.card().removeItem(0, 1);
         var saved = (com.asagistudio.caac.block.computer.pc.PcBlockEntity) net.minecraft.world.level.block.entity.BlockEntity.loadStatic(
                 a.getBlockPos(), a.getBlockState(), a.saveWithFullMetadata(test.getLevel().registryAccess()), test.getLevel().registryAccess());
-        test.assertTrue(saved != null && saved.queue(0).topic().size() == 70, "The topic is saved, card or not");
+        test.assertTrue(saved != null && saved.queue(0).lagUnits() == 70, "The topic is saved, card or not");
         test.destroyBlock(new BlockPos(1, 1, 1));
         test.startSequence()
                 .thenWaitUntil(() -> {
@@ -162,7 +164,7 @@ public final class QueueGameTest {
                 .thenWaitUntil(() -> test.assertTrue(count(a.storage(2), Items.IRON_INGOT) == 3, "The other route goes on"))
                 .thenIdle(60)
                 .thenExecute(() -> {
-                    test.assertTrue(queue.topic().size() == 5, "The cobblestone events stay in the CraftMQ (lag 5): " + queue.topic().size());
+                    test.assertTrue(queue.lagUnits() == 5, "The cobblestone events stay in the CraftMQ (lag 5): " + queue.lagUnits());
                     test.assertTrue(exporter.dropped() == 0, "Nothing overflows: " + exporter.dropped());
                     test.assertTrue(consumer.routeStatus(0) == TransferStatus.FULL, "Route 1 says full: " + consumer.routeStatus(0));
                     chest.clearContent();

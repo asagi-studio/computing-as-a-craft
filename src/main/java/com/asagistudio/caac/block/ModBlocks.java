@@ -15,6 +15,10 @@ import com.asagistudio.caac.block.transport.exporter.ItemExporterBlock;
 import com.asagistudio.caac.block.transport.exporter.ItemExporterBlockEntity;
 import com.asagistudio.caac.block.transport.importer.ItemImporterBlock;
 import com.asagistudio.caac.block.transport.importer.ItemImporterBlockEntity;
+import com.asagistudio.caac.block.transport.liquid.LiquidExporterBlock;
+import com.asagistudio.caac.block.transport.liquid.LiquidExporterBlockEntity;
+import com.asagistudio.caac.block.transport.liquid.LiquidImporterBlock;
+import com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.registries.Registries;
@@ -61,6 +65,12 @@ public final class ModBlocks {
     public static final DeferredBlock<ItemExporterBlock> EXPORTER = BLOCKS.registerBlock("simple_item_exporter", ItemExporterBlock::new, p -> device(p).noOcclusion());
     public static final Supplier<BlockEntityType<ItemExporterBlockEntity>> EXPORTER_ENTITY = ENTITIES.register("simple_item_exporter",
             () -> new BlockEntityType<>(ItemExporterBlockEntity::new, EXPORTER.get()));
+    public static final DeferredBlock<LiquidImporterBlock> LIQUID_IMPORTER = BLOCKS.registerBlock("simple_liquid_importer", LiquidImporterBlock::new, p -> device(p).noOcclusion());
+    public static final Supplier<BlockEntityType<LiquidImporterBlockEntity>> LIQUID_IMPORTER_ENTITY = ENTITIES.register("simple_liquid_importer",
+            () -> new BlockEntityType<>(LiquidImporterBlockEntity::new, LIQUID_IMPORTER.get()));
+    public static final DeferredBlock<LiquidExporterBlock> LIQUID_EXPORTER = BLOCKS.registerBlock("simple_liquid_exporter", LiquidExporterBlock::new, p -> device(p).noOcclusion());
+    public static final Supplier<BlockEntityType<LiquidExporterBlockEntity>> LIQUID_EXPORTER_ENTITY = ENTITIES.register("simple_liquid_exporter",
+            () -> new BlockEntityType<>(LiquidExporterBlockEntity::new, LIQUID_EXPORTER.get()));
 
     public static void register(IEventBus bus) {
         BLOCKS.register(bus);

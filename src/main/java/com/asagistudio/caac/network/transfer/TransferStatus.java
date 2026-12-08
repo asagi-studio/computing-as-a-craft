@@ -44,7 +44,11 @@ public enum TransferStatus {
     /** A load balancer reaches itself again through the balancers behind it: that row is passed over. */
     LOOP(false),
     /** Load balancers stand behind one another deeper than {@link com.asagistudio.caac.network.balance.Trail#MAX_DEPTH}. */
-    TOO_DEEP(false);
+    TOO_DEEP(false),
+    /** The receiver takes no items (a Simple Liquid Storage, a Liquid Exporter): the items stay with the sender. */
+    NO_ITEMS(false),
+    /** The receiver takes no liquid (a Simple Storage, an Item Exporter, a generator): the liquid stays with the sender. */
+    NO_LIQUIDS(false);
 
     private final boolean fine;
     TransferStatus(boolean fine) { this.fine = fine; }
