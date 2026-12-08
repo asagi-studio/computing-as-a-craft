@@ -21,7 +21,6 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.resource.ResourceStack;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 /**
@@ -84,17 +83,36 @@ public final class LiquidImporterBlockEntity extends LiquidPlateEntity implement
             }
             // The buffer's liquid does not fit: another liquid of the attached block may still go.
         }
-        var taken = tanks == null ? null : take(tanks, liquid -> receiver.liquidRoom(liquid, LiquidUnits.SEND_MB),
-                liquid -> bufferRoom(liquid, BUFFER_MB));
+        var taken = tanks == null ? null : importFrom(tanks, receiver, buffer);
         if (taken == null) { status(TransferStatus.FULL, service); return; }
-        if (taken.isEmpty()) { status(bufferAmount() > 0 ? TransferStatus.FULL : TransferStatus.IDLE, service); return; }
-        int sent = send(receiver, taken.resource(), taken.amount());
-        // Whatever the destination did not take after all (or more than one send: a block that gives two buckets at a
-        // time) waits in the buffer, or, should it not fit, goes back.
-        int left = taken.amount() - sent;
-        if (left > 0) left -= fillBuffer(taken.resource(), left);
-        if (left > 0) putBack(tanks, taken.resource(), left);
+        if (taken.amount() <= 0) { status(bufferAmount() > 0 ? TransferStatus.FULL : TransferStatus.IDLE, service); return; }
         status(TransferStatus.SENDING, service);
+    }
+    /**
+     * Sends one send of the attached block's liquid ({@code tanks}) to {@code receiver}, by way of {@code buffer} (slot
+     * 0) when it can hold the liquid; see {@link #take}. Answers what came out of the block, as {@link #take} does.
+     */
+    public static Taken importFrom(ResourceHandler<FluidResource> tanks, DataReceiver receiver, ResourceHandler<FluidResource> buffer) {
+        var taken = take(tanks, liquid -> receiver.liquidRoom(liquid, LiquidUnits.SEND_MB), buffer);
+        if (taken == null || taken.amount() <= 0) return taken;
+        if (taken.buffered()) {
+            // It came out into the buffer: one send goes on from there, and the rest waits in the buffer.
+            var liquid = buffer.getResource(0);
+            int sent = send(receiver, liquid, (int) buffer.getAmountAsLong(0));
+            try (var tx = Transaction.openRoot()) { buffer.extract(0, liquid, sent, tx); tx.commit(); }
+        } else {
+            // It came out past a buffer that holds another liquid: no more than the destination has room for.
+            int left = taken.amount() - send(receiver, taken.liquid(), taken.amount());
+            if (left > 0) putBack(tanks, taken.liquid(), left);
+        }
+        return taken;
+    }
+    /**
+     * What {@link #take} took out of the attached block: {@code buffered} when it went straight into the buffer (in the
+     * same transaction, so none of it is ever between the block and the buffer).
+     */
+    public record Taken(FluidResource liquid, int amount, boolean buffered) {
+        static final Taken NOTHING = new Taken(FluidResource.EMPTY, 0, false);
     }
     /** Sends {@code amount} mB of {@code liquid} to {@code receiver}, one send at most; answers how much it took. */
     public static int send(DataReceiver receiver, FluidResource liquid, int amount) {
@@ -104,11 +122,14 @@ public final class LiquidImporterBlockEntity extends LiquidPlateEntity implement
      * Takes one send out of {@code tanks}: the first liquid it holds that the destination has room for, as {@code room}
      * answers, so a liquid that does not fit does not hold up the next. It takes only the room; but a block that gives
      * whole buckets only (a cauldron) gives nothing so small, and then it takes what the block gives, up to the room and
-     * {@code spare} together (what the buffer still holds of that liquid), for the buffer to keep what the destination
-     * does not take. Answers {@code null} when no liquid has room, and an empty stack when none comes out.
+     * what the buffer has room for together, for the buffer to keep what the destination does not take.
+     * <p>
+     * When {@code buffer} (slot 0) can take the liquid, what comes out goes into it in the same transaction: it is
+     * never out of the block and not yet in the buffer, so nothing that happens when the taking is committed (another
+     * mod's pipe filling the buffer) can leave it nowhere to go. Past a buffer holding another liquid it takes no more
+     * than the room. Answers {@code null} when no liquid has room, and {@link Taken#NOTHING} when none comes out.
      */
-    public static ResourceStack<FluidResource> take(ResourceHandler<FluidResource> tanks, ToIntFunction<FluidResource> room,
-                                                    ToIntFunction<FluidResource> spare) {
+    public static Taken take(ResourceHandler<FluidResource> tanks, ToIntFunction<FluidResource> room, ResourceHandler<FluidResource> buffer) {
         boolean roomy = false;
         var seen = new HashSet<FluidResource>();
         for (int i = 0; i < tanks.size(); i++) {
@@ -117,12 +138,20 @@ public final class LiquidImporterBlockEntity extends LiquidPlateEntity implement
             int fits = Math.min(LiquidUnits.SEND_MB, room.applyAsInt(liquid));
             if (fits <= 0) continue;
             roomy = true;
-            int taken = extract(tanks, liquid, fits);
-            int most = fits + Math.max(0, spare.applyAsInt(liquid));
-            if (taken <= 0 && most > fits) taken = extract(tanks, liquid, most);
-            if (taken > 0) return new ResourceStack<>(liquid, taken);
+            int spare;
+            try (var tx = Transaction.openRoot()) { spare = buffer.insert(0, liquid, Integer.MAX_VALUE, tx); }
+            try (var tx = Transaction.openRoot()) {
+                int taken = tanks.extract(liquid, spare > 0 ? Math.min(fits, spare) : fits, tx);
+                // A block that gives whole buckets (or more) at a time: the fewest buckets it gives, while the buffer has room.
+                for (int most = LiquidUnits.SEND_MB; taken <= 0 && most <= spare; most += LiquidUnits.SEND_MB)
+                    if (most > fits) taken = tanks.extract(liquid, most, tx);
+                if (taken <= 0) continue;
+                if (spare > 0 && buffer.insert(0, liquid, taken, tx) != taken) continue;
+                tx.commit();
+                return new Taken(liquid, taken, spare > 0);
+            }
         }
-        return roomy ? new ResourceStack<>(FluidResource.EMPTY, 0) : null;
+        return roomy ? Taken.NOTHING : null;
     }
     /** Whether the attached block holds any liquid at all. */
     private static boolean holds(ResourceHandler<FluidResource> tanks) {

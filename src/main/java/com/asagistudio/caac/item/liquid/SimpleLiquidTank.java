@@ -48,7 +48,8 @@ public final class SimpleLiquidTank extends Item {
         var hit = getPlayerPOVHitResult(level, player, place ? ClipContext.Fluid.NONE : ClipContext.Fluid.SOURCE_ONLY);
         if (hit.getType() != HitResult.Type.BLOCK) return InteractionResult.PASS;
         var pos = hit.getBlockPos();
-        var at = place && !level.getBlockState(pos).canBeReplaced() ? pos.relative(hit.getDirection()) : pos;
+        var at = place && !takesLiquid(level, player, pos, content(player.getItemInHand(hand)).copy().getFluid())
+                ? pos.relative(hit.getDirection()) : pos;
         if (!level.mayInteract(player, pos) || !player.mayUseItemAt(at, hit.getDirection(), player.getItemInHand(hand))) return InteractionResult.FAIL;
         // Outside the build height the world takes no block, but placing would still empty the tank.
         if (place && level.isOutsideBuildHeight(at)) return InteractionResult.FAIL;
@@ -59,6 +60,16 @@ public final class SimpleLiquidTank extends Item {
         var moved = place ? FluidUtil.tryPlaceFluid(tank, player, level, at, false, null) : pickUp(tank, player, level, pos, hit.getDirection());
         // The access may have put a new stack in the hand: hand that on, or the old one would be put back.
         return moved.isEmpty() ? InteractionResult.FAIL : InteractionResult.SUCCESS.heldItemTransformedTo(player.getItemInHand(hand));
+    }
+
+    /**
+     * Whether the liquid goes into the clicked block itself rather than beside it: a block the liquid replaces (grass,
+     * air), or, as with a bucket, one that holds it (stairs or a slab take water).
+     */
+    public static boolean takesLiquid(Level level, Player player, net.minecraft.core.BlockPos pos, net.minecraft.world.level.material.Fluid fluid) {
+        var state = level.getBlockState(pos);
+        return state.canBeReplaced() || state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlockContainer container
+                && container.canPlaceLiquid(player, level, pos, state, fluid);
     }
 
     /**

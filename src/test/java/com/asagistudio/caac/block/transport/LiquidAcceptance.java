@@ -126,6 +126,29 @@ public final class LiquidAcceptance {
                             "Placing onto a source of the same water keeps the tank's water: "
                                     + SimpleLiquidTank.content(player.getItemInHand(InteractionHand.MAIN_HAND)).getAmount());
 
+                    // Onto a slab, as with a bucket, the water goes into the slab itself, not above it; lava goes above.
+                    var slab = new BlockPos(3, 1, 7);
+                    test.setBlock(slab, Blocks.STONE_SLAB);
+                    var over = test.absoluteVec(slab.getCenter().add(0, 1.2, 0));
+                    player.snapTo(over.x, over.y - player.getEyeHeight(), over.z, 0, 90);
+                    player.setItemInHand(InteractionHand.MAIN_HAND, tank(new FluidStack(Fluids.WATER, 2_000)));
+                    player.setShiftKeyDown(true);
+                    player.gameMode.useItem(player, test.getLevel(), player.getItemInHand(InteractionHand.MAIN_HAND), InteractionHand.MAIN_HAND);
+                    player.setShiftKeyDown(false);
+                    test.assertTrue(test.getBlockState(slab).getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)
+                            && test.getBlockState(slab.above()).isAir()
+                            && SimpleLiquidTank.content(player.getItemInHand(InteractionHand.MAIN_HAND)).getAmount() == 1_000,
+                            "The slab takes the water: " + test.getBlockState(slab) + ", above " + test.getBlockState(slab.above()));
+                    test.setBlock(slab, Blocks.STONE_SLAB);
+                    player.setItemInHand(InteractionHand.MAIN_HAND, tank(new FluidStack(Fluids.LAVA, 1_000)));
+                    player.setShiftKeyDown(true);
+                    player.gameMode.useItem(player, test.getLevel(), player.getItemInHand(InteractionHand.MAIN_HAND), InteractionHand.MAIN_HAND);
+                    player.setShiftKeyDown(false);
+                    test.assertTrue(test.getBlockState(slab.above()).is(Blocks.LAVA)
+                            && !test.getBlockState(slab).getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED),
+                            "Lava does not go into the slab, but above it: " + test.getBlockState(slab.above()));
+                    test.setBlock(slab.above(), Blocks.AIR);
+
                     // On top of the world, where no block can go, placing keeps the liquid in the tank.
                     var level = test.getLevel();
                     var top = new BlockPos(test.absolutePos(pool).getX(), level.getMaxY(), test.absolutePos(pool).getZ());

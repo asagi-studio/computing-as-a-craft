@@ -141,15 +141,15 @@ public final class LiquidGameTest {
         var source = new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(2, 8_000);
         source.set(0, WATER, 4_000);
         source.set(1, LAVA, 4_000);
-        var taken = com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(source, liquid -> liquid.equals(LAVA) ? 1_000 : 0, liquid -> 0);
-        test.assertTrue(taken != null && taken.resource().equals(LAVA) && taken.amount() == 1_000, "The lava goes on: " + taken);
+        var taken = com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(source, liquid -> liquid.equals(LAVA) ? 1_000 : 0, new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(1, 0));
+        test.assertTrue(taken != null && taken.liquid().equals(LAVA) && taken.amount() == 1_000, "The lava goes on: " + taken);
         test.assertTrue(source.getAmountAsLong(0) == 4_000 && source.getAmountAsLong(1) == 3_000, "Only the lava leaves the source");
-        taken = com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(source, liquid -> 300, liquid -> 0);
-        test.assertTrue(taken != null && taken.resource().equals(WATER) && taken.amount() == 300, "Only the room comes out: " + taken);
-        test.assertTrue(com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(source, liquid -> 0, liquid -> 0) == null,
+        taken = com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(source, liquid -> 300, new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(1, 0));
+        test.assertTrue(taken != null && taken.liquid().equals(WATER) && taken.amount() == 300, "Only the room comes out: " + taken);
+        test.assertTrue(com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(source, liquid -> 0, new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(1, 0)) == null,
                 "No room for any liquid: full");
         var empty = new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(2, 8_000);
-        test.assertTrue(com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(empty, liquid -> 1_000, liquid -> 0) == null,
+        test.assertTrue(com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(empty, liquid -> 1_000, new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(1, 0)) == null,
                 "An empty source gives nothing");
 
         // A tank that gives its water two buckets at a time only: the lava behind it still goes; with room in the
@@ -162,10 +162,10 @@ public final class LiquidGameTest {
         };
         coarse.set(0, WATER, 4_000);
         coarse.set(1, LAVA, 4_000);
-        taken = com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(coarse, liquid -> 1_000, liquid -> 0);
-        test.assertTrue(taken != null && taken.resource().equals(LAVA) && taken.amount() == 1_000, "The coarse water lets the lava go: " + taken);
-        taken = com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(coarse, liquid -> 1_000, liquid -> 1_000);
-        test.assertTrue(taken != null && taken.resource().equals(WATER) && taken.amount() == 2_000, "With a spare bucket, two come out: " + taken);
+        taken = com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(coarse, liquid -> 1_000, new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(1, 0));
+        test.assertTrue(taken != null && taken.liquid().equals(LAVA) && taken.amount() == 1_000, "The coarse water lets the lava go: " + taken);
+        taken = com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(coarse, liquid -> 1_000, new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(1, 2_000));
+        test.assertTrue(taken != null && taken.liquid().equals(WATER) && taken.amount() == 2_000, "With a spare bucket, two come out: " + taken);
         test.succeed();
     }
 
@@ -298,5 +298,63 @@ public final class LiquidGameTest {
                     test.assertTrue(balancer.sent(0) == 0 && balancer.sent(1) == 1 && pc.storage(0).isEmpty(), "Only the second row took it");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A tank that gives two buckets at a time and takes nothing back, and a pipe that fills the importer's buffer with
+     * lava the moment the water leaves the tank: the water goes into the buffer as it leaves, so the pipe finds the
+     * buffer taken, and no water is lost (one bucket is sent, the other waits in the buffer).
+     */
+    public static void importerLosesNoLiquid(GameTestHelper test) {
+        var pipeOn = new boolean[1];
+        var buffer = new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(1, 4_000);
+        var tank = new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(1, 8_000) {
+            @Override public int extract(int index, FluidResource resource, int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext tx) {
+                amount = amount / 2_000 * 2_000;
+                return amount <= 0 ? 0 : super.extract(index, resource, amount, tx);
+            }
+            @Override public int insert(int index, FluidResource resource, int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext tx) { return 0; }
+            @Override protected void onContentsChanged(int index, net.neoforged.neoforge.fluids.FluidStack previous) {
+                if (!pipeOn[0]) return;
+                try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                    buffer.insert(0, LAVA, 4_000, tx);
+                    tx.commit();
+                }
+            }
+        };
+        tank.set(0, WATER, 4_000);
+        pipeOn[0] = true;
+        var received = new int[1];
+        var receiver = new com.asagistudio.caac.network.transfer.DataReceiver() {
+            @Override public boolean hasRoom(ItemStack item) { return false; }
+            @Override public void receive(ItemStack item) {}
+            @Override public boolean takesItems() { return false; }
+            @Override public boolean takesLiquids() { return true; }
+            @Override public int liquidRoom(FluidResource liquid, int most) { return most; }
+            @Override public int receiveLiquid(FluidResource liquid, int most) { received[0] += most; return most; }
+        };
+        var taken = com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.importFrom(tank, receiver, buffer);
+        test.assertTrue(taken != null && taken.amount() == 2_000 && received[0] == 1_000, "Two buckets leave, one is sent: " + taken + ", " + received[0]);
+        long water = tank.getAmountAsLong(0) + received[0] + (buffer.getResource(0).equals(WATER) ? buffer.getAmountAsLong(0) : 0);
+        test.assertTrue(water == 4_000, "No water is lost: tank " + tank.getAmountAsLong(0) + ", sent " + received[0]
+                + ", buffer " + buffer.getAmountAsLong(0) + " " + buffer.getResource(0));
+        test.succeed();
+    }
+
+    /** Placing with the tank: water goes into a slab or stairs as with a bucket; lava, and solid blocks, take none. */
+    public static void tankFillsWaterloggable(GameTestHelper test) {
+        var player = test.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        var at = new BlockPos(1, 1, 1);
+        java.util.function.Function<net.minecraft.world.level.material.Fluid, Boolean> takes =
+                fluid -> com.asagistudio.caac.item.liquid.SimpleLiquidTank.takesLiquid(test.getLevel(), player, test.absolutePos(at), fluid);
+        test.setBlock(at, Blocks.STONE_SLAB);
+        test.assertTrue(takes.apply(Fluids.WATER) && !takes.apply(Fluids.LAVA), "A slab takes water, not lava");
+        test.setBlock(at, Blocks.OAK_STAIRS);
+        test.assertTrue(takes.apply(Fluids.WATER), "Stairs take water");
+        test.setBlock(at, Blocks.STONE);
+        test.assertTrue(!takes.apply(Fluids.WATER), "Stone takes none: the water goes beside it");
+        test.setBlock(at, Blocks.SHORT_GRASS);
+        test.assertTrue(takes.apply(Fluids.LAVA), "Grass is replaced");
+        test.succeed();
     }
 }
