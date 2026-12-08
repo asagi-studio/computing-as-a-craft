@@ -202,4 +202,47 @@ public final class BatteryGameTest {
                 .thenExecuteAfter(2, () -> test.assertTrue(chunk.isUnsaved(), "What the router took is to be saved"))
                 .thenSucceed();
     }
+    /** Cut off with the wiring wrench, a battery gives nothing more at once, not after the router's next count. */
+    public static void cutCableStopsAtOnce(GameTestHelper test) {
+        // High above the other tests: battery, two cables, router.
+        var batteryPos = new BlockPos(0, 12, 5);
+        var first = new BlockPos(1, 12, 5);
+        var second = new BlockPos(2, 12, 5);
+        var routerPos = new BlockPos(3, 12, 5);
+        test.setBlock(batteryPos, ModBlocks.BATTERY.get());
+        test.setBlock(first, ModBlocks.CABLE.get());
+        test.setBlock(second, ModBlocks.CABLE.get());
+        test.setBlock(routerPos, ModBlocks.ROUTER.get());
+        var battery = test.getBlockEntity(batteryPos, BatteryBlockEntity.class);
+        var router = test.getBlockEntity(routerPos, RouterBlockEntity.class);
+        battery.core().load(100_000);
+        router.battery().load(router.battery().capacity(), true);
+        long[] before = new long[1];
+        test.startSequence()
+                .thenExecuteAfter(PowerSettings.WINDOW + 3, () -> test.assertTrue(battery.core().outRate() > 0, "The router draws on the battery"))
+                .thenExecute(() -> {
+                    var a = test.getBlockEntity(first, com.asagistudio.caac.block.cable.lan.CableConnections.class);
+                    var b = test.getBlockEntity(second, com.asagistudio.caac.block.cable.lan.CableConnections.class);
+                    test.assertFalse(a.toggleWith(b, Direction.EAST), "The wrench cuts the cables apart");
+                    before[0] = battery.core().stored();
+                })
+                .thenExecuteAfter(5, () -> test.assertTrue(battery.core().stored() == before[0],
+                        "The cut-off battery gives nothing more: " + before[0] + " then " + battery.core().stored()))
+                .thenSucceed();
+    }
+
+    /** Power moves only with devices still in place and in loaded chunks. */
+    public static void onlyLiveDevicesMovePower(GameTestHelper test) {
+        test.setBlock(BATTERY, ModBlocks.BATTERY.get());
+        var battery = test.getBlockEntity(BATTERY, BatteryBlockEntity.class);
+        test.assertTrue(battery.live(), "A battery in place is live");
+        // One kept by a router's count, but whose chunk is not loaded (as while it waits to unload).
+        var far = new BlockPos(29_000_000, 64, 29_000_000);
+        var away = new BatteryBlockEntity(far, battery.getBlockState());
+        away.setLevel(test.getLevel());
+        test.assertFalse(test.getLevel().hasChunkAt(far) || away.live(), "A battery in an unloaded chunk is not live");
+        test.setBlock(BATTERY, net.minecraft.world.level.block.Blocks.AIR);
+        test.assertFalse(battery.live(), "A battery taken away is not live");
+        test.succeed();
+    }
 }

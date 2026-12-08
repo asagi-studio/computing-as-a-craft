@@ -34,6 +34,16 @@ public abstract class NetworkDeviceBlock extends BaseEntityBlock {
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(LIT); }
 
+    /** A device placed or taken away changes what the cables reach (a lamp turning on or off does not). */
+    @Override protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
+        super.onPlace(state, level, pos, old, moved);
+        if (!old.is(state.getBlock())) com.asagistudio.caac.network.topology.CableTopology.changed();
+    }
+    @Override protected void affectNeighborsAfterRemoval(BlockState state, net.minecraft.server.level.ServerLevel level, BlockPos pos, boolean moved) {
+        super.affectNeighborsAfterRemoval(state, level, pos, moved);
+        com.asagistudio.caac.network.topology.CableTopology.changed();
+    }
+
     /** The network tester inspects the device instead of opening it. */
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,

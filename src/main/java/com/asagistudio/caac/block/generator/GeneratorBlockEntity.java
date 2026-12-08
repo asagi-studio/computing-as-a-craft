@@ -10,6 +10,7 @@ import com.asagistudio.caac.network.nic.AddressAssignment;
 import com.asagistudio.caac.network.service.Service;
 import com.asagistudio.caac.network.service.ServiceHost;
 import com.asagistudio.caac.network.topology.CableNetwork;
+import com.asagistudio.caac.network.topology.CableTopology;
 import com.asagistudio.caac.power.GeneratorCore;
 import com.asagistudio.caac.power.PowerSettings;
 import com.asagistudio.caac.power.PowerFlow;
@@ -51,6 +52,8 @@ public final class GeneratorBlockEntity extends NetworkDeviceEntity implements W
     /** What it put into batteries, per tick, averaged. */
     private final RateMeter charging = new RateMeter();
     private boolean routersCounted;
+    /** The cabling's change count at the last count: when it moves, the generator counts again before handing out. */
+    private long countedAt = -1;
 
     public GeneratorBlockEntity(BlockPos pos, BlockState state) { super(ModBlocks.GENERATOR_ENTITY.get(), pos, state); }
     @Override public int menuKind() { return 3; }
@@ -60,13 +63,13 @@ public final class GeneratorBlockEntity extends NetworkDeviceEntity implements W
     public GeneratorCore.State state() { return core.state(!fuel.getFirst().isEmpty()); }
     /** The routers its cables reach, as last counted. */
     public List<RouterBlockEntity> routers() {
-        if (!routersCounted) countRouters();
+        if (!routersCounted || countedAt != CableTopology.changes()) countRouters();
         return List.copyOf(routers);
     }
 
     /** The Simple Batteries its cables reach, as last counted: they get what the routers have no room for. */
     public List<BatteryBlockEntity> batteries() {
-        if (!routersCounted) countRouters();
+        if (!routersCounted || countedAt != CableTopology.changes()) countRouters();
         return List.copyOf(batteries);
     }
     /** What it charged its batteries with lately, per tick. */
@@ -166,6 +169,7 @@ public final class GeneratorBlockEntity extends NetworkDeviceEntity implements W
     }
     private void countRouters() {
         routersCounted = true;
+        countedAt = CableTopology.changes();
         var found = new LinkedHashSet<RouterBlockEntity>();
         var banks = new LinkedHashSet<BatteryBlockEntity>();
         for (Direction face : Direction.values()) {
@@ -185,8 +189,9 @@ public final class GeneratorBlockEntity extends NetworkDeviceEntity implements W
      * keeps burning until the batteries are full too.
      */
     private void hand() {
-        var to = routers();
-        var banks = batteries();
+        // Only devices still in place and in loaded chunks: what they take must be saved with what this gives.
+        var to = routers().stream().filter(RouterBlockEntity::live).toList();
+        var banks = batteries().stream().filter(BatteryBlockEntity::live).toList();
         int available = core.output();
         if (to.isEmpty() && banks.isEmpty() || available == 0) return;
         var hand = PowerFlow.hand(available, to.stream().mapToInt(router -> router.battery().room()).toArray(),
