@@ -15,6 +15,8 @@ public final class MachineCore {
     private int progress;
     /** The port to look at first for the next piece: the one after the last finished. */
     private int next;
+    /** Whether the last tick began a new piece. */
+    private boolean began;
 
     /** {@code duration} is how many ticks one piece takes. */
     public MachineCore(int ports, int duration) {
@@ -25,11 +27,12 @@ public final class MachineCore {
 
     /** One tick of work: answers the port whose piece is done now, or -1. */
     public int tick(IntPredicate ready) {
+        began = false;
         if (current >= 0 && !ready.test(current)) stop();
         if (current < 0) {
             for (int i = 0; i < ports; i++) {
                 int port = (next + i) % ports;
-                if (ready.test(port)) { current = port; break; }
+                if (ready.test(port)) { current = port; began = true; break; }
             }
             if (current < 0) return -1;
         }
@@ -44,6 +47,8 @@ public final class MachineCore {
         current = -1;
         progress = 0;
     }
+    /** Whether the last tick began a new piece: the materials it began with are the ones it may finish. */
+    public boolean began() { return began; }
     /** Whether a piece is in progress. */
     public boolean working() { return current >= 0; }
     /** The port being worked, or -1. */

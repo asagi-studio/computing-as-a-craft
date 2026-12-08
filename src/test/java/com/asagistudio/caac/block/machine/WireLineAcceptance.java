@@ -27,7 +27,7 @@ public final class WireLineAcceptance {
     private static void act(ServerPlayer player, String action, int port, String text, int appPort) {
         new MachineAction(player.containerMenu.containerId, action, port, text, appPort).apply(player);
     }
-    private static void shiftClick(ServerPlayer player, ItemStack stack) {
+    static void shiftClick(ServerPlayer player, ItemStack stack) {
         player.getInventory().setItem(9, stack);
         var menu = player.containerMenu;
         for (int i = 0; i < menu.slots.size(); i++) {

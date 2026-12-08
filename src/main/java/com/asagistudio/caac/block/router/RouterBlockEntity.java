@@ -46,7 +46,6 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
     /** The Simple Batteries on its LAN, as last counted: it draws on them for what its generators leave short. */
     private final List<BatteryBlockEntity> banks = new ArrayList<>();
     /** What the devices on the router's LAN use, and how many they are, as last counted. */
-    private int deviceUse;
     private int devices;
     private boolean counted;
     /** The cabling's change count at the last count: when it moves, the router counts again before drawing. */
@@ -83,7 +82,16 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
     /** What the router itself uses each tick. */
     public int ownUse() { return ownUse; }
     /** What the router and the devices on its LAN use each tick, whether it runs or not. */
-    public int totalUse() { count(); return ownUse + deviceUse; }
+    /**
+     * What it uses this tick: itself and its LAN's devices. The devices are found once a window, but each one's use is
+     * read now, since a machine draws more while it works a piece and less once it stops.
+     */
+    public int totalUse() {
+        count();
+        int use = ownUse;
+        for (var device : consumers) if (!device.isRemoved()) use += device.powerUse();
+        return use;
+    }
     /** How many devices on its LAN draw power from it. */
     public int poweredDevices() { count(); return devices; }
     /** The average of what generators and pipes delivered into the battery, per tick. */
@@ -132,7 +140,7 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
         if (counted && countedAt == CableTopology.changes() || level == null) return;
         counted = true;
         countedAt = CableTopology.changes();
-        deviceUse = devices = 0;
+        devices = 0;
         consumers.clear();
         banks.clear();
         poweredFace().ifPresent(face -> {
@@ -141,7 +149,6 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
                 if (port.device() instanceof BatteryBlockEntity bank && !banks.contains(bank)) banks.add(bank);
                 int use = port.device().powerUse();
                 if (use <= 0) continue;
-                deviceUse += use;
                 devices++;
                 consumers.add(port.device());
             }

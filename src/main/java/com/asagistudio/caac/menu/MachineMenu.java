@@ -46,7 +46,7 @@ public final class MachineMenu extends AbstractContainerMenu {
     public static int inventoryY(MachineBlockEntity.Layout layout) {
         return tabbed(layout) ? PORT_TOP + TAB_H + TABBED_WELL_H + 15 : portTop(layout.ports()) + 12;
     }
-    /** The port a tabbed screen shows (on the client; the server takes clicks on any slot). */
+    /** The port a tabbed screen shows. The screen tells the server, so a shift-click goes to that port's slots only. */
     public int shown;
 
     private final MachineBlockEntity machine;
@@ -101,6 +101,7 @@ public final class MachineMenu extends AbstractContainerMenu {
         MachineSlot(Container container, int index, int x, int y, int port) { super(container, index, x, y); this.port = port; }
         /** A tabbed screen draws and clicks only the shown port's slots. */
         @Override public boolean isActive() { return machine != null || !tabbed(layout) || port == shown; }
+        boolean shown() { return !tabbed(layout) || port == shown; }
         @Override public boolean mayPlace(ItemStack stack) {
             if (layout.kindOf(getContainerSlot()) == 2) return false;
             return machine == null || machine.canPlaceItem(getContainerSlot(), stack);
@@ -164,6 +165,12 @@ public final class MachineMenu extends AbstractContainerMenu {
     }
 
     @Override public boolean stillValid(Player player) { return machine == null || Container.stillValidBlockEntity(machine, player); }
+    /** A tab on the screen: button {@code n} shows port {@code n}. */
+    @Override public boolean clickMenuButton(Player player, int button) {
+        if (!tabbed(layout) || button < 0 || button >= layout.ports()) return false;
+        shown = button;
+        return true;
+    }
     @Override public ItemStack quickMoveStack(Player player, int index) {
         Slot slot = slots.get(index);
         if (!slot.hasItem()) return ItemStack.EMPTY;
@@ -173,9 +180,9 @@ public final class MachineMenu extends AbstractContainerMenu {
         if (index < ownSlots) moved = moveItemStackTo(stack, ownSlots, slots.size(), true);
         else {
             moved = false;
-            // Into the first tool or material slot that takes it, as the machine decides.
+            // Into the first tool or material slot that takes it, as the machine decides; on a tabbed screen, of the shown port.
             for (int i = 0; i < ownSlots && !stack.isEmpty(); i++) {
-                if (slots.get(i).mayPlace(stack) && moveItemStackTo(stack, i, i + 1, false)) moved = true;
+                if (((MachineSlot) slots.get(i)).shown() && slots.get(i).mayPlace(stack) && moveItemStackTo(stack, i, i + 1, false)) moved = true;
             }
         }
         if (!moved) return ItemStack.EMPTY;

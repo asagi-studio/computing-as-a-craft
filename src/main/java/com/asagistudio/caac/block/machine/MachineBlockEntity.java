@@ -115,9 +115,28 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
             for (int port = 0; port < layout.ports(); port++) statuses[port] = TransferStatus.NO_POWER;
             return;
         }
-        int done = core.tick(this::ready);
-        if (done >= 0) complete(done);
+        int done = core.tick(port -> ready(port) && (port != core.current() || sameMaterials(port)));
+        noteMaterials();
+        // The lamp lags a cut cable by up to two power windows: a piece is finished only on power the LAN has now.
+        if (done >= 0) {
+            if (CableNetwork.poweredAt(this)) complete(done);
+            else for (int port = 0; port < layout.ports(); port++) statuses[port] = TransferStatus.NO_POWER;
+        }
         if (pacer.tick(TransferSettings.SIMPLE_INTERVAL)) sendResults();
+    }
+    /** The port and the materials the piece in work began with: another material swapped in starts again from nothing. */
+    private int startedPort = -1;
+    private final List<net.minecraft.world.item.Item> startedWith = new ArrayList<>();
+    private void noteMaterials() {
+        if (!core.began()) { if (!core.working()) startedPort = -1; return; }
+        startedPort = core.current();
+        startedWith.clear();
+        if (startedPort >= 0) for (int i = 0; i < layout.inputs(); i++) startedWith.add(input(startedPort, i).getItem());
+    }
+    private boolean sameMaterials(int port) {
+        if (port != startedPort) return true;
+        for (int i = 0; i < layout.inputs(); i++) if (input(port, i).getItem() != startedWith.get(i)) return false;
+        return true;
     }
     /** Whether the port has a piece to work and room for what it makes. */
     public boolean ready(int port) { return work(port).filter(work -> fits(port, work.results())).isPresent(); }
@@ -132,31 +151,34 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
     private boolean fits(int port, List<ItemStack> results) {
         var slots = new ArrayList<ItemStack>();
         for (int i = 0; i < layout.outputs(); i++) slots.add(items.get(layout.output(port, i)).copy());
-        for (var made : results) {
-            var left = made.copy();
-            for (int i = 0; i < slots.size() && !left.isEmpty(); i++) {
-                var held = slots.get(i);
-                if (held.isEmpty()) { slots.set(i, left.copy()); left.setCount(0); }
-                else if (ItemStack.isSameItemSameComponents(held, left)) {
-                    int moved = Math.min(left.getCount(), held.getMaxStackSize() - held.getCount());
-                    held.grow(moved);
-                    left.shrink(moved);
-                }
-            }
-            if (!left.isEmpty()) return false;
-        }
+        for (var made : results) if (!place(slots, made.copy()).isEmpty()) return false;
         return true;
     }
     private void insertResult(int port, ItemStack made) {
-        for (int i = 0; i < layout.outputs() && !made.isEmpty(); i++) {
-            var held = items.get(layout.output(port, i));
-            if (held.isEmpty()) { items.set(layout.output(port, i), made.copy()); return; }
-            if (ItemStack.isSameItemSameComponents(held, made)) {
-                int moved = Math.min(made.getCount(), held.getMaxStackSize() - held.getCount());
-                held.grow(moved);
-                made.shrink(moved);
-            }
+        var slots = new ArrayList<ItemStack>();
+        for (int i = 0; i < layout.outputs(); i++) slots.add(items.get(layout.output(port, i)));
+        place(slots, made);
+        for (int i = 0; i < layout.outputs(); i++) items.set(layout.output(port, i), slots.get(i));
+    }
+    /**
+     * Puts {@code made} in {@code slots}: onto stacks of the same item first, then into empty slots, so that one kind
+     * never takes two slots while another kind has none. Answers what did not fit.
+     */
+    static ItemStack place(List<ItemStack> slots, ItemStack made) {
+        for (var held : slots) {
+            if (made.isEmpty()) break;
+            if (held.isEmpty() || !ItemStack.isSameItemSameComponents(held, made)) continue;
+            int moved = Math.min(made.getCount(), held.getMaxStackSize() - held.getCount());
+            held.grow(moved);
+            made.shrink(moved);
         }
+        for (int i = 0; i < slots.size() && !made.isEmpty(); i++) {
+            if (!slots.get(i).isEmpty()) continue;
+            int moved = Math.min(made.getCount(), made.getMaxStackSize());
+            slots.set(i, made.copyWithCount(moved));
+            made.shrink(moved);
+        }
+        return made;
     }
 
     // ---- Sending results on ----
@@ -271,6 +293,13 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
     @Override public boolean stillValid(Player player) { return Container.stillValidBlockEntity(this, player); }
     @Override public void clearContent() { items.clear(); }
     /** Hoppers and pipes put materials in and take results out, on every face; tools are the player's to change. */
+    /**
+     * What pipes and hoppers see: materials in, results out, never the tools. Every face is the same; a pipe that
+     * names no face gets the same slots and rules (the plain wrapper would hand it every slot, tools included).
+     */
+    public static net.neoforged.neoforge.transfer.ResourceHandler<net.neoforged.neoforge.transfer.item.ItemResource> pipes(MachineBlockEntity machine, Direction side) {
+        return new net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper(machine, side == null ? Direction.UP : side);
+    }
     @Override public int[] getSlotsForFace(Direction side) {
         return IntStream.range(0, items.size()).filter(slot -> layout.kindOf(slot) != 0).toArray();
     }

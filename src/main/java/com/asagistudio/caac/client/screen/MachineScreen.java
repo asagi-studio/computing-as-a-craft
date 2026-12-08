@@ -80,6 +80,8 @@ public final class MachineScreen extends AbstractContainerScreen<MachineMenu> {
     }
     /** Shows {@code port} on a tabbed screen: its fields and slots, the other ports' hidden. */
     private void show(int port) {
+        // The server learns the port too: a shift-click goes to the port on show.
+        if (menu.shown != port && minecraft != null && minecraft.gameMode != null) minecraft.gameMode.handleInventoryButtonClick(menu.containerId, port);
         menu.shown = port;
         for (int p = 0; p < tabs.length; p++) {
             tabs[p].active = p != port;
@@ -97,6 +99,10 @@ public final class MachineScreen extends AbstractContainerScreen<MachineMenu> {
     private void showAddress() {
         lastAddress = menu.address();
         address.setValue(lastAddress);
+    }
+    /** Typing in a field keeps its keys: "e" in "press.local" is a letter, not the inventory key. */
+    @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        return CaacGui.typing(getFocused(), event) || super.keyPressed(event);
     }
     @Override protected void containerTick() {
         super.containerTick();

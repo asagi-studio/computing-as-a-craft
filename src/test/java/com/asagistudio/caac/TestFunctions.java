@@ -38,6 +38,12 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_crusher_keeps_dust"), com.asagistudio.caac.block.machine.MachineGameTest::crusherKeepsDustForPipes);
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_no_power"), com.asagistudio.caac.block.machine.MachineGameTest::noPowerNoWork);
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_wire_line"), com.asagistudio.caac.block.machine.WireLineAcceptance::run);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_cut_cable_finishes_nothing"), com.asagistudio.caac.block.machine.MachineEdgeGameTest::cutCableFinishesNothing);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_router_live_rate"), com.asagistudio.caac.block.machine.MachineEdgeGameTest::routerDrawsTheLiveRate);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_results_stack_first"), com.asagistudio.caac.block.machine.MachineEdgeGameTest::resultsStackFirst);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_unsided_pipes"), com.asagistudio.caac.block.machine.MachineEdgeGameTest::unsidedPipesKeepOffTools);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_shift_click_tab"), com.asagistudio.caac.block.machine.MachineEdgeGameTest::shiftClickGoesToTheShownPort);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_swap_starts_again"), com.asagistudio.caac.block.machine.MachineEdgeGameTest::swappedMaterialStartsAgain);
             registry.register(Identifier.fromNamespaceAndPath("caac", "chip_exposure_masks"), com.asagistudio.caac.block.machine.ChipGameTest::exposureTakesWhatItsMaskAsks);
             registry.register(Identifier.fromNamespaceAndPath("caac", "chip_crystallizer_wafers"), com.asagistudio.caac.block.machine.ChipGameTest::crystallizerGrowsWafers);
             registry.register(Identifier.fromNamespaceAndPath("caac", "chip_sort_defects_back"), com.asagistudio.caac.block.machine.ChipGameTest::sortDefectsBack);

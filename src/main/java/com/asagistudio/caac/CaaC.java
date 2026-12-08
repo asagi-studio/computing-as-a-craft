@@ -26,10 +26,10 @@ public final class CaaC {
         event.registerBlockEntity(Capabilities.Energy.BLOCK, ModBlocks.ROUTER_ENTITY.get(), (router, side) -> router.energyInput());
         event.registerBlockEntity(Capabilities.Energy.BLOCK, ModBlocks.BASIC_ROUTER_ENTITY.get(), (router, side) -> router.energyInput());
         // Pipes and hoppers push into an importer's buffer and pull from an exporter's.
-        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.PRESS_ENTITY.get(), net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper::new);
-        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.CRUSHER_ENTITY.get(), net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper::new);
-        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.CRYSTALLIZER_ENTITY.get(), net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper::new);
-        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.EXPOSURE_ENTITY.get(), net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper::new);
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.PRESS_ENTITY.get(), com.asagistudio.caac.block.machine.MachineBlockEntity::pipes);
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.CRUSHER_ENTITY.get(), com.asagistudio.caac.block.machine.MachineBlockEntity::pipes);
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.CRYSTALLIZER_ENTITY.get(), com.asagistudio.caac.block.machine.MachineBlockEntity::pipes);
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.EXPOSURE_ENTITY.get(), com.asagistudio.caac.block.machine.MachineBlockEntity::pipes);
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.IMPORTER_ENTITY.get(), (plate, side) -> plate.pipeSlots(true));
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.EXPORTER_ENTITY.get(), (plate, side) -> plate.pipeSlots(false));
         // Pipes pour into a liquid importer's buffer and drain a liquid exporter's.
