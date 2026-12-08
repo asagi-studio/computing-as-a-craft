@@ -8,6 +8,7 @@ import com.asagistudio.caac.network.routing.RouterInterface;
 import com.asagistudio.caac.network.routing.RouterLinks;
 import com.asagistudio.caac.network.topology.CableKind;
 import com.asagistudio.caac.network.topology.CableNetwork;
+import com.asagistudio.caac.network.topology.CableTopology;
 import com.asagistudio.caac.power.Battery;
 import com.asagistudio.caac.power.PowerFlow;
 import com.asagistudio.caac.block.battery.BatteryBlockEntity;
@@ -48,6 +49,8 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
     private int deviceUse;
     private int devices;
     private boolean counted;
+    /** The cabling's change count at the last count: when it moves, the router counts again before drawing. */
+    private long countedAt = -1;
     /** The devices on its LAN that use power, as last counted: the router tells them whether it runs. */
     private final List<NetworkDeviceEntity> consumers = new ArrayList<>();
     private final EnergyInput energyInput = new EnergyInput();
@@ -126,8 +129,9 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
     /** Counts again what the devices on its LAN use, on the next look. */
     public void recount() { counted = false; }
     private void count() {
-        if (counted || level == null) return;
+        if (counted && countedAt == CableTopology.changes() || level == null) return;
         counted = true;
+        countedAt = CableTopology.changes();
         deviceUse = devices = 0;
         consumers.clear();
         banks.clear();
@@ -177,7 +181,7 @@ public class RouterBlockEntity extends NetworkDeviceEntity {
         count();
         int shortfall = battery.room();
         if (shortfall <= 0 || banks.isEmpty()) return;
-        var live = banks.stream().filter(bank -> !bank.isRemoved()).toList();
+        var live = banks.stream().filter(BatteryBlockEntity::live).toList();
         int[] given = PowerFlow.discharge(shortfall, live.stream().mapToInt(BatteryBlockEntity::available).toArray());
         for (int i = 0; i < live.size(); i++) {
             if (given[i] <= 0) continue;

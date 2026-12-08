@@ -29,6 +29,7 @@ public final class CableConnections extends BlockEntity {
         boolean enable = !linked(level, worldPosition, face, neighbor.worldPosition);
         setFace(face, enable);
         neighbor.setFace(face.getOpposite(), enable);
+        com.asagistudio.caac.network.topology.CableTopology.changed();
         return enable;
     }
     private void setFace(Direction face, boolean enable) {

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:battery_cut_cable_stops_at_once",
+  "max_ticks": 400,
+  "structure": "minecraft:empty"
+}

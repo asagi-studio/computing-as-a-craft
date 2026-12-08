@@ -28,6 +28,14 @@ public abstract class NetworkDeviceEntity extends BlockEntity {
      */
     public boolean singleAddress() { return true; }
     /**
+     * Whether power may move to or from this device now: it is still the block entity at its place, and its chunk is
+     * loaded. A chunk waiting to unload may keep the entity a little longer, but nothing marks it for saving any more,
+     * so power moved then would be lost on one side or made on the other.
+     */
+    public boolean live() {
+        return !isRemoved() && level != null && level.hasChunkAt(worldPosition) && level.getBlockEntity(worldPosition) == this;
+    }
+    /**
      * The face that stands for the NIC reached through {@code face}: the first cabled face of the same NIC, so every
      * face of one NIC names it the same way. A single-address device has one NIC on every face; a Basic Router has
      * one per cable kind. A face without a cable answers itself.

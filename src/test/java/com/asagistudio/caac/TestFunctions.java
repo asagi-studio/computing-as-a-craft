@@ -80,6 +80,8 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "battery_no_exchange"), com.asagistudio.caac.power.BatteryGameTest::noExchange);
             registry.register(Identifier.fromNamespaceAndPath("caac", "battery_two_faces_count_once"), com.asagistudio.caac.power.BatteryGameTest::twoFacesCountOnce);
             registry.register(Identifier.fromNamespaceAndPath("caac", "battery_draw_saved_at_once"), com.asagistudio.caac.power.BatteryGameTest::drawIsSavedAtOnce);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "battery_cut_cable_stops_at_once"), com.asagistudio.caac.power.BatteryGameTest::cutCableStopsAtOnce);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "battery_only_live_devices_move_power"), com.asagistudio.caac.power.BatteryGameTest::onlyLiveDevicesMovePower);
             registry.register(Identifier.fromNamespaceAndPath("caac", "battery_workflow"), com.asagistudio.caac.block.battery.BatteryAcceptance::run);
             registry.register(Identifier.fromNamespaceAndPath("caac", "battery_item_keeps_power"), com.asagistudio.caac.power.BatteryItemGameTest::keepsPower);
             registry.register(Identifier.fromNamespaceAndPath("caac", "battery_item_creative_keeps_power"), com.asagistudio.caac.power.BatteryItemGameTest::creativeKeepsPower);
