@@ -57,7 +57,8 @@ public final class SimpleLiquidTank extends Item {
         if (place && level.getFluidState(at).isSourceOfType(content(player.getItemInHand(hand)).copy().getFluid())) return InteractionResult.FAIL;
         if (level.isClientSide()) return InteractionResult.SUCCESS;
         var tank = ItemAccess.forPlayerInteraction(player, hand).getCapability(Capabilities.Fluid.ITEM);
-        var moved = place ? FluidUtil.tryPlaceFluid(tank, player, level, at, false, null) : pickUp(tank, player, level, pos, hit.getDirection());
+        // Placing checks that the block really took the liquid (a block of another mod may say it can, yet not), or the tank keeps it.
+        var moved = place ? FluidUtil.tryPlaceFluid(tank, player, level, at, true, null) : pickUp(tank, player, level, pos, hit.getDirection());
         // The access may have put a new stack in the hand: hand that on, or the old one would be put back.
         return moved.isEmpty() ? InteractionResult.FAIL : InteractionResult.SUCCESS.heldItemTransformedTo(player.getItemInHand(hand));
     }
