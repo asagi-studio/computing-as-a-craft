@@ -92,6 +92,11 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
     public abstract boolean accepts(int port, int index, ItemStack stack);
     /** The work the port can do with what it holds now, if any. */
     protected abstract Optional<Work> work(int port);
+    /**
+     * Every set of results a piece of {@code work} may end in: a piece begins only when each fits. Most kinds make
+     * just what {@link #work} said; an exposure machine's chips come out good or defective.
+     */
+    protected List<List<ItemStack>> outcomes(int port, Work work) { return List.of(work.results()); }
     /** What a finished piece makes: what {@link #work} said, unless the kind rolls for it (an exposure machine's yield). */
     protected List<ItemStack> finish(int port, Work work) { return work.results(); }
     /** A line the screen shows beside a port's slots, from the tool in it: what an exposure mask takes. */
@@ -110,13 +115,17 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
 
     @Override public void serverTick() {
         super.serverTick();
-        if (!powered()) {
+        // A machine without a cable beside it has no power at once, before its lamp goes out: the piece is dropped.
+        if (!powered() || core.working() && !cabled()) {
+            if (core.working()) dirty();
             core.stop();
             for (int port = 0; port < layout.ports(); port++) statuses[port] = TransferStatus.NO_POWER;
             return;
         }
         int done = core.tick(port -> ready(port) && (port != core.current() || sameMaterials(port)));
         noteMaterials();
+        // The piece's progress is saved: a chunk saved mid-piece is saved again as it comes along.
+        if (core.working() || done >= 0) dirty();
         // The lamp lags a cut cable by up to two power windows: a piece is finished only on power the LAN has now.
         if (done >= 0) {
             if (CableNetwork.poweredAt(this)) complete(done);
@@ -129,6 +138,12 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
     private final List<net.minecraft.world.item.Item> startedWith = new ArrayList<>();
     private void noteMaterials() {
         if (!core.began()) { if (!core.working()) startedPort = -1; return; }
+        noteStartedMaterials();
+    }
+    /** Marks the chunk for saving, without telling the neighbours: only the piece's progress changed. */
+    private void dirty() { if (level != null) level.blockEntityChanged(getBlockPos()); }
+    /** The materials the piece in work holds now are the ones it began with: as it begins, or as it is loaded. */
+    private void noteStartedMaterials() {
         startedPort = core.current();
         startedWith.clear();
         if (startedPort >= 0) for (int i = 0; i < layout.inputs(); i++) startedWith.add(input(startedPort, i).getItem());
@@ -139,9 +154,13 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
         return true;
     }
     /** Whether the port has a piece to work and room for what it makes. */
-    public boolean ready(int port) { return work(port).filter(work -> fits(port, work.results())).isPresent(); }
+    public boolean ready(int port) { return work(port).filter(work -> fitsAll(port, work)).isPresent(); }
+    private boolean fitsAll(int port, Work work) {
+        for (var results : outcomes(port, work)) if (!fits(port, results)) return false;
+        return true;
+    }
     private void complete(int port) {
-        var work = work(port).filter(w -> fits(port, w.results()));
+        var work = work(port).filter(w -> fitsAll(port, w));
         if (work.isEmpty()) return;
         for (int i = 0; i < layout.inputs(); i++) items.get(layout.input(port, i)).shrink(work.get().consume()[i]);
         for (var made : finish(port, work.get())) insertResult(port, made.copy());
@@ -204,8 +223,7 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
         for (int port = 0; port < layout.ports(); port++) {
             services[port] = null;
             if (!targets[port].set()) { statuses[port] = TransferStatus.NO_TARGET; continue; }
-            int slot = firstResult(port);
-            if (slot < 0) { statuses[port] = TransferStatus.IDLE; continue; }
+            if (!hasResults(port)) { statuses[port] = TransferStatus.IDLE; continue; }
             if (supplied == null) supplied = CableNetwork.poweredAt(this);
             if (!supplied) { statuses[port] = TransferStatus.NO_POWER; continue; }
             var to = ItemTransfer.target(this, targets[port]);
@@ -213,15 +231,21 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
             if (to.problem() != null) { statuses[port] = to.problem(); continue; }
             var receiver = to.receiver();
             if (!receiver.takesItems()) { statuses[port] = TransferStatus.NO_ITEMS; continue; }
-            if (!receiver.offer(items.get(slot))) { statuses[port] = TransferStatus.FULL; continue; }
-            items.get(slot).shrink(1);
-            statuses[port] = TransferStatus.SENDING;
-            setChanged();
+            // One item a turn: the first result the destination takes; one it refuses does not hold back the others.
+            statuses[port] = TransferStatus.FULL;
+            for (int i = 0; i < layout.outputs(); i++) {
+                var held = items.get(layout.output(port, i));
+                if (held.isEmpty() || !receiver.offer(held)) continue;
+                held.shrink(1);
+                statuses[port] = TransferStatus.SENDING;
+                setChanged();
+                break;
+            }
         }
     }
-    private int firstResult(int port) {
-        for (int i = 0; i < layout.outputs(); i++) if (!items.get(layout.output(port, i)).isEmpty()) return layout.output(port, i);
-        return -1;
+    private boolean hasResults(int port) {
+        for (int i = 0; i < layout.outputs(); i++) if (!items.get(layout.output(port, i)).isEmpty()) return true;
+        return false;
     }
 
     // ---- Taking items over the network ----
@@ -323,6 +347,7 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
         ContainerHelper.loadAllItems(in.childOrEmpty("items"), items);
         for (int port = 0; port < layout.ports(); port++) targets[port] = Endpoint.load(in, "target_" + port);
         core.load(in.getIntOr("work_port", -1), in.getIntOr("work_progress", 0), in.getIntOr("work_next", 0));
+        noteStartedMaterials();
     }
     @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);

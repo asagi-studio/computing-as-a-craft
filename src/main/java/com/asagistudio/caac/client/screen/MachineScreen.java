@@ -57,13 +57,16 @@ public final class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         for (int port = 0; port < menu.layout.ports(); port++) {
             int top = MachineMenu.wellTop(menu.layout, port), p = port;
             var target = AppScreen.destinationBox(font, leftPos + FIELD_X, topPos + top + FIELD_Y, CaacGui.IP_W, 16);
-            target.setValue(menu.targets[port]);
+            // A resize builds the fields again: they keep what the player last set or typed, not what the screen opened with.
+            String text = kept(targets[port], menu.targets[port]);
+            String typedPort = kept(ports[port], menu.targets[port].isEmpty() ? "" : Integer.toString(menu.targetPorts[port]));
+            target.setValue(text);
             targets[port] = addRenderableWidget(target);
             var appPort = new EditBox(font, leftPos + PORT_X, topPos + top + FIELD_Y, CaacGui.PORT_W, 16, Component.translatable("caac.app_port"));
             appPort.setMaxLength(5);
             appPort.setFilter(s -> s.matches("[0-9]*"));
             appPort.setHint(Component.translatable("caac.port_hint"));
-            appPort.setValue(menu.targets[port].isEmpty() ? "" : Integer.toString(menu.targetPorts[port]));
+            appPort.setValue(typedPort);
             ports[port] = addRenderableWidget(appPort);
             sets[port] = button(SET_X, top + FIELD_Y - 1, SET_W, Component.translatable("caac.set"), () -> {
                 if (targets[p].getValue().isBlank()) send("clear", p, "", 0);
@@ -78,6 +81,9 @@ public final class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         show(menu.shown);
         showAddress();
     }
+    /** What a field built again shows: what the old field held, or on the first build what the screen opened with. */
+    static String kept(EditBox old, String opened) { return kept(old == null ? null : old.getValue(), opened); }
+    static String kept(String old, String opened) { return old != null ? old : opened; }
     /** Shows {@code port} on a tabbed screen: its fields and slots, the other ports' hidden. */
     private void show(int port) {
         // The server learns the port too: a shift-click goes to the port on show.

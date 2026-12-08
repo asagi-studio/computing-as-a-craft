@@ -34,10 +34,11 @@ public final class MachineMenu extends AbstractContainerMenu {
     public static int outputX(MachineBlockEntity.Layout layout, int index) { return arrowX(layout) + 28 + index * 18; }
     public static int portTop(int port) { return PORT_TOP + port * PORT_STEP; }
     /**
-     * Whether the screen shows one port at a time, picked by a row of tabs: a machine of more than two ports would
-     * not fit a window at a large GUI scale with a well for each. Its well is taller, with a full-width state line.
+     * Whether the screen shows one port at a time, picked by a row of tabs: a machine of two ports or more would not
+     * fit a 240-pixel-high window (1280×720 at GUI scale 3) with a well for each. Its well is taller, with a full-width
+     * state line.
      */
-    public static boolean tabbed(MachineBlockEntity.Layout layout) { return layout.ports() > 2; }
+    public static boolean tabbed(MachineBlockEntity.Layout layout) { return layout.ports() > 1; }
     /** Below the tabs, a tabbed well; its state line. */
     public static final int TAB_H = 18, TABBED_WELL_H = 58, TABBED_STATUS_Y = 44;
     /** Where {@code port}'s well starts: its own place, or for a tabbed screen the one well's under the tabs. */
@@ -170,6 +171,10 @@ public final class MachineMenu extends AbstractContainerMenu {
         if (!tabbed(layout) || button < 0 || button >= layout.ports()) return false;
         shown = button;
         return true;
+    }
+    /** A double-click gathers from the shown port only: the hidden ports keep their materials and results. */
+    @Override public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
+        return (!(slot instanceof MachineSlot machineSlot) || machineSlot.shown()) && super.canTakeItemForPickAll(stack, slot);
     }
     @Override public ItemStack quickMoveStack(Player player, int index) {
         Slot slot = slots.get(index);

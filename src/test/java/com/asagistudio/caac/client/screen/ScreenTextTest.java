@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import org.junit.Test;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -323,8 +324,8 @@ public final class ScreenTextTest {
             assertTrue(arrowX + 24 < com.asagistudio.caac.menu.MachineMenu.outputX(layout, 0));
             if (layout.tools() > 0) assertTrue(com.asagistudio.caac.menu.MachineMenu.TOOL_X + 18 <= com.asagistudio.caac.menu.MachineMenu.inputX(layout, 0));
             assertTrue(com.asagistudio.caac.menu.MachineMenu.outputX(layout, layout.outputs() - 1) + 18 <= MachineScreen.statusX(layout));
-            // The screen fits a window at GUI scale 4 on a 1080p display, like the other device screens.
-            assertTrue(MachineScreen.height(layout) <= 260);
+            // The screen fits a 240-pixel-high window: 1280×720 at GUI scale 3, or 1080p at GUI scale 4.
+            assertTrue(MachineScreen.height(layout) <= 240);
         }
         // The destination row above the slots; the slots and two status lines inside the well.
         assertTrue(MachineScreen.FIELD_Y + 18 <= com.asagistudio.caac.menu.MachineMenu.SLOT_ROW);
@@ -346,12 +347,22 @@ public final class ScreenTextTest {
         }
     }
 
+    /** A resize builds the fields again: they show what was last set or typed, not what the screen opened with. */
+    @Test
+    public void machineFieldsKeepWhatWasSet() {
+        assertEquals("press.local", MachineScreen.kept((String) null, "press.local"));
+        assertEquals("", MachineScreen.kept("", "press.local"));
+        assertEquals("192.168.1.9", MachineScreen.kept("192.168.1.9", "press.local"));
+    }
+
     @Test
     public void tabbedMachineScreenFits() {
         var exposure = new com.asagistudio.caac.block.machine.MachineBlockEntity.Layout(3, 1, 2, 2);
         assertTrue(com.asagistudio.caac.menu.MachineMenu.tabbed(exposure));
-        assertTrue(!com.asagistudio.caac.menu.MachineMenu.tabbed(new com.asagistudio.caac.block.machine.MachineBlockEntity.Layout(2, 1, 1, 1)));
-        assertTrue(MachineScreen.height(exposure) <= 260);
+        // Two ports already need tabs: two wells would not fit a 240-pixel-high window.
+        assertTrue(com.asagistudio.caac.menu.MachineMenu.tabbed(new com.asagistudio.caac.block.machine.MachineBlockEntity.Layout(2, 1, 1, 1)));
+        assertTrue(!com.asagistudio.caac.menu.MachineMenu.tabbed(new com.asagistudio.caac.block.machine.MachineBlockEntity.Layout(1, 0, 1, 1)));
+        assertTrue(MachineScreen.height(exposure) <= 240);
         int arrowX = com.asagistudio.caac.menu.MachineMenu.arrowX(exposure);
         assertTrue(com.asagistudio.caac.menu.MachineMenu.inputX(exposure, 1) + 18 <= arrowX);
         assertTrue(arrowX + 24 < com.asagistudio.caac.menu.MachineMenu.outputX(exposure, 0));

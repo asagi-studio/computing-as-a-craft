@@ -44,6 +44,11 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_unsided_pipes"), com.asagistudio.caac.block.machine.MachineEdgeGameTest::unsidedPipesKeepOffTools);
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_shift_click_tab"), com.asagistudio.caac.block.machine.MachineEdgeGameTest::shiftClickGoesToTheShownPort);
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_swap_starts_again"), com.asagistudio.caac.block.machine.MachineEdgeGameTest::swappedMaterialStartsAgain);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_cable_gone_drops_piece"), com.asagistudio.caac.block.machine.MachineReviewGameTest::cableGoneDropsThePiece);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_exposure_each_yield"), com.asagistudio.caac.block.machine.MachineReviewGameTest::exposureFitsEachYield);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_refused_result"), com.asagistudio.caac.block.machine.MachineReviewGameTest::refusedResultHoldsNothingBack);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_double_click_tab"), com.asagistudio.caac.block.machine.MachineReviewGameTest::doubleClickKeepsToTheShownPort);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_loaded_material"), com.asagistudio.caac.block.machine.MachineReviewGameTest::loadedPieceKnowsItsMaterial);
             registry.register(Identifier.fromNamespaceAndPath("caac", "chip_exposure_masks"), com.asagistudio.caac.block.machine.ChipGameTest::exposureTakesWhatItsMaskAsks);
             registry.register(Identifier.fromNamespaceAndPath("caac", "chip_crystallizer_wafers"), com.asagistudio.caac.block.machine.ChipGameTest::crystallizerGrowsWafers);
             registry.register(Identifier.fromNamespaceAndPath("caac", "chip_sort_defects_back"), com.asagistudio.caac.block.machine.ChipGameTest::sortDefectsBack);

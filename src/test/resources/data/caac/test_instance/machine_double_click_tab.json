@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:machine_double_click_tab",
+  "max_ticks": 100,
+  "structure": "minecraft:empty"
+}

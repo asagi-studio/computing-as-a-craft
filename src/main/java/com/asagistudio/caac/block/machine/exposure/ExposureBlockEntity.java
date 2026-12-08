@@ -59,16 +59,25 @@ public final class ExposureBlockEntity extends MachineBlockEntity {
         var wafer = input(port, 0);
         var additive = input(port, 1);
         if (!wafer.is(ModItems.SILICON_WAFER.get()) || !additive.is(mask.get().additive()) || additive.getCount() < mask.get().count()) return Optional.empty();
-        // Room for the worst and the best: every chip good, or every chip defective.
+        // The kinds of chip it may make; outcomes() says how many of each.
         return Optional.of(new Work(new int[] {1, mask.get().count()},
                 List.of(new ItemStack(mask.get().chip(), ChipYield.CHIPS), new ItemStack(ModItems.DEFECTIVE_CHIP.get(), ChipYield.CHIPS))));
     }
-    @Override protected List<ItemStack> finish(int port, Work work) {
-        int good = ChipYield.good(ChipYield.CHIPS, roll != null ? roll : () -> getLevel().getRandom().nextDouble(), ChipYield.GOOD);
+    /** Every yield a wafer may give: none good to all good. Each has to fit the results on its own, not all together. */
+    @Override protected List<List<ItemStack>> outcomes(int port, Work work) {
+        var all = new ArrayList<List<ItemStack>>();
+        for (int good = 0; good <= ChipYield.CHIPS; good++) all.add(made(work, good));
+        return all;
+    }
+    private static List<ItemStack> made(Work work, int good) {
         var made = new ArrayList<ItemStack>();
         if (good > 0) made.add(work.results().get(0).copyWithCount(good));
         if (good < ChipYield.CHIPS) made.add(work.results().get(1).copyWithCount(ChipYield.CHIPS - good));
         return made;
+    }
+    @Override protected List<ItemStack> finish(int port, Work work) {
+        int good = ChipYield.good(ChipYield.CHIPS, roll != null ? roll : () -> getLevel().getRandom().nextDouble(), ChipYield.GOOD);
+        return made(work, good);
     }
     /** For tests: the rolls that decide which chips come out good, in place of the world's randomness. */
     public void setRoll(DoubleSupplier roll) { this.roll = roll; }

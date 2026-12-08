@@ -52,7 +52,9 @@ public final class WireLineAcceptance {
         test.assertTrue(player.containerMenu instanceof MachineMenu, "The press opens its own screen");
         act(player, "set", -1, "192.168.1.40", 0);
         test.assertTrue(press.address(Direction.SOUTH).map(Object::toString).orElse("").equals("192.168.1.40"), "The press has its address");
+        // The press's screen shows one port at a time: port 0's tab for the plate mold, port 1's for the wire mold.
         shiftClick(player, new ItemStack(ModItems.PLATE_MOLD.get()));
+        test.assertTrue(player.containerMenu.clickMenuButton(player, 1), "The tab shows port 1");
         shiftClick(player, new ItemStack(ModItems.WIRE_MOLD.get()));
         test.assertTrue(press.tool(0).is(ModItems.PLATE_MOLD.get()) && press.tool(1).is(ModItems.WIRE_MOLD.get()),
                 "The plate mold goes to port 0, the wire mold to port 1");
