@@ -9,7 +9,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * A crafting tool (the Forge Hammer, the Wire Cutter): used in a recipe, it stays in the grid one use more worn, and
- * breaks when it is worn out.
+ * breaks when it is worn out. Two of them never combine in the grid into one repaired tool: the grid would hand both
+ * back as well, one tool more than went in.
  */
 public final class CraftingTool extends Item {
     public CraftingTool(Properties properties) { super(properties); }

@@ -127,57 +127,72 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
             for (int port = 0; port < layout.ports(); port++) statuses[port] = TransferStatus.NO_POWER;
             return;
         }
-        int done = core.tick(port -> ready(port) && (port != core.current() || sameMaterials(port)));
-        noteMaterials();
-        // The piece's progress is saved: a chunk saved mid-piece is saved again as it comes along.
-        if (core.working() || done >= 0) dirty();
+        int done = core.tick(port -> port == core.current() && port == startedPort && started != null ? stillReady() : ready(port));
         // The lamp lags a cut cable by up to two power windows: a piece is finished only on power the LAN has now.
         if (done >= 0) {
             if (CableNetwork.poweredAt(this)) complete(done);
             else for (int port = 0; port < layout.ports(); port++) statuses[port] = TransferStatus.NO_POWER;
         }
+        noteStarted();
+        // The piece's progress is saved: a chunk saved mid-piece is saved again as it comes along.
+        if (core.working() || done >= 0) dirty();
         if (pacer.tick(TransferSettings.SIMPLE_INTERVAL)) sendResults();
     }
-    /** The port and the materials the piece in work began with: another material swapped in starts again from nothing. */
+    /**
+     * The piece in work, pinned as it began: its port, what it takes and makes, and the material in each slot it takes
+     * from. A material arriving in another slot (a defective chip beside a wafer's silicon) leaves it be; one of its
+     * own materials taken out or swapped starts it again from nothing. It is saved with the progress.
+     */
     private int startedPort = -1;
+    private Work started;
     private final List<net.minecraft.world.item.Item> startedWith = new ArrayList<>();
-    private void noteMaterials() {
-        if (!core.began()) { if (!core.working()) startedPort = -1; return; }
-        noteStartedMaterials();
+    private void noteStarted() {
+        if (core.began()) pin(core.current(), work(core.current()).orElse(null));
+        else if (!core.working()) { startedPort = -1; started = null; }
+    }
+    /** Pins {@code work} as the piece in work on {@code port}, with the materials the port holds now. */
+    private void pin(int port, Work work) {
+        startedPort = work == null ? -1 : port;
+        started = work;
+        startedWith.clear();
+        if (work != null) for (int i = 0; i < layout.inputs(); i++) startedWith.add(input(port, i).getItem());
     }
     /** Marks the chunk for saving, without telling the neighbours: only the piece's progress changed. */
     private void dirty() { if (level != null) level.blockEntityChanged(getBlockPos()); }
-    /** The materials the piece in work holds now are the ones it began with: as it begins, or as it is loaded. */
-    private void noteStartedMaterials() {
-        startedPort = core.current();
-        startedWith.clear();
-        if (startedPort >= 0) for (int i = 0; i < layout.inputs(); i++) startedWith.add(input(startedPort, i).getItem());
-    }
     /**
-     * A material of the piece in work taken out or swapped: the piece is dropped now, not at the next tick, so a save
-     * between the two never pairs the new material with the old one's progress.
+     * A slot changed. When it is one the piece in work takes from and its material is no longer the one it began with
+     * (or too few are left), the piece is dropped now, not at the next tick, so a save between the two never pairs the
+     * new material with the old one's progress.
      */
     private void materialChanged(int slot) {
-        if (layout.kindOf(slot) != 1 || layout.portOf(slot) != startedPort || !core.working()) return;
-        int index = slot % layout.perPort() - layout.tools();
-        if (index < startedWith.size() && items.get(slot).getItem() != startedWith.get(index)) core.stop();
+        if (layout.kindOf(slot) != 1 || layout.portOf(slot) != startedPort || started == null || !core.working()) return;
+        if (!takes(slot % layout.perPort() - layout.tools())) core.stop();
     }
-    private boolean sameMaterials(int port) {
-        if (port != startedPort) return true;
-        for (int i = 0; i < layout.inputs(); i++) if (input(port, i).getItem() != startedWith.get(i)) return false;
-        return true;
+    /** Whether material slot {@code index} of the piece in work still holds what the piece takes from it. */
+    private boolean takes(int index) {
+        int need = started.consume()[index];
+        if (need == 0) return true;
+        var held = input(startedPort, index);
+        return held.getItem() == startedWith.get(index) && held.getCount() >= need;
+    }
+    /** Whether the piece in work can go on: its materials are there, and each way it may end fits the results. */
+    private boolean stillReady() {
+        for (int i = 0; i < layout.inputs(); i++) if (!takes(i)) return false;
+        return fitsAll(startedPort, started);
     }
     /** Whether the port has a piece to work and room for what it makes. */
     public boolean ready(int port) { return work(port).filter(work -> fitsAll(port, work)).isPresent(); }
-    private boolean fitsAll(int port, Work work) {
+    /** Whether each way {@code work} may end fits the port's result slots. */
+    protected boolean fitsAll(int port, Work work) {
         for (var results : outcomes(port, work)) if (!fits(port, results)) return false;
         return true;
     }
+    /** Finishes the pinned piece: takes its materials and puts what it makes in the results. */
     private void complete(int port) {
-        var work = work(port).filter(w -> fitsAll(port, w));
-        if (work.isEmpty()) return;
-        for (int i = 0; i < layout.inputs(); i++) items.get(layout.input(port, i)).shrink(work.get().consume()[i]);
-        for (var made : finish(port, work.get())) insertResult(port, made.copy());
+        if (port != startedPort || started == null || !stillReady()) return;
+        var work = started;
+        for (int i = 0; i < layout.inputs(); i++) items.get(layout.input(port, i)).shrink(work.consume()[i]);
+        for (var made : finish(port, work)) insertResult(port, made.copy());
         setChanged();
     }
     /** Whether every result fits the port's result slots together. */
@@ -355,6 +370,11 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
         out.putInt("work_port", work[0]);
         out.putInt("work_progress", work[1]);
         out.putInt("work_next", work[2]);
+        if (started != null && core.working()) {
+            out.putIntArray("work_consume", started.consume());
+            var made = out.list("work_results", ItemStack.CODEC);
+            for (var result : started.results()) made.add(result);
+        }
     }
     @Override protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
@@ -362,7 +382,13 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
         ContainerHelper.loadAllItems(in.childOrEmpty("items"), items);
         for (int port = 0; port < layout.ports(); port++) targets[port] = Endpoint.load(in, "target_" + port);
         core.load(in.getIntOr("work_port", -1), in.getIntOr("work_progress", 0), in.getIntOr("work_next", 0));
-        noteStartedMaterials();
+        // The piece in work as it began, not what the materials would make now (they may have changed since it began).
+        var consume = in.getIntArray("work_consume").filter(c -> c.length == layout.inputs());
+        var results = new ArrayList<ItemStack>();
+        in.list("work_results", ItemStack.CODEC).ifPresent(list -> list.forEach(results::add));
+        if (!core.working()) pin(-1, null);
+        else if (consume.isPresent() && !results.isEmpty()) pin(core.current(), new Work(consume.get(), List.copyOf(results)));
+        else core.stop();
     }
     @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);

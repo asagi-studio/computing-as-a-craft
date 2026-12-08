@@ -22,7 +22,8 @@ import net.minecraft.world.level.block.Blocks;
  * fit one by one, a refused result that does not hold back the others, double-clicks on a tabbed screen, and a piece
  * saved and loaded; then from the third: shift-double-clicks on hidden ports, a swap saved at once, and an unplugged
  * machine beginning nothing; from the fourth, a drag into a hidden port;
- * from the fifth, leftover silicon that keeps no chip out.
+ * from the fifth, leftover silicon that keeps no chip out; from the sixth, tools that do not combine, a blocked
+ * chip that lets a wafer grow, and a wafer under way that keeps its progress when a chip comes in or it is saved.
  */
 public final class MachineReviewGameTest {
     private MachineReviewGameTest() {}
@@ -219,6 +220,101 @@ public final class MachineReviewGameTest {
         test.startSequence()
                 .thenWaitUntil(() -> test.assertTrue(MachineGameTest.count(crystallizer, ModItems.SILICON.get()) == 3, "The chip melts into two silicon"))
                 .thenExecute(() -> test.assertTrue(crystallizer.input(0, 0).getCount() == 1, "The leftover silicon waits for more"))
+                .thenSucceed();
+    }
+
+    /** Two worn hammers in the grid make no repaired hammer: the grid would hand both back, three for two. */
+    public static void toolsDoNotCombine(GameTestHelper test) {
+        var worn = new ItemStack(ModItems.FORGE_HAMMER.get());
+        worn.setDamageValue(10);
+        var input = net.minecraft.world.item.crafting.CraftingInput.of(2, 1, java.util.List.of(worn, worn.copy()));
+        test.assertFalse(net.minecraft.world.item.crafting.RepairItemRecipe.INSTANCE.matches(input, test.getLevel()), "Hammers do not combine");
+        var cutters = net.minecraft.world.item.crafting.CraftingInput.of(2, 1, java.util.List.of(
+                damaged(ModItems.WIRE_CUTTER.get()), damaged(ModItems.WIRE_CUTTER.get())));
+        test.assertFalse(net.minecraft.world.item.crafting.RepairItemRecipe.INSTANCE.matches(cutters, test.getLevel()), "Wire cutters do not combine");
+        test.succeed();
+    }
+    private static ItemStack damaged(net.minecraft.world.item.Item item) {
+        var stack = new ItemStack(item);
+        stack.setDamageValue(10);
+        return stack;
+    }
+
+    /** No room for a chip's silicon, room for a wafer: the crystallizer grows the wafer rather than stand idle. */
+    public static void blockedChipLetsWaferGrow(GameTestHelper test) {
+        var bench = new TransportBench(test, 3);
+        TestPower.keepCharged(test, bench.router);
+        var crystallizer = MachineGameTest.machine(bench, ModBlocks.CRYSTALLIZER.get(), CrystallizerBlockEntity.class, 1, "192.168.1.43");
+        var layout = crystallizer.layout();
+        crystallizer.setItem(layout.output(0, 0), new ItemStack(ModItems.SILICON.get(), 64));
+        crystallizer.setItem(layout.output(0, 1), new ItemStack(ModItems.SILICON_WAFER.get(), 10));
+        crystallizer.setItem(layout.input(0, 0), new ItemStack(ModItems.SILICON.get(), 4));
+        crystallizer.setItem(layout.input(0, 1), new ItemStack(ModItems.DEFECTIVE_CHIP.get()));
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(crystallizer.getItem(layout.output(0, 1)).getCount() == 11, "The wafer grows"))
+                .thenExecute(() -> test.assertTrue(crystallizer.input(0, 1).is(ModItems.DEFECTIVE_CHIP.get()), "The chip waits for room"))
+                .thenSucceed();
+    }
+
+    /** A wafer under way: a chip a pipe only tries to put in, and one sent over the network, leave its progress be. */
+    public static void chipBesideWaferKeepsProgress(GameTestHelper test) {
+        var bench = new TransportBench(test, 3);
+        TestPower.keepCharged(test, bench.router);
+        var crystallizer = MachineGameTest.machine(bench, ModBlocks.CRYSTALLIZER.get(), CrystallizerBlockEntity.class, 1, "192.168.1.43");
+        var layout = crystallizer.layout();
+        crystallizer.setItem(layout.input(0, 0), new ItemStack(ModItems.SILICON.get(), 4));
+        int[] before = new int[1];
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(crystallizer.core().progress(0) >= 100, "The wafer is under way"))
+                .thenExecute(() -> {
+                    before[0] = crystallizer.core().progress(0);
+                    var pipe = test.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, crystallizer.getBlockPos(), net.minecraft.core.Direction.UP);
+                    try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                        int put = 0;
+                        for (int i = 0; i < pipe.size() && put == 0; i++)
+                            put = pipe.insert(i, net.neoforged.neoforge.transfer.item.ItemResource.of(ModItems.DEFECTIVE_CHIP.get()), 1, tx);
+                        test.assertTrue(put == 1, "The pipe could put the chip in");
+                    }
+                    test.assertTrue(crystallizer.core().progress(0) >= before[0], "A trial put leaves the progress: " + crystallizer.core().progress(0));
+                    crystallizer.dataReceiver(0).orElseThrow().receive(new ItemStack(ModItems.DEFECTIVE_CHIP.get()));
+                    test.assertTrue(crystallizer.core().progress(0) >= before[0], "A chip sent in leaves it too: " + crystallizer.core().progress(0));
+                })
+                .thenWaitUntil(() -> test.assertTrue(crystallizer.getItem(layout.output(0, 0)).is(ModItems.SILICON_WAFER.get()), "The wafer is finished first"))
+                .thenSucceed();
+    }
+
+    /** A wafer saved half way with a chip beside it: loaded, the wafer goes on and the chip does not take its progress. */
+    public static void savedWaferStaysAWafer(GameTestHelper test) {
+        var bench = new TransportBench(test, 3);
+        TestPower.keepCharged(test, bench.router);
+        var crystallizer = MachineGameTest.machine(bench, ModBlocks.CRYSTALLIZER.get(), CrystallizerBlockEntity.class, 1, "192.168.1.43");
+        var layout = crystallizer.layout();
+        crystallizer.setItem(layout.input(0, 0), new ItemStack(ModItems.SILICON.get(), 4));
+        var registries = test.getLevel().registryAccess();
+        var pos = new BlockPos(1, 1, 1);
+        CrystallizerBlockEntity[] loaded = new CrystallizerBlockEntity[1];
+        int[] before = new int[1];
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(crystallizer.core().progress(0) >= 300, "The wafer is under way"))
+                .thenExecute(() -> {
+                    crystallizer.dataReceiver(0).orElseThrow().receive(new ItemStack(ModItems.DEFECTIVE_CHIP.get()));
+                    before[0] = crystallizer.core().progress(0);
+                    var tag = crystallizer.saveWithFullMetadata(registries);
+                    var state = crystallizer.getBlockState();
+                    crystallizer.clearContent();
+                    test.setBlock(pos, Blocks.AIR);
+                    test.setBlock(pos, state);
+                    loaded[0] = test.getBlockEntity(pos, CrystallizerBlockEntity.class);
+                    loaded[0].loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
+                            net.minecraft.util.ProblemReporter.DISCARDING, registries, tag));
+                })
+                .thenIdle(1)
+                .thenExecute(() -> test.assertTrue(loaded[0].core().progress(0) >= before[0], "The progress goes on: " + loaded[0].core().progress(0)))
+                .thenWaitUntil(() -> test.assertTrue(!loaded[0].getItem(layout.output(0, 0)).isEmpty(), "A piece is finished"))
+                .thenExecute(() -> {
+                    test.assertTrue(loaded[0].getItem(layout.output(0, 0)).is(ModItems.SILICON_WAFER.get()), "It is the wafer: " + loaded[0].getItem(layout.output(0, 0)));
+                    test.assertTrue(loaded[0].input(0, 1).is(ModItems.DEFECTIVE_CHIP.get()) || loaded[0].core().working(), "The chip is melted after");
+                })
                 .thenSucceed();
     }
 }

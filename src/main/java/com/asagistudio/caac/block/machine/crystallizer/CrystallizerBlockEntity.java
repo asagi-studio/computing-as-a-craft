@@ -14,7 +14,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * The Simple Crystallizer: one port (0). It grows four silicon into a wafer, and melts a defective chip back into two
  * silicon, so a failed exposure costs time and not the silicon. One piece every {@link #DURATION} ticks. Silicon and
  * defective chips have a material slot each, so silicon left short of a wafer never keeps a returned chip out; a
- * chip waiting is melted first. Two result slots keep the wafers and the silicon apart.
+ * chip waiting is melted first, unless its silicon has no room and a wafer does. Two result slots keep the wafers and the silicon apart.
  */
 public final class CrystallizerBlockEntity extends MachineBlockEntity {
     public static final Layout LAYOUT = new Layout(1, 0, 2, 2);
@@ -32,11 +32,13 @@ public final class CrystallizerBlockEntity extends MachineBlockEntity {
         return index == 0 ? stack.is(MaterialTags.SILICON) : stack.is(ModItems.DEFECTIVE_CHIP.get());
     }
     @Override protected Optional<Work> work(int port) {
-        if (input(port, 1).is(ModItems.DEFECTIVE_CHIP.get()))
-            return Optional.of(new Work(new int[] {0, 1}, List.of(new ItemStack(ModItems.SILICON.get(), 2))));
+        var melt = input(port, 1).is(ModItems.DEFECTIVE_CHIP.get())
+                ? Optional.of(new Work(new int[] {0, 1}, List.of(new ItemStack(ModItems.SILICON.get(), 2)))) : Optional.<Work>empty();
         var silicon = input(port, 0);
-        if (silicon.is(MaterialTags.SILICON) && silicon.getCount() >= SILICON_PER_WAFER)
-            return Optional.of(new Work(new int[] {SILICON_PER_WAFER, 0}, List.of(new ItemStack(ModItems.SILICON_WAFER.get()))));
-        return Optional.empty();
+        var grow = silicon.is(MaterialTags.SILICON) && silicon.getCount() >= SILICON_PER_WAFER
+                ? Optional.of(new Work(new int[] {SILICON_PER_WAFER, 0}, List.of(new ItemStack(ModItems.SILICON_WAFER.get())))) : Optional.<Work>empty();
+        // A chip first; but a chip whose silicon has no room does not hold up a wafer that has.
+        if (melt.isPresent() && (fitsAll(port, melt.get()) || grow.isEmpty() || !fitsAll(port, grow.get()))) return melt;
+        return grow.isPresent() ? grow : melt;
     }
 }

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:machine_saved_wafer",
+  "max_ticks": 1200,
+  "structure": "minecraft:empty"
+}

@@ -50,9 +50,9 @@ public final class ModItems {
     public static final DeferredItem<SimpleLiquidTank> LIQUID_TANK = ITEMS.registerItem("simple_liquid_tank", SimpleLiquidTank::new, p -> p.stacksTo(1));
     /** Simple materials: the tools that make plates and wire, the plates and wire, the circuit board, the blank card. */
     public static final DeferredItem<com.asagistudio.caac.item.material.CraftingTool> FORGE_HAMMER = ITEMS.registerItem("forge_hammer",
-            com.asagistudio.caac.item.material.CraftingTool::new, p -> p.durability(128));
+            com.asagistudio.caac.item.material.CraftingTool::new, p -> p.durability(128).setNoCombineRepair());
     public static final DeferredItem<com.asagistudio.caac.item.material.CraftingTool> WIRE_CUTTER = ITEMS.registerItem("wire_cutter",
-            com.asagistudio.caac.item.material.CraftingTool::new, p -> p.durability(128));
+            com.asagistudio.caac.item.material.CraftingTool::new, p -> p.durability(128).setNoCombineRepair());
     public static final DeferredItem<net.minecraft.world.item.Item> IRON_PLATE = ITEMS.registerSimpleItem("iron_plate");
     public static final DeferredItem<net.minecraft.world.item.Item> COPPER_PLATE = ITEMS.registerSimpleItem("copper_plate");
     public static final DeferredItem<net.minecraft.world.item.Item> COPPER_WIRE = ITEMS.registerSimpleItem("copper_wire");

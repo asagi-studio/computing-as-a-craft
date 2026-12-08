@@ -54,6 +54,10 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_unplugged_begins_nothing"), com.asagistudio.caac.block.machine.MachineReviewGameTest::unpluggedBeginsNothing);
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_hidden_port_no_drag"), com.asagistudio.caac.block.machine.MachineReviewGameTest::hiddenPortTakesNoDrag);
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_leftover_silicon"), com.asagistudio.caac.block.machine.MachineReviewGameTest::leftoverSiliconTakesChips);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_tools_no_combine"), com.asagistudio.caac.block.machine.MachineReviewGameTest::toolsDoNotCombine);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_blocked_chip_wafer"), com.asagistudio.caac.block.machine.MachineReviewGameTest::blockedChipLetsWaferGrow);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_chip_beside_wafer"), com.asagistudio.caac.block.machine.MachineReviewGameTest::chipBesideWaferKeepsProgress);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_saved_wafer"), com.asagistudio.caac.block.machine.MachineReviewGameTest::savedWaferStaysAWafer);
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_client_slot_rules"), com.asagistudio.caac.menu.MachineMenuGameTest::clientSlotsKnowTheRules);
             registry.register(Identifier.fromNamespaceAndPath("caac", "chip_exposure_masks"), com.asagistudio.caac.block.machine.ChipGameTest::exposureTakesWhatItsMaskAsks);
             registry.register(Identifier.fromNamespaceAndPath("caac", "chip_crystallizer_wafers"), com.asagistudio.caac.block.machine.ChipGameTest::crystallizerGrowsWafers);
