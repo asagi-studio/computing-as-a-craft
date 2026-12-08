@@ -168,6 +168,14 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
         if (layout.kindOf(slot) != 1 || layout.portOf(slot) != startedPort || started == null || !core.working()) return;
         if (!takes(slot % layout.perPort() - layout.tools())) core.stop();
     }
+    /**
+     * Any change the machine is told of (a shift-click that shrinks a stack in place tells only this): a piece in work
+     * whose materials are no longer all there is dropped now, before anything can top them up again.
+     */
+    @Override public void setChanged() {
+        if (started != null && core.working()) for (int i = 0; i < layout.inputs(); i++) if (!takes(i)) { core.stop(); break; }
+        super.setChanged();
+    }
     /** Whether material slot {@code index} of the piece in work still holds what the piece takes from it. */
     private boolean takes(int index) {
         int need = started.consume()[index];

@@ -23,7 +23,8 @@ import net.minecraft.world.level.block.Blocks;
  * saved and loaded; then from the third: shift-double-clicks on hidden ports, a swap saved at once, and an unplugged
  * machine beginning nothing; from the fourth, a drag into a hidden port;
  * from the fifth, leftover silicon that keeps no chip out; from the sixth, tools that do not combine, a blocked
- * chip that lets a wafer grow, and a wafer under way that keeps its progress when a chip comes in or it is saved.
+ * chip that lets a wafer grow, and a wafer under way that keeps its progress when a chip comes in or it is saved; from the seventh, a
+ * stack shrunk in place.
  */
 public final class MachineReviewGameTest {
     private MachineReviewGameTest() {}
@@ -315,6 +316,30 @@ public final class MachineReviewGameTest {
                     test.assertTrue(loaded[0].getItem(layout.output(0, 0)).is(ModItems.SILICON_WAFER.get()), "It is the wafer: " + loaded[0].getItem(layout.output(0, 0)));
                     test.assertTrue(loaded[0].input(0, 1).is(ModItems.DEFECTIVE_CHIP.get()) || loaded[0].core().working(), "The chip is melted after");
                 })
+                .thenSucceed();
+    }
+
+    /**
+     * One of the two wires an I/O exposure takes is shift-clicked out (the stack shrinks in place, and the machine is
+     * only told it changed); topped up again in the same tick, the exposure still starts again from nothing.
+     */
+    public static void shrunkInPlaceStartsAgain(GameTestHelper test) {
+        var bench = new TransportBench(test, 3);
+        TestPower.keepCharged(test, bench.router);
+        var exposure = MachineGameTest.machine(bench, ModBlocks.EXPOSURE.get(), ExposureBlockEntity.class, 1, "192.168.1.42");
+        var layout = exposure.layout();
+        exposure.setItem(layout.tool(0), new ItemStack(ModItems.IO_MASK.get()));
+        exposure.setItem(layout.input(0, 0), new ItemStack(ModItems.SILICON_WAFER.get()));
+        exposure.setItem(layout.input(0, 1), new ItemStack(ModItems.COPPER_WIRE.get(), 2));
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(exposure.core().progress(0) >= 300, "The exposure is under way"))
+                .thenExecute(() -> {
+                    exposure.input(0, 1).shrink(1);
+                    exposure.setChanged();
+                    exposure.input(0, 1).grow(1);
+                })
+                .thenIdle(1)
+                .thenExecute(() -> test.assertTrue(exposure.core().progress(0) < 50, "It starts again: " + exposure.core().progress(0)))
                 .thenSucceed();
     }
 }
