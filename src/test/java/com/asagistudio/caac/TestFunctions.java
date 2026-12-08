@@ -33,6 +33,11 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "device_front_faces_player"), com.asagistudio.caac.block.FacingGameTest::frontFacesThePlayer);
             registry.register(Identifier.fromNamespaceAndPath("caac", "recipes_share_no_layout"), com.asagistudio.caac.item.material.RecipeGameTest::noRecipeSharesALayout);
             registry.register(Identifier.fromNamespaceAndPath("caac", "recipes_tools_wear_and_stay"), com.asagistudio.caac.item.material.RecipeGameTest::toolsWearAndStay);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_press_molds"), com.asagistudio.caac.block.machine.MachineGameTest::pressTakesWhatItsMoldPresses);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_press_line"), com.asagistudio.caac.block.machine.MachineGameTest::pressLine);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_crusher_keeps_dust"), com.asagistudio.caac.block.machine.MachineGameTest::crusherKeepsDustForPipes);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_no_power"), com.asagistudio.caac.block.machine.MachineGameTest::noPowerNoWork);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_wire_line"), com.asagistudio.caac.block.machine.WireLineAcceptance::run);
             registry.register(Identifier.fromNamespaceAndPath("caac", "router_lans"), RouterGameTest::run);
             registry.register(Identifier.fromNamespaceAndPath("caac", "routed_storage_workflow"), RoutedStorageAcceptance::run);
             registry.register(Identifier.fromNamespaceAndPath("caac", "dhcp_leases"), DhcpGameTest::run);

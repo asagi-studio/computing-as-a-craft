@@ -58,6 +58,13 @@ public final class ModItems {
     public static final DeferredItem<net.minecraft.world.item.Item> COPPER_WIRE = ITEMS.registerSimpleItem("copper_wire");
     public static final DeferredItem<net.minecraft.world.item.Item> SIMPLE_CIRCUIT_BOARD = ITEMS.registerSimpleItem("simple_circuit_board");
     public static final DeferredItem<net.minecraft.world.item.Item> BLANK_CARD = ITEMS.registerSimpleItem("blank_card");
+    /** The Simple Press's molds: the port a mold sits in presses with it. They do not wear. */
+    public static final DeferredItem<net.minecraft.world.item.Item> PLATE_MOLD = ITEMS.registerSimpleItem("plate_mold", p -> p.stacksTo(1));
+    public static final DeferredItem<net.minecraft.world.item.Item> WIRE_MOLD = ITEMS.registerSimpleItem("wire_mold", p -> p.stacksTo(1));
+    /** Dusts from the Simple Crusher: two from a raw metal or an ore, each smelted into an ingot. */
+    public static final DeferredItem<net.minecraft.world.item.Item> IRON_DUST = ITEMS.registerSimpleItem("iron_dust");
+    public static final DeferredItem<net.minecraft.world.item.Item> COPPER_DUST = ITEMS.registerSimpleItem("copper_dust");
+    public static final DeferredItem<net.minecraft.world.item.Item> GOLD_DUST = ITEMS.registerSimpleItem("gold_dust");
     public static final DeferredItem<LiquidSample> LIQUID_SAMPLE = ITEMS.registerItem("liquid_sample", LiquidSample::new, p -> p.stacksTo(1));
 
     public static void register(IEventBus bus) {
@@ -74,6 +81,8 @@ public final class ModItems {
         ITEMS.registerSimpleBlockItem(ModBlocks.EXPORTER);
         ITEMS.registerSimpleBlockItem(ModBlocks.LIQUID_IMPORTER);
         ITEMS.registerSimpleBlockItem(ModBlocks.LIQUID_EXPORTER);
+        ITEMS.registerSimpleBlockItem(ModBlocks.PRESS);
+        ITEMS.registerSimpleBlockItem(ModBlocks.CRUSHER);
         COMPONENTS.register(bus);
         ITEMS.register(bus);
         bus.addListener(ModItems::creative);
@@ -93,6 +102,8 @@ public final class ModItems {
             event.accept(ModBlocks.EXPORTER.get());
             event.accept(ModBlocks.LIQUID_IMPORTER.get());
             event.accept(ModBlocks.LIQUID_EXPORTER.get());
+            event.accept(ModBlocks.PRESS.get());
+            event.accept(ModBlocks.CRUSHER.get());
             event.accept(CARD.get());
             event.accept(DHCP_CARD.get());
             event.accept(TRANSPORTER_CARD.get());
@@ -110,6 +121,11 @@ public final class ModItems {
             event.accept(COPPER_WIRE.get());
             event.accept(SIMPLE_CIRCUIT_BOARD.get());
             event.accept(BLANK_CARD.get());
+            event.accept(PLATE_MOLD.get());
+            event.accept(WIRE_MOLD.get());
+            event.accept(IRON_DUST.get());
+            event.accept(COPPER_DUST.get());
+            event.accept(GOLD_DUST.get());
         }
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(FORGE_HAMMER.get());

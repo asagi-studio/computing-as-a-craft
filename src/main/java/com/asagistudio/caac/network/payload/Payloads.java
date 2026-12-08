@@ -8,9 +8,13 @@ public final class Payloads {
     private Payloads() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
+        // 11: the screens of the Simple FA machines.
         // 10: the slots of a Simple Liquid Storage, sent to its screen.
         // 9: names in DHCP (and the names the server sends back to its screens), and fields that take them. A client of another version is turned away when it connects.
-        var registrar = event.registrar("10");
+        var registrar = event.registrar("11");
+        registrar.playToServer(MachineAction.TYPE, MachineAction.CODEC, (packet, context) -> {
+            if (context.player() instanceof ServerPlayer player) packet.apply(player);
+        });
         registrar.playToServer(ConfigAction.TYPE, ConfigAction.CODEC, (packet, context) -> {
             if (context.player() instanceof ServerPlayer player) packet.apply(player);
         });

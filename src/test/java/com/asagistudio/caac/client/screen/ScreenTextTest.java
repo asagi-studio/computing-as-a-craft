@@ -313,6 +313,40 @@ public final class ScreenTextTest {
     }
 
     @Test
+    public void machineScreenFits() {
+        var press = new com.asagistudio.caac.block.machine.MachineBlockEntity.Layout(2, 1, 1, 1);
+        var crusher = new com.asagistudio.caac.block.machine.MachineBlockEntity.Layout(1, 0, 1, 1);
+        for (var layout : List.of(press, crusher)) {
+            // Tool, materials, the arrow and the results along one row, the state after them.
+            int arrowX = com.asagistudio.caac.menu.MachineMenu.arrowX(layout);
+            assertTrue(com.asagistudio.caac.menu.MachineMenu.inputX(layout, layout.inputs() - 1) + 18 <= arrowX);
+            assertTrue(arrowX + 24 < com.asagistudio.caac.menu.MachineMenu.outputX(layout, 0));
+            if (layout.tools() > 0) assertTrue(com.asagistudio.caac.menu.MachineMenu.TOOL_X + 18 <= com.asagistudio.caac.menu.MachineMenu.inputX(layout, 0));
+            assertTrue(com.asagistudio.caac.menu.MachineMenu.outputX(layout, layout.outputs() - 1) + 18 <= MachineScreen.statusX(layout));
+            // The screen fits a window at GUI scale 4 on a 1080p display, like the other device screens.
+            assertTrue(MachineScreen.height(layout) <= 260);
+        }
+        // The destination row above the slots; the slots and two status lines inside the well.
+        assertTrue(MachineScreen.FIELD_Y + 18 <= com.asagistudio.caac.menu.MachineMenu.SLOT_ROW);
+        assertTrue(com.asagistudio.caac.menu.MachineMenu.SLOT_ROW + 19 <= com.asagistudio.caac.menu.MachineMenu.PORT_STEP - 3);
+        assertTrue(MachineScreen.PORT_X + CaacGui.PORT_W < MachineScreen.SET_X);
+        assertTrue(MachineScreen.SET_X + MachineScreen.SET_W <= CaacGui.RIGHT);
+        int statusRoom = CaacGui.RIGHT - MachineScreen.statusX(press) - 9;
+        for (var name : LANGS) {
+            var words = lang(name);
+            fits(name, "caac.machine.port", words.get("caac.machine.port").replace("%s", "2"), MachineScreen.FIELD_X - 11 - 2);
+            fits(name, "caac.set", words.get("caac.set"), MachineScreen.SET_W - 8);
+            assertTrue(name + " caac.machine.no_target", lines(words.get("caac.machine.no_target"), statusRoom + 9) <= 2);
+            // What a machine says most, whole in two lines beside its results. A longer reason ends in "…" and shows
+            // whole on hover, as every status line does.
+            for (var status : List.of("sending", "idle")) {
+                var text = words.get("caac.transfer.status." + status).replace("%s", "2.5");
+                assertTrue(name + " " + status + " \"" + text + "\"", lines(text, statusRoom) <= 2);
+            }
+        }
+    }
+
+    @Test
     public void partsOfEachScreenDoNotOverlap() {
         // The DHCP screen: the list above the naming well, the name field, ".local", Set and Clear on one row.
         assertTrue(DhcpScreen.LIST_BOTTOM < DhcpScreen.WELL_TOP && DhcpScreen.WELL_BOTTOM < DhcpScreen.HEIGHT - 3);

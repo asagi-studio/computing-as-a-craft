@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:plates/iron",
+    "#c:plates/iron",
+    "#c:plates/iron",
+    "#c:plates/iron",
+    "caac:wire_cutter"
+  ],
+  "result": {
+    "id": "caac:wire_mold",
+    "count": 1
+  }
+}

@@ -35,9 +35,11 @@ public class RecipeFilesTest {
         }
     }
 
-    /** The grid a shaped recipe asks for, each cell the ingredient's name; a shapeless one, its sorted ingredients. */
+    /** The grid a shaped recipe asks for, each cell the ingredient's name; a shapeless one, its sorted ingredients; a furnace one, its kind and ingredient. */
     private static List<String> layout(JsonObject recipe) {
         var cells = new ArrayList<String>();
+        // A furnace recipe: its kind and the one thing it takes.
+        if (recipe.has("ingredient")) return List.of(recipe.get("type").getAsString(), recipe.get("ingredient").getAsString());
         if (recipe.get("type").getAsString().equals("minecraft:crafting_shapeless")) {
             recipe.getAsJsonArray("ingredients").forEach(i -> cells.add(i.getAsString()));
             cells.sort(null);

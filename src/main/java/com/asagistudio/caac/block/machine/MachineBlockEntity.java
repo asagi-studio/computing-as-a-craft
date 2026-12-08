@@ -1,0 +1,300 @@
+package com.asagistudio.caac.block.machine;
+
+import com.asagistudio.caac.block.NetworkDeviceBlock;
+import com.asagistudio.caac.block.NetworkDeviceEntity;
+import com.asagistudio.caac.menu.MachineMenu;
+import com.asagistudio.caac.network.naming.Destination;
+import com.asagistudio.caac.network.service.Service;
+import com.asagistudio.caac.network.topology.CableNetwork;
+import com.asagistudio.caac.network.transfer.DataReceiver;
+import com.asagistudio.caac.network.transfer.Endpoint;
+import com.asagistudio.caac.network.transfer.ItemTransfer;
+import com.asagistudio.caac.network.transfer.Pacer;
+import com.asagistudio.caac.network.transfer.TransferSettings;
+import com.asagistudio.caac.network.transfer.TransferStatus;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.IntStream;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.NonNullList;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.Containers;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.WorldlyContainer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+
+/**
+ * A Simple FA machine: a network device that works items themselves (a press, a crusher). Like a PC it holds one
+ * address and draws power from its LAN's router. Each port has its own slots: a tool that decides what the port
+ * makes (a press's mold), the materials, and the results. Items sent over the network to the machine's address at a
+ * port join that port's materials, when the port takes them; a material the port cannot work stays with the sender.
+ * Each port sends its results on to its own destination, one item every {@link TransferSettings#SIMPLE_INTERVAL}
+ * ticks; a port without one keeps them for pipes and hoppers. The player may put items in and take them out too.
+ */
+public abstract class MachineBlockEntity extends NetworkDeviceEntity implements WorldlyContainer {
+    /** How many slots of each kind a port has. */
+    public record Layout(int ports, int tools, int inputs, int outputs) {
+        public int perPort() { return tools + inputs + outputs; }
+        public int size() { return ports * perPort(); }
+        public int tool(int port) { return port * perPort(); }
+        public int input(int port, int index) { return port * perPort() + tools + index; }
+        public int output(int port, int index) { return port * perPort() + tools + inputs + index; }
+        public int portOf(int slot) { return slot / perPort(); }
+        /** 0 a tool, 1 a material, 2 a result. */
+        public int kindOf(int slot) {
+            int at = slot % perPort();
+            return at < tools ? 0 : at < tools + inputs ? 1 : 2;
+        }
+    }
+    /** One piece of work a port can do now: how many of each material it takes, and what it makes. */
+    public record Work(int[] consume, List<ItemStack> results) {}
+
+    /** What an idle machine draws, per tick, to stay on. */
+    public static final int IDLE_USE = 1;
+
+    private final Layout layout;
+    private final NonNullList<ItemStack> items;
+    private final MachineCore core;
+    private final Endpoint[] targets;
+    private final TransferStatus[] statuses;
+    private final Service[] services;
+    private final Pacer pacer = new Pacer();
+
+    protected MachineBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state, Layout layout, int duration) {
+        super(type, pos, state);
+        this.layout = layout;
+        this.items = NonNullList.withSize(layout.size(), ItemStack.EMPTY);
+        this.core = new MachineCore(layout.ports(), duration);
+        this.targets = new Endpoint[layout.ports()];
+        Arrays.fill(targets, Endpoint.NONE);
+        this.statuses = new TransferStatus[layout.ports()];
+        Arrays.fill(statuses, TransferStatus.NO_TARGET);
+        this.services = new Service[layout.ports()];
+    }
+
+    // ---- What a machine makes: each kind says ----
+
+    /** What the machine draws, per tick, while it works a piece. */
+    protected abstract int workUse();
+    /** Whether {@code stack} goes in a tool slot. */
+    public abstract boolean isTool(ItemStack stack);
+    /** Whether the port, with the tools it has now, works {@code stack} as its material number {@code index}. */
+    public abstract boolean accepts(int port, int index, ItemStack stack);
+    /** The work the port can do with what it holds now, if any. */
+    protected abstract Optional<Work> work(int port);
+    /** What a finished piece makes: what {@link #work} said, unless the kind rolls for it (an exposure machine's yield). */
+    protected List<ItemStack> finish(int port, Work work) { return work.results(); }
+
+    public Layout layout() { return layout; }
+    public MachineCore core() { return core; }
+    public ItemStack tool(int port) { return layout.tools() > 0 ? items.get(layout.tool(port)) : ItemStack.EMPTY; }
+    public ItemStack input(int port, int index) { return items.get(layout.input(port, index)); }
+
+    @Override public int powerUse() { return core.working() ? workUse() : IDLE_USE; }
+    /** Whether the LAN's router powers the machine, as its lamp shows. */
+    public boolean powered() { return getBlockState().getValue(NetworkDeviceBlock.LIT); }
+
+    // ---- Working ----
+
+    @Override public void serverTick() {
+        super.serverTick();
+        if (!powered()) {
+            core.stop();
+            for (int port = 0; port < layout.ports(); port++) statuses[port] = TransferStatus.NO_POWER;
+            return;
+        }
+        int done = core.tick(this::ready);
+        if (done >= 0) complete(done);
+        if (pacer.tick(TransferSettings.SIMPLE_INTERVAL)) sendResults();
+    }
+    /** Whether the port has a piece to work and room for what it makes. */
+    public boolean ready(int port) { return work(port).filter(work -> fits(port, work.results())).isPresent(); }
+    private void complete(int port) {
+        var work = work(port).filter(w -> fits(port, w.results()));
+        if (work.isEmpty()) return;
+        for (int i = 0; i < layout.inputs(); i++) items.get(layout.input(port, i)).shrink(work.get().consume()[i]);
+        for (var made : finish(port, work.get())) insertResult(port, made.copy());
+        setChanged();
+    }
+    /** Whether every result fits the port's result slots together. */
+    private boolean fits(int port, List<ItemStack> results) {
+        var slots = new ArrayList<ItemStack>();
+        for (int i = 0; i < layout.outputs(); i++) slots.add(items.get(layout.output(port, i)).copy());
+        for (var made : results) {
+            var left = made.copy();
+            for (int i = 0; i < slots.size() && !left.isEmpty(); i++) {
+                var held = slots.get(i);
+                if (held.isEmpty()) { slots.set(i, left.copy()); left.setCount(0); }
+                else if (ItemStack.isSameItemSameComponents(held, left)) {
+                    int moved = Math.min(left.getCount(), held.getMaxStackSize() - held.getCount());
+                    held.grow(moved);
+                    left.shrink(moved);
+                }
+            }
+            if (!left.isEmpty()) return false;
+        }
+        return true;
+    }
+    private void insertResult(int port, ItemStack made) {
+        for (int i = 0; i < layout.outputs() && !made.isEmpty(); i++) {
+            var held = items.get(layout.output(port, i));
+            if (held.isEmpty()) { items.set(layout.output(port, i), made.copy()); return; }
+            if (ItemStack.isSameItemSameComponents(held, made)) {
+                int moved = Math.min(made.getCount(), held.getMaxStackSize() - held.getCount());
+                held.grow(moved);
+                made.shrink(moved);
+            }
+        }
+    }
+
+    // ---- Sending results on ----
+
+    public Endpoint target(int port) { return targets[port]; }
+    public TransferStatus status(int port) { return statuses[port]; }
+    public Optional<Service> statusService(int port) { return Optional.ofNullable(services[port]); }
+    /** Sets where the port's results go: an address, or a name looked up each time items move. */
+    public void setTarget(ServerPlayer player, int port, Destination destination, int appPort) {
+        if (port < 0 || port >= layout.ports() || appPort < 0) { if (player != null) message(player, "invalid_port"); return; }
+        targets[port] = Endpoint.of(destination, appPort);
+        setChanged();
+        if (player != null) message(player, "transfer.target_set", destination.text(), Integer.toString(appPort));
+    }
+    /** Clears where the port's results go: they stay for pipes and hoppers. */
+    public void clearTarget(int port) {
+        targets[port] = Endpoint.NONE;
+        statuses[port] = TransferStatus.NO_TARGET;
+        setChanged();
+    }
+    private void sendResults() {
+        Boolean supplied = null;
+        for (int port = 0; port < layout.ports(); port++) {
+            services[port] = null;
+            if (!targets[port].set()) { statuses[port] = TransferStatus.NO_TARGET; continue; }
+            int slot = firstResult(port);
+            if (slot < 0) { statuses[port] = TransferStatus.IDLE; continue; }
+            if (supplied == null) supplied = CableNetwork.poweredAt(this);
+            if (!supplied) { statuses[port] = TransferStatus.NO_POWER; continue; }
+            var to = ItemTransfer.target(this, targets[port]);
+            services[port] = to.service();
+            if (to.problem() != null) { statuses[port] = to.problem(); continue; }
+            var receiver = to.receiver();
+            if (!receiver.takesItems()) { statuses[port] = TransferStatus.NO_ITEMS; continue; }
+            if (!receiver.offer(items.get(slot))) { statuses[port] = TransferStatus.FULL; continue; }
+            items.get(slot).shrink(1);
+            statuses[port] = TransferStatus.SENDING;
+            setChanged();
+        }
+    }
+    private int firstResult(int port) {
+        for (int i = 0; i < layout.outputs(); i++) if (!items.get(layout.output(port, i)).isEmpty()) return layout.output(port, i);
+        return -1;
+    }
+
+    // ---- Taking items over the network ----
+
+    /** Items sent to a port join its materials, when the port works them and has room. */
+    @Override public Optional<DataReceiver> dataReceiver(int port) {
+        if (port < 0 || port >= layout.ports()) return Optional.empty();
+        return Optional.of(new DataReceiver() {
+            @Override public boolean hasRoom(ItemStack item) { return materialSlot(port, item) >= 0; }
+            @Override public void receive(ItemStack item) {
+                int slot = materialSlot(port, item);
+                if (slot < 0) return;
+                var held = items.get(slot);
+                if (held.isEmpty()) items.set(slot, item.copyWithCount(1));
+                else held.grow(1);
+                setChanged();
+            }
+        });
+    }
+    /** The material slot of the port that takes one of {@code item} now, or -1. */
+    public int materialSlot(int port, ItemStack item) {
+        for (int i = 0; i < layout.inputs(); i++) {
+            if (!accepts(port, i, item)) continue;
+            var held = items.get(layout.input(port, i));
+            if (held.isEmpty() || ItemStack.isSameItemSameComponents(held, item) && held.getCount() < held.getMaxStackSize()) return layout.input(port, i);
+        }
+        return -1;
+    }
+
+    // ---- Settings screen ----
+
+    @Override public void open(ServerPlayer player, Direction face) {
+        player.openMenu(new SimpleMenuProvider((id, inv, p) -> new MachineMenu(id, inv, this), getBlockState().getBlock().getName()), buf -> {
+            buf.writeBlockPos(getBlockPos());
+            buf.writeVarInt(layout.ports());
+            buf.writeVarInt(layout.tools());
+            buf.writeVarInt(layout.inputs());
+            buf.writeVarInt(layout.outputs());
+            for (int port = 0; port < layout.ports(); port++) {
+                buf.writeUtf(targets[port].text());
+                buf.writeVarInt(targets[port].port());
+            }
+        });
+    }
+
+    // ---- Slots: players, hoppers and pipes ----
+
+    @Override public int getContainerSize() { return items.size(); }
+    @Override public boolean isEmpty() { return items.stream().allMatch(ItemStack::isEmpty); }
+    @Override public ItemStack getItem(int slot) { return items.get(slot); }
+    @Override public ItemStack removeItem(int slot, int count) {
+        var taken = ContainerHelper.removeItem(items, slot, count);
+        if (!taken.isEmpty()) setChanged();
+        return taken;
+    }
+    @Override public ItemStack removeItemNoUpdate(int slot) { return ContainerHelper.takeItem(items, slot); }
+    @Override public void setItem(int slot, ItemStack stack) {
+        items.set(slot, stack);
+        stack.limitSize(getMaxStackSize(stack));
+        setChanged();
+    }
+    @Override public boolean canPlaceItem(int slot, ItemStack stack) {
+        return switch (layout.kindOf(slot)) {
+            case 0 -> isTool(stack);
+            case 1 -> accepts(layout.portOf(slot), slot % layout.perPort() - layout.tools(), stack);
+            default -> false;
+        };
+    }
+    @Override public boolean stillValid(Player player) { return Container.stillValidBlockEntity(this, player); }
+    @Override public void clearContent() { items.clear(); }
+    /** Hoppers and pipes put materials in and take results out, on every face; tools are the player's to change. */
+    @Override public int[] getSlotsForFace(Direction side) {
+        return IntStream.range(0, items.size()).filter(slot -> layout.kindOf(slot) != 0).toArray();
+    }
+    @Override public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction side) {
+        return layout.kindOf(slot) == 1 && canPlaceItem(slot, stack);
+    }
+    @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) { return layout.kindOf(slot) == 2; }
+
+    @Override protected void saveAdditional(ValueOutput out) {
+        super.saveAdditional(out);
+        ContainerHelper.saveAllItems(out.child("items"), items);
+        for (int port = 0; port < layout.ports(); port++) targets[port].save(out, "target_" + port);
+        var work = core.save();
+        out.putInt("work_port", work[0]);
+        out.putInt("work_progress", work[1]);
+        out.putInt("work_next", work[2]);
+    }
+    @Override protected void loadAdditional(ValueInput in) {
+        super.loadAdditional(in);
+        items.clear();
+        ContainerHelper.loadAllItems(in.childOrEmpty("items"), items);
+        for (int port = 0; port < layout.ports(); port++) targets[port] = Endpoint.load(in, "target_" + port);
+        core.load(in.getIntOr("work_port", -1), in.getIntOr("work_progress", 0), in.getIntOr("work_next", 0));
+    }
+    @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        Containers.dropContents(level, pos, this);
+    }
+}

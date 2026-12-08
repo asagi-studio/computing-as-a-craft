@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:plates/iron",
+    "#c:plates/iron",
+    "#c:plates/iron",
+    "#c:plates/iron",
+    "caac:forge_hammer"
+  ],
+  "result": {
+    "id": "caac:plate_mold",
+    "count": 1
+  }
+}
