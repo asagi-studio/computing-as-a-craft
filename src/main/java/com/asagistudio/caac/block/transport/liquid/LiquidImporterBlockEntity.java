@@ -88,12 +88,17 @@ public final class LiquidImporterBlockEntity extends LiquidPlateEntity implement
                 liquid -> bufferRoom(liquid, BUFFER_MB));
         if (taken == null) { status(TransferStatus.FULL, service); return; }
         if (taken.isEmpty()) { status(bufferAmount() > 0 ? TransferStatus.FULL : TransferStatus.IDLE, service); return; }
-        int sent = receiver.receiveLiquid(taken.resource(), taken.amount());
-        // Whatever the destination did not take after all waits in the buffer, or, should it not fit, goes back.
+        int sent = send(receiver, taken.resource(), taken.amount());
+        // Whatever the destination did not take after all (or more than one send: a block that gives two buckets at a
+        // time) waits in the buffer, or, should it not fit, goes back.
         int left = taken.amount() - sent;
         if (left > 0) left -= fillBuffer(taken.resource(), left);
         if (left > 0) putBack(tanks, taken.resource(), left);
         status(TransferStatus.SENDING, service);
+    }
+    /** Sends {@code amount} mB of {@code liquid} to {@code receiver}, one send at most; answers how much it took. */
+    public static int send(DataReceiver receiver, FluidResource liquid, int amount) {
+        return receiver.receiveLiquid(liquid, Math.min(LiquidUnits.SEND_MB, amount));
     }
     /**
      * Takes one send out of {@code tanks}: the first liquid it holds that the destination has room for, as {@code room}

@@ -11,6 +11,7 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 
@@ -45,14 +46,22 @@ public final class LiquidExporterBlockEntity extends LiquidPlateEntity implement
         // Nothing to pour: the LAN is not asked for power.
         if (bufferAmount() == 0) { status(TransferStatus.IDLE); return; }
         if (!supplied()) return;
-        var liquid = bufferLiquid();
-        int poured;
+        int poured = pour(buffer, tanks, LiquidUnits.SEND_MB);
+        status(poured > 0 ? TransferStatus.SENDING : TransferStatus.BLOCKED);
+    }
+    /**
+     * Pours up to {@code most} mB of what {@code buffer} holds into {@code tanks}, taking it out of the buffer in the
+     * same transaction: a block that lets a pipe drain the buffer as soon as it is filled finds it already drained, so
+     * the liquid is not handed over twice. Answers how much was poured.
+     */
+    public static int pour(ResourceHandler<FluidResource> buffer, ResourceHandler<FluidResource> tanks, int most) {
+        var liquid = buffer.getResource(0);
+        if (liquid.isEmpty()) return 0;
         try (var tx = Transaction.openRoot()) {
-            poured = tanks.insert(liquid, Math.min(LiquidUnits.SEND_MB, bufferAmount()), tx);
+            int poured = tanks.insert(liquid, Math.min(most, (int) buffer.getAmountAsLong(0)), tx);
+            if (poured <= 0 || buffer.extract(0, liquid, poured, tx) != poured) return 0;
             tx.commit();
+            return poured;
         }
-        if (poured <= 0) { status(TransferStatus.BLOCKED); return; }
-        drainBuffer(poured);
-        status(TransferStatus.SENDING);
     }
 }

@@ -226,4 +226,77 @@ public final class LiquidGameTest {
                         "The balancer sends one to each row: " + balancer.sent(0) + ", " + balancer.sent(1)))
                 .thenSucceed();
     }
+
+    /**
+     * A tank that lets a pipe drain the exporter as soon as it is filled: the pipe finds the poured water already gone
+     * from the buffer, so 1,000 mB reach the tank and none reach the pipe, and the buffer keeps the rest.
+     */
+    public static void exporterPoursOnce(GameTestHelper test) {
+        var buffer = new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(1, 4_000);
+        buffer.set(0, WATER, 1_500);
+        var pipe = new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(1, 8_000);
+        var tank = new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(1, 8_000) {
+            @Override protected void onContentsChanged(int index, net.neoforged.neoforge.fluids.FluidStack previous) {
+                // Called when the pour is committed: the pipe pulls all it can out of the buffer at once.
+                try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                    int drained = buffer.extract(0, WATER, 8_000, tx);
+                    pipe.insert(0, WATER, drained, tx);
+                    tx.commit();
+                }
+            }
+        };
+        int poured = com.asagistudio.caac.block.transport.liquid.LiquidExporterBlockEntity.pour(buffer, tank, 1_000);
+        test.assertTrue(poured == 1_000 && tank.getAmountAsLong(0) == 1_000, "One send reaches the tank: " + poured);
+        test.assertTrue(tank.getAmountAsLong(0) + pipe.getAmountAsLong(0) + buffer.getAmountAsLong(0) == 1_500,
+                "No water appears: tank " + tank.getAmountAsLong(0) + ", pipe " + pipe.getAmountAsLong(0) + ", buffer " + buffer.getAmountAsLong(0));
+        var full = new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(1, 0);
+        buffer.set(0, WATER, 1_000);
+        test.assertTrue(com.asagistudio.caac.block.transport.liquid.LiquidExporterBlockEntity.pour(buffer, full, 1_000) == 0
+                && buffer.getAmountAsLong(0) == 1_000, "Nothing fits: the buffer keeps it all");
+        test.succeed();
+    }
+
+    /**
+     * A tank that gives two buckets at a time: the importer takes both, sends one send (1,000 mB) and keeps the other in
+     * its buffer, never more than one send at once.
+     */
+    public static void importerSendsOneSendAtMost(GameTestHelper test) {
+        var asked = new int[1];
+        var receiver = new com.asagistudio.caac.network.transfer.DataReceiver() {
+            @Override public boolean hasRoom(ItemStack item) { return false; }
+            @Override public void receive(ItemStack item) {}
+            @Override public boolean takesItems() { return false; }
+            @Override public boolean takesLiquids() { return true; }
+            @Override public int liquidRoom(FluidResource liquid, int most) { return most; }
+            @Override public int receiveLiquid(FluidResource liquid, int most) { asked[0] = most; return most; }
+        };
+        test.assertTrue(com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.send(receiver, WATER, 2_000) == 1_000
+                && asked[0] == 1_000, "Two buckets taken, one send goes: " + asked[0]);
+        test.assertTrue(com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.send(receiver, WATER, 300) == 300,
+                "Less than a send goes whole");
+        test.succeed();
+    }
+
+    /**
+     * A load balancer with an item storage on its first row and a liquid exporter on its second: water passes the
+     * first row over like a device of another kind (the row is not marked as unreachable or full), and reaches the second.
+     */
+    public static void balancerPassesOtherKindOver(GameTestHelper test) {
+        var bench = new TransportBench(test, 4);
+        var pc = bench.pc(1, true, "192.168.1.10", new ItemStack(ModItems.CARD.get()), new ItemStack(ModItems.BALANCER_CARD.get()));
+        var importer = bench.liquidImporter(2, "192.168.1.20", TransportBench.air());
+        importer.setBuffer(WATER, 1_000);
+        importer.setTarget(bench.player, ip("192.168.1.10"), 1);
+        bench.liquidExporter(3, "192.168.1.21", Blocks.CAULDRON);
+        var balancer = pc.loadBalancer(1);
+        balancer.setDestination(0, Endpoint.of(ip("192.168.1.10"), 0));
+        balancer.setDestination(1, Endpoint.of(ip("192.168.1.21"), 0));
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(fullOfWater(test, bench.behind(3)), "The water reaches the exporter"))
+                .thenExecute(() -> {
+                    test.assertTrue(balancer.state(0) == null, "Taking no liquid is no trouble with the row: " + balancer.state(0));
+                    test.assertTrue(balancer.sent(0) == 0 && balancer.sent(1) == 1 && pc.storage(0).isEmpty(), "Only the second row took it");
+                })
+                .thenSucceed();
+    }
 }
