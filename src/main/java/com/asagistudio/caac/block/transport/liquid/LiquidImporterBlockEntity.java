@@ -20,7 +20,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.resource.ResourceStack;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
@@ -68,8 +67,7 @@ public final class LiquidImporterBlockEntity extends LiquidPlateEntity implement
         if (!target.set()) { status(TransferStatus.NO_TARGET); return; }
         // Nothing to send, in the buffer or the attached block: the network is not searched at all.
         var tanks = attachedTanks();
-        var next = bufferAmount() > 0 ? null : peek(tanks);
-        if (bufferAmount() == 0 && next == null) { status(TransferStatus.IDLE); return; }
+        if (bufferAmount() == 0 && !holds(tanks)) { status(TransferStatus.IDLE); return; }
         if (!supplied()) return;
         var to = ItemTransfer.target(this, target);
         if (to.problem() != null) { status(to.problem(), Optional.ofNullable(to.service())); return; }
@@ -79,26 +77,33 @@ public final class LiquidImporterBlockEntity extends LiquidPlateEntity implement
         if (bufferAmount() > 0) {
             var liquid = bufferLiquid();
             int sent = receiver.receiveLiquid(liquid, Math.min(LiquidUnits.SEND_MB, bufferAmount()));
-            if (sent <= 0) { status(TransferStatus.FULL, service); return; }
-            drainBuffer(sent);
-            status(TransferStatus.SENDING, service);
-            return;
+            if (sent > 0) {
+                drainBuffer(sent);
+                status(TransferStatus.SENDING, service);
+                return;
+            }
+            // The buffer's liquid does not fit: another liquid of the attached block may still go.
         }
-        var taken = take(tanks, liquid -> receiver.liquidRoom(liquid, LiquidUnits.SEND_MB));
+        var taken = tanks == null ? null : take(tanks, liquid -> receiver.liquidRoom(liquid, LiquidUnits.SEND_MB),
+                liquid -> bufferRoom(liquid, BUFFER_MB));
         if (taken == null) { status(TransferStatus.FULL, service); return; }
-        if (taken.isEmpty()) { status(TransferStatus.IDLE); return; }
+        if (taken.isEmpty()) { status(bufferAmount() > 0 ? TransferStatus.FULL : TransferStatus.IDLE, service); return; }
         int sent = receiver.receiveLiquid(taken.resource(), taken.amount());
-        // Whatever the destination did not take after all waits in the buffer.
-        if (sent < taken.amount()) fillBuffer(taken.resource(), taken.amount() - sent);
+        // Whatever the destination did not take after all waits in the buffer, or, should it not fit, goes back.
+        int left = taken.amount() - sent;
+        if (left > 0) left -= fillBuffer(taken.resource(), left);
+        if (left > 0) putBack(tanks, taken.resource(), left);
         status(TransferStatus.SENDING, service);
     }
     /**
      * Takes one send out of {@code tanks}: the first liquid it holds that the destination has room for, as {@code room}
-     * answers, so a liquid that does not fit does not hold up the next. It takes only the room, but from a block that
-     * gives whole buckets only (a cauldron) it takes one whole send, and the caller keeps what the destination does not
-     * take in its buffer (empty here). Answers {@code null} when no liquid has room, and an empty stack when none comes out.
+     * answers, so a liquid that does not fit does not hold up the next. It takes only the room; but a block that gives
+     * whole buckets only (a cauldron) gives nothing so small, and then it takes what the block gives, up to the room and
+     * {@code spare} together (what the buffer still holds of that liquid), for the buffer to keep what the destination
+     * does not take. Answers {@code null} when no liquid has room, and an empty stack when none comes out.
      */
-    public static ResourceStack<FluidResource> take(ResourceHandler<FluidResource> tanks, ToIntFunction<FluidResource> room) {
+    public static ResourceStack<FluidResource> take(ResourceHandler<FluidResource> tanks, ToIntFunction<FluidResource> room,
+                                                    ToIntFunction<FluidResource> spare) {
         boolean roomy = false;
         var seen = new HashSet<FluidResource>();
         for (int i = 0; i < tanks.size(); i++) {
@@ -108,23 +113,29 @@ public final class LiquidImporterBlockEntity extends LiquidPlateEntity implement
             if (fits <= 0) continue;
             roomy = true;
             int taken = extract(tanks, liquid, fits);
-            if (taken <= 0 && fits < LiquidUnits.SEND_MB) taken = extract(tanks, liquid, LiquidUnits.SEND_MB);
+            int most = fits + Math.max(0, spare.applyAsInt(liquid));
+            if (taken <= 0 && most > fits) taken = extract(tanks, liquid, most);
             if (taken > 0) return new ResourceStack<>(liquid, taken);
         }
         return roomy ? new ResourceStack<>(FluidResource.EMPTY, 0) : null;
+    }
+    /** Whether the attached block holds any liquid at all. */
+    private static boolean holds(ResourceHandler<FluidResource> tanks) {
+        if (tanks == null) return false;
+        for (int i = 0; i < tanks.size(); i++) if (!tanks.getResource(i).isEmpty() && tanks.getAmountAsLong(i) > 0) return true;
+        return false;
+    }
+    private static void putBack(ResourceHandler<FluidResource> tanks, FluidResource liquid, int amount) {
+        try (var tx = Transaction.openRoot()) {
+            tanks.insert(liquid, amount, tx);
+            tx.commit();
+        }
     }
     private static int extract(ResourceHandler<FluidResource> tanks, FluidResource liquid, int most) {
         try (var tx = Transaction.openRoot()) {
             int taken = tanks.extract(liquid, most, tx);
             tx.commit();
             return taken;
-        }
-    }
-    /** The liquid the attached block would give next, and how much of one send, without taking it. */
-    private static ResourceStack<FluidResource> peek(ResourceHandler<FluidResource> tanks) {
-        if (tanks == null) return null;
-        try (var tx = Transaction.openRoot()) {
-            return ResourceHandlerUtil.extractFirst(tanks, liquid -> true, LiquidUnits.SEND_MB, tx);
         }
     }
 

@@ -110,6 +110,30 @@ public final class LiquidGameTest {
     }
 
     /**
+     * Water waits in the importer's buffer and the storage has no room for water, but room for lava: the lava of the
+     * attached cauldron still goes, and the water stays.
+     */
+    public static void stuckBufferLetsOtherLiquidGo(GameTestHelper test) {
+        var bench = new TransportBench(test, 4);
+        var pc = bench.pc(1, true, "192.168.1.10", new ItemStack(ModItems.LIQUID_STORAGE_CARD.get()));
+        var storage = pc.liquids(0);
+        for (int slot = 0; slot < LiquidStorage.SLOTS - 1; slot++) storage.set(slot, WATER, LiquidStorage.SLOT_MB);
+        storage.set(LiquidStorage.SLOTS - 1, LAVA, LiquidStorage.SLOT_MB - 1_000);
+        var importer = bench.liquidImporter(2, "192.168.1.20", TransportBench.air());
+        test.setBlock(bench.behind(2), Blocks.LAVA_CAULDRON);
+        importer.setBuffer(WATER, 500);
+        importer.setTarget(bench.player, ip("192.168.1.10"), 0);
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(test.getBlockState(bench.behind(2)).is(Blocks.CAULDRON),
+                        "The lava leaves the cauldron past the stuck water"))
+                .thenWaitUntil(() -> test.assertTrue(storage.amount(LiquidStorage.SLOTS - 1) == LiquidStorage.SLOT_MB,
+                        "The lava arrives: " + storage.amount(LiquidStorage.SLOTS - 1)))
+                .thenExecute(() -> test.assertTrue(importer.bufferAmount() == 500 && importer.bufferLiquid().equals(WATER), "The water stays"))
+                .thenWaitUntil(() -> test.assertTrue(importer.status() == TransferStatus.FULL, "Then nothing fits: " + importer.status()))
+                .thenSucceed();
+    }
+
+    /**
      * A source with two liquids: when the destination has no room for the first (water), the importer sends the second
      * (lava) instead of stopping; with room for neither it is full, and with nothing in the source nothing comes out.
      */
@@ -117,16 +141,31 @@ public final class LiquidGameTest {
         var source = new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(2, 8_000);
         source.set(0, WATER, 4_000);
         source.set(1, LAVA, 4_000);
-        var taken = com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(source, liquid -> liquid.equals(LAVA) ? 1_000 : 0);
+        var taken = com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(source, liquid -> liquid.equals(LAVA) ? 1_000 : 0, liquid -> 0);
         test.assertTrue(taken != null && taken.resource().equals(LAVA) && taken.amount() == 1_000, "The lava goes on: " + taken);
         test.assertTrue(source.getAmountAsLong(0) == 4_000 && source.getAmountAsLong(1) == 3_000, "Only the lava leaves the source");
-        taken = com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(source, liquid -> 300);
+        taken = com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(source, liquid -> 300, liquid -> 0);
         test.assertTrue(taken != null && taken.resource().equals(WATER) && taken.amount() == 300, "Only the room comes out: " + taken);
-        test.assertTrue(com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(source, liquid -> 0) == null,
+        test.assertTrue(com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(source, liquid -> 0, liquid -> 0) == null,
                 "No room for any liquid: full");
         var empty = new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(2, 8_000);
-        test.assertTrue(com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(empty, liquid -> 1_000) == null,
+        test.assertTrue(com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(empty, liquid -> 1_000, liquid -> 0) == null,
                 "An empty source gives nothing");
+
+        // A tank that gives its water two buckets at a time only: the lava behind it still goes; with room in the
+        // buffer, the water comes out whole for the buffer to keep the rest.
+        var coarse = new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(2, 8_000) {
+            @Override public int extract(int index, FluidResource resource, int amount, net.neoforged.neoforge.transfer.transaction.TransactionContext tx) {
+                if (resource.equals(WATER)) amount = amount / 2_000 * 2_000;
+                return amount <= 0 ? 0 : super.extract(index, resource, amount, tx);
+            }
+        };
+        coarse.set(0, WATER, 4_000);
+        coarse.set(1, LAVA, 4_000);
+        taken = com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(coarse, liquid -> 1_000, liquid -> 0);
+        test.assertTrue(taken != null && taken.resource().equals(LAVA) && taken.amount() == 1_000, "The coarse water lets the lava go: " + taken);
+        taken = com.asagistudio.caac.block.transport.liquid.LiquidImporterBlockEntity.take(coarse, liquid -> 1_000, liquid -> 1_000);
+        test.assertTrue(taken != null && taken.resource().equals(WATER) && taken.amount() == 2_000, "With a spare bucket, two come out: " + taken);
         test.succeed();
     }
 

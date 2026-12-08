@@ -52,6 +52,8 @@ public final class SimpleLiquidTank extends Item {
         if (!level.mayInteract(player, pos) || !player.mayUseItemAt(at, hit.getDirection(), player.getItemInHand(hand))) return InteractionResult.FAIL;
         // Outside the build height the world takes no block, but placing would still empty the tank.
         if (place && level.isOutsideBuildHeight(at)) return InteractionResult.FAIL;
+        // So too onto a source of the same liquid: the world does not change, but the tank would lose a bucket.
+        if (place && level.getFluidState(at).isSourceOfType(content(player.getItemInHand(hand)).copy().getFluid())) return InteractionResult.FAIL;
         if (level.isClientSide()) return InteractionResult.SUCCESS;
         var tank = ItemAccess.forPlayerInteraction(player, hand).getCapability(Capabilities.Fluid.ITEM);
         var moved = place ? FluidUtil.tryPlaceFluid(tank, player, level, at, false, null) : pickUp(tank, player, level, pos, hit.getDirection());

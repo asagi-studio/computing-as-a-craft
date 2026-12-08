@@ -117,6 +117,15 @@ public final class LiquidAcceptance {
                     test.assertTrue(SimpleLiquidTank.content(player.getItemInHand(InteractionHand.MAIN_HAND)).isEmpty()
                             && test.getBlockState(pool).is(Blocks.WATER), "Sneaking, the tank places it back");
 
+                    // Onto that same water source, placing changes nothing, and the tank keeps its water.
+                    player.setItemInHand(InteractionHand.MAIN_HAND, tank(new FluidStack(Fluids.WATER, 1_000)));
+                    player.setShiftKeyDown(true);
+                    player.gameMode.useItem(player, test.getLevel(), player.getItemInHand(InteractionHand.MAIN_HAND), InteractionHand.MAIN_HAND);
+                    player.setShiftKeyDown(false);
+                    test.assertTrue(SimpleLiquidTank.content(player.getItemInHand(InteractionHand.MAIN_HAND)).getAmount() == 1_000,
+                            "Placing onto a source of the same water keeps the tank's water: "
+                                    + SimpleLiquidTank.content(player.getItemInHand(InteractionHand.MAIN_HAND)).getAmount());
+
                     // On top of the world, where no block can go, placing keeps the liquid in the tank.
                     var level = test.getLevel();
                     var top = new BlockPos(test.absolutePos(pool).getX(), level.getMaxY(), test.absolutePos(pool).getZ());

@@ -70,6 +70,7 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_queue_and_balancer"), com.asagistudio.caac.block.transport.LiquidGameTest::queueAndBalancer);
             registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_cauldron_into_small_room"), com.asagistudio.caac.block.transport.LiquidGameTest::cauldronIntoSmallRoom);
             registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_second_liquid_goes_on"), com.asagistudio.caac.block.transport.LiquidGameTest::secondLiquidGoesOn);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_stuck_buffer_lets_other_liquid_go"), com.asagistudio.caac.block.transport.LiquidGameTest::stuckBufferLetsOtherLiquidGo);
             registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_tank_takes_one_bucket"), com.asagistudio.caac.block.transport.LiquidGameTest::tankTakesOneBucket);
             registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_buckets_and_tank_workflow"), com.asagistudio.caac.block.transport.LiquidAcceptance::bucketsAndTank);
             registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_filter_water_workflow"), com.asagistudio.caac.block.transport.LiquidAcceptance::filterWater);
