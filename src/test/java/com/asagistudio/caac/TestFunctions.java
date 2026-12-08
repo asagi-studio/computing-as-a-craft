@@ -113,6 +113,7 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "transport_workflow"), TransportAcceptance::run);
             registry.register(Identifier.fromNamespaceAndPath("caac", "power_last_router_stops"), PowerGameTest::lastRouterStops);
             registry.register(Identifier.fromNamespaceAndPath("caac", "power_loaded_lit"), PowerGameTest::loadedLit);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "power_loaded_lit_first_tick"), PowerGameTest::loadedLitBeforeFirstTick);
             registry.register(Identifier.fromNamespaceAndPath("caac", "power_invalid_host_first"), PowerGameTest::invalidHostFirst);
             registry.register(Identifier.fromNamespaceAndPath("caac", "power_workflow"), PowerAcceptance::run);
             registry.register(Identifier.fromNamespaceAndPath("caac", "battery_charges"), com.asagistudio.caac.power.BatteryGameTest::charges);

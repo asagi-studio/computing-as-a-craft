@@ -330,6 +330,19 @@ public final class PowerGameTest {
                 .thenSucceed();
     }
 
+    /**
+     * A router may speak before a just-loaded PC has ticked even once (a block entity waits for its chunk's entities to
+     * load): a stopped router it never heard from still does not put out the lamp the save shows.
+     */
+    public static void loadedLitBeforeFirstTick(GameTestHelper test) {
+        var pcPos = new BlockPos(2, 1, 2);
+        test.setBlock(pcPos, ModBlocks.PC.get().defaultBlockState().setValue(NetworkDeviceBlock.LIT, true));
+        var pc = test.getBlockEntity(pcPos, com.asagistudio.caac.block.computer.pc.PcBlockEntity.class);
+        pc.powerNotice(test.absolutePos(new BlockPos(4, 1, 2)), false);
+        test.assertTrue(lit(test, pcPos), "Not yet ticked, the PC still shows what was saved");
+        test.succeed();
+    }
+
     /** Fiber carries data between Basic Routers but no power, and a WAN side uses none. */
     public static void fiber(GameTestHelper test) {
         // Generator, LAN cable and router A along x; fiber, router B, LAN cable and a PC along z.
