@@ -89,6 +89,8 @@ public final class SimpleBatteryCoreTest {
         assertEquals("passing on as much as comes in still charges, not idle",
                 SimpleBatteryCore.State.CHARGING, SimpleBatteryCore.state(200_000, capacity, 20, 20));
         assertEquals("passing it on while empty, too", SimpleBatteryCore.State.CHARGING, SimpleBatteryCore.state(0, capacity, 20, 20));
+        assertEquals("passing it on while full still shows full (decided 2026-12-08)",
+                SimpleBatteryCore.State.FULL, SimpleBatteryCore.state(capacity, capacity, 2, 2));
     }
 
     @Test
