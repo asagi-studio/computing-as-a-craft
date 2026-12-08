@@ -57,7 +57,7 @@ public final class ScreenTextTest {
         return lines;
     }
 
-    private static Map<String, String> lang(String name) {
+    static Map<String, String> lang(String name) {
         try {
             var json = Files.readString(Path.of("src/main/resources/assets/caac/lang/" + name + ".json"), StandardCharsets.UTF_8);
             var map = new TreeMap<String, String>();

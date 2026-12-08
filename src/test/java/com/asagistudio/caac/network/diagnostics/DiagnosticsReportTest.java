@@ -33,4 +33,18 @@ public final class DiagnosticsReportTest {
         assertEquals(report, DeviceReport.read(buf));
         assertEquals("nothing left over", 0, buf.readableBytes());
     }
+
+    @Test
+    public void theBatteriesChargeTravelsWithTheLan() {
+        // 1,024 listed nodes may leave the batteries out; their count and charge come apart from the list.
+        var lan = new LanReport(1, List.of(), List.of(), 1_030, List.of(), false, 3, 78);
+        var buf = new FriendlyByteBuf(Unpooled.buffer());
+        LanReport.write(buf, lan);
+        var read = LanReport.read(buf);
+        assertEquals(lan, read);
+        assertEquals(3, read.batteries());
+        assertEquals(78, read.batteryPercent());
+        assertEquals("none by default", 0, new LanReport(1, List.of(), List.of(), 0, List.of(), false).batteries());
+        assertEquals(50, com.asagistudio.caac.power.PowerDiagnosis.averagePercent(new int[]{100, 0, 51}));
+    }
 }

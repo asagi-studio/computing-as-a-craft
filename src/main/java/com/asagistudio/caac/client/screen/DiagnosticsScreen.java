@@ -76,8 +76,7 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
     private List<Row> faceRows(DeviceReport device) {
         var rows = new ArrayList<Row>();
         for (var face : device.faces()) {
-            var heading = device.perFace() ? Component.translatable("caac.diag.face", faceName(face.face()), address(face.address()))
-                    : Component.translatable("caac.diag.nic", address(face.address()));
+            var heading = heading(device, face);
             if (face.lan() < 0) {
                 rows.add(new Row(heading, Component.translatable("caac.diag.unplugged"), PLAIN, null));
                 continue;
@@ -183,12 +182,7 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
         }, Integer.toString(power.supply())), Component.translatable("caac.diag.generator_detail", Integer.toString(power.percent()))};
     }
     /** The charge of a LAN's Simple Batteries together: they are all alike, so the mean of their percents, rounded down. */
-    static int lanBatteryPercent(int[] percents) {
-        if (percents.length == 0) return 0;
-        long sum = 0;
-        for (int percent : percents) sum += percent;
-        return (int)(sum / percents.length);
-    }
+    static int lanBatteryPercent(int[] percents) { return com.asagistudio.caac.power.PowerDiagnosis.averagePercent(percents); }
     /** Green when the LAN has no problems, amber when it has some. */
     private static int lamp(LanReport lan) { return lan.problems().isEmpty() ? CaacGui.LAMP_ON : CaacGui.LAMP_OFF; }
 
@@ -211,6 +205,19 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
     }
     /** A Basic Router's NIC, named by its cable kind. */
     private static Component faceName(Direction key) { return CaacGui.nicName(key); }
+    /**
+     * A row's heading on a device's page: "IP: 192.168.1.10" for a single-address device, "LAN side: …" for a Basic
+     * Router's NICs, and the side itself for a generator ("North: IP not set") or a battery, which has no IP ("North face").
+     */
+    static Component heading(DeviceReport device, DeviceReport.Face face) {
+        if (device.bySide()) {
+            var side = Component.translatable("caac.diag.side." + face.face().getSerializedName());
+            return device.power().filter(LanReport.NodePower::battery).isPresent() ? Component.translatable("caac.diag.side_only", side)
+                    : Component.translatable("caac.diag.face", side, address(face.address()));
+        }
+        return device.perFace() ? Component.translatable("caac.diag.face", faceName(face.face()), address(face.address()))
+                : Component.translatable("caac.diag.nic", address(face.address()));
+    }
     private static Component address(Optional<Ipv4Address> address) {
         return address.<Component>map(ip -> Component.literal(ip.toString())).orElseGet(() -> Component.translatable("caac.diag.no_ip"));
     }
@@ -276,14 +283,12 @@ final class DiagnosticsScreen extends AbstractContainerScreen<DiagnosticsMenu> {
         if (routerPower.isPresent()) {
             // A LAN's power is its router's: what comes in against what the LAN uses.
             var power = routerPower.get();
-            // With Simple Batteries on its cables, what they hold together, in percent of what they could.
-            var batteries = lan.nodes().stream().map(LanReport.Node::power).flatMap(Optional::stream)
-                    .filter(LanReport.NodePower::battery).toList();
-            var line = batteries.isEmpty()
+            // With Simple Batteries on its cables, their average charge, over the whole LAN as the server counted it.
+            var line = lan.batteries() == 0
                     ? Component.translatable("caac.diag.lan_power", Integer.toString(power.supply()), Integer.toString(power.use()),
                             Integer.toString(power.percent()))
                     : Component.translatable("caac.diag.lan_power_batteries", Integer.toString(power.supply()), Integer.toString(power.use()),
-                            Integer.toString(power.percent()), Integer.toString(lanBatteryPercent(batteries.stream().mapToInt(LanReport.NodePower::percent).toArray())));
+                            Integer.toString(power.percent()), Integer.toString(lan.batteryPercent()));
             CaacGui.fitted(g, font, line, 17, 31, imageWidth - 8 - 17, CaacGui.MUTED, new CaacGui.Mouse(x, y, leftPos, topPos));
             return;
         }

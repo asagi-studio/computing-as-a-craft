@@ -17,7 +17,7 @@ import net.minecraft.network.FriendlyByteBuf;
  * a router-to-router link of fiber optic cable.
  */
 public record LanReport(int cables, List<Gateway> gateways, List<Node> nodes, int omittedNodes, List<Problem> problems,
-                        boolean fiber) {
+                        boolean fiber, int batteries, int batteryPercent) {
     public static final int MAX_NODES = 1024;
     public static final int MAX_PROBLEMS = 256;
     /** The longest name a node shows: a label and its domain. */
@@ -70,6 +70,14 @@ public record LanReport(int cables, List<Gateway> gateways, List<Node> nodes, in
     /** A finding shown as {@code caac.diag.problem.<code>} with {@code args}. */
     public record Problem(String code, List<String> args) {}
 
+    /** A report with no Simple Batteries on its cables. */
+    public LanReport(int cables, List<Gateway> gateways, List<Node> nodes, int omittedNodes, List<Problem> problems, boolean fiber) {
+        this(cables, gateways, nodes, omittedNodes, problems, fiber, 0, 0);
+    }
+    /**
+     * {@code batteries} counts every Simple Battery on its cables, and {@code batteryPercent} is their average charge,
+     * both over the whole LAN, not only the {@link #MAX_NODES} nodes it lists.
+     */
     public LanReport {
         gateways = List.copyOf(gateways);
         nodes = List.copyOf(nodes);
@@ -108,6 +116,8 @@ public record LanReport(int cables, List<Gateway> gateways, List<Node> nodes, in
             for (var arg : problem.args()) buf.writeUtf(arg);
         }
         buf.writeBoolean(report.fiber);
+        buf.writeVarInt(report.batteries);
+        buf.writeVarInt(report.batteryPercent);
     }
 
     public static LanReport read(FriendlyByteBuf buf) {
@@ -146,7 +156,10 @@ public record LanReport(int cables, List<Gateway> gateways, List<Node> nodes, in
             for (int a = 0, m = count(buf, 8); a < m; a++) args.add(buf.readUtf());
             problems.add(new Problem(code, args));
         }
-        return new LanReport(cables, gateways, nodes, omitted, problems, buf.readBoolean());
+        boolean fiber = buf.readBoolean();
+        int batteries = buf.readVarInt(), batteryPercent = buf.readVarInt();
+        if (batteries < 0 || batteryPercent < 0 || batteryPercent > 100) throw new DecoderException("Bad battery charge");
+        return new LanReport(cables, gateways, nodes, omitted, problems, fiber, batteries, batteryPercent);
     }
 
     static void writeAddress(FriendlyByteBuf buf, Optional<Ipv4Address> address) {
