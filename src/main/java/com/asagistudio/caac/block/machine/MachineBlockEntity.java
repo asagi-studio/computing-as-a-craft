@@ -183,10 +183,14 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
         var held = input(startedPort, index);
         return held.getItem() == startedWith.get(index) && held.getCount() >= need;
     }
-    /** Whether the piece in work can go on: its materials are there, and each way it may end fits the results. */
+    /**
+     * Whether the piece in work can go on: its materials are still there. Room for what it makes was checked as it
+     * began and is checked again as it is finished; in between the result slots only empty (nothing puts results in
+     * but the machine), so each tick need not try them.
+     */
     private boolean stillReady() {
         for (int i = 0; i < layout.inputs(); i++) if (!takes(i)) return false;
-        return fitsAll(startedPort, started);
+        return true;
     }
     /** Whether the port has a piece to work and room for what it makes. */
     public boolean ready(int port) { return work(port).filter(work -> fitsAll(port, work)).isPresent(); }
@@ -197,7 +201,7 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
     }
     /** Finishes the pinned piece: takes its materials and puts what it makes in the results. */
     private void complete(int port) {
-        if (port != startedPort || started == null || !stillReady()) return;
+        if (port != startedPort || started == null || !stillReady() || !fitsAll(port, started)) return;
         var work = started;
         for (int i = 0; i < layout.inputs(); i++) items.get(layout.input(port, i)).shrink(work.consume()[i]);
         for (var made : finish(port, work)) insertResult(port, made.copy());
