@@ -65,6 +65,18 @@ public final class ModItems {
     public static final DeferredItem<net.minecraft.world.item.Item> IRON_DUST = ITEMS.registerSimpleItem("iron_dust");
     public static final DeferredItem<net.minecraft.world.item.Item> COPPER_DUST = ITEMS.registerSimpleItem("copper_dust");
     public static final DeferredItem<net.minecraft.world.item.Item> GOLD_DUST = ITEMS.registerSimpleItem("gold_dust");
+    /** Chips, the step from Simple to Basic: silicon grows into wafers, and a mask exposes a wafer into chips. */
+    public static final DeferredItem<net.minecraft.world.item.Item> SILICON = ITEMS.registerSimpleItem("silicon");
+    public static final DeferredItem<net.minecraft.world.item.Item> SILICON_WAFER = ITEMS.registerSimpleItem("silicon_wafer");
+    public static final DeferredItem<net.minecraft.world.item.Item> LOGIC_CHIP = ITEMS.registerSimpleItem("logic_chip");
+    public static final DeferredItem<net.minecraft.world.item.Item> MEMORY_CHIP = ITEMS.registerSimpleItem("memory_chip");
+    public static final DeferredItem<net.minecraft.world.item.Item> IO_CHIP = ITEMS.registerSimpleItem("io_chip");
+    public static final DeferredItem<net.minecraft.world.item.Item> DEFECTIVE_CHIP = ITEMS.registerSimpleItem("defective_chip");
+    /** The Simple Exposure Machine's masks: the port a mask sits in makes its chip. They do not wear. */
+    public static final DeferredItem<net.minecraft.world.item.Item> LOGIC_MASK = ITEMS.registerSimpleItem("logic_mask", p -> p.stacksTo(1));
+    public static final DeferredItem<net.minecraft.world.item.Item> MEMORY_MASK = ITEMS.registerSimpleItem("memory_mask", p -> p.stacksTo(1));
+    public static final DeferredItem<net.minecraft.world.item.Item> IO_MASK = ITEMS.registerSimpleItem("io_mask", p -> p.stacksTo(1));
+    public static final DeferredItem<net.minecraft.world.item.Item> BASIC_CIRCUIT_BOARD = ITEMS.registerSimpleItem("basic_circuit_board");
     public static final DeferredItem<LiquidSample> LIQUID_SAMPLE = ITEMS.registerItem("liquid_sample", LiquidSample::new, p -> p.stacksTo(1));
 
     public static void register(IEventBus bus) {
@@ -83,6 +95,8 @@ public final class ModItems {
         ITEMS.registerSimpleBlockItem(ModBlocks.LIQUID_EXPORTER);
         ITEMS.registerSimpleBlockItem(ModBlocks.PRESS);
         ITEMS.registerSimpleBlockItem(ModBlocks.CRUSHER);
+        ITEMS.registerSimpleBlockItem(ModBlocks.CRYSTALLIZER);
+        ITEMS.registerSimpleBlockItem(ModBlocks.EXPOSURE);
         COMPONENTS.register(bus);
         ITEMS.register(bus);
         bus.addListener(ModItems::creative);
@@ -104,6 +118,8 @@ public final class ModItems {
             event.accept(ModBlocks.LIQUID_EXPORTER.get());
             event.accept(ModBlocks.PRESS.get());
             event.accept(ModBlocks.CRUSHER.get());
+            event.accept(ModBlocks.CRYSTALLIZER.get());
+            event.accept(ModBlocks.EXPOSURE.get());
             event.accept(CARD.get());
             event.accept(DHCP_CARD.get());
             event.accept(TRANSPORTER_CARD.get());
@@ -126,6 +142,16 @@ public final class ModItems {
             event.accept(IRON_DUST.get());
             event.accept(COPPER_DUST.get());
             event.accept(GOLD_DUST.get());
+            event.accept(SILICON.get());
+            event.accept(SILICON_WAFER.get());
+            event.accept(LOGIC_CHIP.get());
+            event.accept(MEMORY_CHIP.get());
+            event.accept(IO_CHIP.get());
+            event.accept(DEFECTIVE_CHIP.get());
+            event.accept(LOGIC_MASK.get());
+            event.accept(MEMORY_MASK.get());
+            event.accept(IO_MASK.get());
+            event.accept(BASIC_CIRCUIT_BOARD.get());
         }
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(FORGE_HAMMER.get());

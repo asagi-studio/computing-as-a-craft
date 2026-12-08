@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "NLN",
+    " S ",
+    " Y "
+  ],
+  "key": {
+    "N": "#c:nuggets/gold",
+    "L": "caac:logic_chip",
+    "S": "caac:simple_circuit_board",
+    "Y": "caac:memory_chip"
+  },
+  "result": {
+    "id": "caac:basic_circuit_board",
+    "count": 1
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "caac:block/case_top",
+    "side": "caac:block/case",
+    "front": "caac:block/simple_exposure_machine"
+  }
+}

@@ -28,6 +28,8 @@ public final class CaaC {
         // Pipes and hoppers push into an importer's buffer and pull from an exporter's.
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.PRESS_ENTITY.get(), net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper::new);
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.CRUSHER_ENTITY.get(), net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper::new);
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.CRYSTALLIZER_ENTITY.get(), net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper::new);
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.EXPOSURE_ENTITY.get(), net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper::new);
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.IMPORTER_ENTITY.get(), (plate, side) -> plate.pipeSlots(true));
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.EXPORTER_ENTITY.get(), (plate, side) -> plate.pipeSlots(false));
         // Pipes pour into a liquid importer's buffer and drain a liquid exporter's.

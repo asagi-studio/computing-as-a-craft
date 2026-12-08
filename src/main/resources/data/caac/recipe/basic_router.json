@@ -1,15 +1,13 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    "IGI",
-    "CSC",
-    "IGI"
+    "CBC",
+    "CRC"
   ],
   "key": {
-    "I": "minecraft:iron_ingot",
-    "G": "minecraft:gold_ingot",
-    "C": "minecraft:comparator",
-    "S": "caac:simple_router"
+    "C": "caac:io_chip",
+    "B": "caac:basic_circuit_board",
+    "R": "caac:simple_router"
   },
   "result": {
     "id": "caac:basic_router",

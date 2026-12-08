@@ -347,6 +347,32 @@ public final class ScreenTextTest {
     }
 
     @Test
+    public void tabbedMachineScreenFits() {
+        var exposure = new com.asagistudio.caac.block.machine.MachineBlockEntity.Layout(3, 1, 2, 2);
+        assertTrue(com.asagistudio.caac.menu.MachineMenu.tabbed(exposure));
+        assertTrue(!com.asagistudio.caac.menu.MachineMenu.tabbed(new com.asagistudio.caac.block.machine.MachineBlockEntity.Layout(2, 1, 1, 1)));
+        assertTrue(MachineScreen.height(exposure) <= 260);
+        int arrowX = com.asagistudio.caac.menu.MachineMenu.arrowX(exposure);
+        assertTrue(com.asagistudio.caac.menu.MachineMenu.inputX(exposure, 1) + 18 <= arrowX);
+        assertTrue(arrowX + 24 < com.asagistudio.caac.menu.MachineMenu.outputX(exposure, 0));
+        // The tabs in a row inside the panel; the slots, then the state line, inside the well.
+        assertTrue(7 + 3 * (MachineScreen.TAB_W + MachineScreen.TAB_GAP) - MachineScreen.TAB_GAP <= CaacGui.WELL_RIGHT);
+        assertTrue(com.asagistudio.caac.menu.MachineMenu.SLOT_ROW + 18 <= com.asagistudio.caac.menu.MachineMenu.TABBED_STATUS_Y);
+        assertTrue(com.asagistudio.caac.menu.MachineMenu.TABBED_STATUS_Y + 10 <= com.asagistudio.caac.menu.MachineMenu.TABBED_WELL_H);
+        int hintRoom = CaacGui.RIGHT - MachineScreen.statusX(exposure), lineRoom = CaacGui.RIGHT - 11;
+        for (var name : LANGS) {
+            var words = lang(name);
+            fits(name, "tab", words.get("caac.machine.port").replace("%s", "2"), MachineScreen.TAB_W - 8);
+            fits(name, "caac.machine.no_target", words.get("caac.machine.no_target"), lineRoom);
+            fits(name, "caac.transfer.status.sending", words.get("caac.transfer.status.sending").replace("%s", "2.5"), lineRoom - 9);
+            // The additive a mask asks for, in two lines beside the results; the longest item name is copper wire.
+            for (var item : List.of("item.caac.copper_wire"))
+                assertTrue(name + " additive", lines(words.get("caac.machine.additive").replaceFirst("%s", words.get(item)).replace("%s", "2"), hintRoom) <= 2);
+            assertTrue(name + " no mask", lines(words.get("caac.machine.no_mask"), hintRoom) <= 2);
+        }
+    }
+
+    @Test
     public void partsOfEachScreenDoNotOverlap() {
         // The DHCP screen: the list above the naming well, the name field, ".local", Set and Clear on one row.
         assertTrue(DhcpScreen.LIST_BOTTOM < DhcpScreen.WELL_TOP && DhcpScreen.WELL_BOTTOM < DhcpScreen.HEIGHT - 3);

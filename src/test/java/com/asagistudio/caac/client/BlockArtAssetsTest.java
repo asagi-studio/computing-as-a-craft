@@ -23,7 +23,8 @@ import org.junit.Test;
  */
 public class BlockArtAssetsTest {
     private static final Path ASSETS = assets();
-    private static final List<String> BOXES = List.of("pc", "high_spec_pc", "simple_router", "basic_router", "simple_generator");
+    private static final List<String> BOXES = List.of("pc", "high_spec_pc", "simple_router", "basic_router", "simple_generator",
+            "simple_press", "simple_crusher", "simple_crystallizer", "simple_exposure_machine");
     private static final List<String> THIN = List.of("lan_cable", "fiber_cable", "terminal_interface", "simple_item_importer",
             "simple_item_exporter", "simple_liquid_importer", "simple_liquid_exporter");
 

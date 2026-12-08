@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IFI",
+    "BIB",
+    "MIE"
+  ],
+  "key": {
+    "I": "#c:ingots/iron",
+    "F": "minecraft:blast_furnace",
+    "B": "caac:simple_circuit_board",
+    "M": "caac:simple_item_importer",
+    "E": "caac:simple_item_exporter"
+  },
+  "result": {
+    "id": "caac:simple_crystallizer",
+    "count": 1
+  }
+}

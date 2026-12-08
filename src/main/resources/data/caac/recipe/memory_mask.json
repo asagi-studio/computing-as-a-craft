@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:glass_pane",
+    "minecraft:glass_pane",
+    "minecraft:glass_pane",
+    "minecraft:glass_pane",
+    "minecraft:amethyst_shard",
+    "#c:dyes/green",
+    "caac:simple_circuit_board"
+  ],
+  "result": {
+    "id": "caac:memory_mask",
+    "count": 1
+  }
+}

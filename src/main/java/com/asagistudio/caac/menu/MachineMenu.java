@@ -33,7 +33,21 @@ public final class MachineMenu extends AbstractContainerMenu {
     public static int arrowX(MachineBlockEntity.Layout layout) { return inputX(layout, layout.inputs()) + 4; }
     public static int outputX(MachineBlockEntity.Layout layout, int index) { return arrowX(layout) + 28 + index * 18; }
     public static int portTop(int port) { return PORT_TOP + port * PORT_STEP; }
-    public static int inventoryY(MachineBlockEntity.Layout layout) { return portTop(layout.ports()) + 12; }
+    /**
+     * Whether the screen shows one port at a time, picked by a row of tabs: a machine of more than two ports would
+     * not fit a window at a large GUI scale with a well for each. Its well is taller, with a full-width state line.
+     */
+    public static boolean tabbed(MachineBlockEntity.Layout layout) { return layout.ports() > 2; }
+    /** Below the tabs, a tabbed well; its state line. */
+    public static final int TAB_H = 18, TABBED_WELL_H = 58, TABBED_STATUS_Y = 44;
+    /** Where {@code port}'s well starts: its own place, or for a tabbed screen the one well's under the tabs. */
+    public static int wellTop(MachineBlockEntity.Layout layout, int port) { return tabbed(layout) ? PORT_TOP + TAB_H : portTop(port); }
+    public static int wellHeight(MachineBlockEntity.Layout layout) { return tabbed(layout) ? TABBED_WELL_H : PORT_STEP - 3; }
+    public static int inventoryY(MachineBlockEntity.Layout layout) {
+        return tabbed(layout) ? PORT_TOP + TAB_H + TABBED_WELL_H + 15 : portTop(layout.ports()) + 12;
+    }
+    /** The port a tabbed screen shows (on the client; the server takes clicks on any slot). */
+    public int shown;
 
     private final MachineBlockEntity machine;
     public final MachineBlockEntity.Layout layout;
@@ -71,10 +85,10 @@ public final class MachineMenu extends AbstractContainerMenu {
         addDataSlots(data);
         Container items = machine == null ? new SimpleContainer(layout.size()) : machine;
         for (int port = 0; port < layout.ports(); port++) {
-            int y = portTop(port) + SLOT_ROW;
-            if (layout.tools() > 0) addSlot(new MachineSlot(items, layout.tool(port), TOOL_X, y));
-            for (int i = 0; i < layout.inputs(); i++) addSlot(new MachineSlot(items, layout.input(port, i), inputX(layout, i), y));
-            for (int i = 0; i < layout.outputs(); i++) addSlot(new MachineSlot(items, layout.output(port, i), outputX(layout, i), y));
+            int y = wellTop(layout, port) + SLOT_ROW;
+            if (layout.tools() > 0) addSlot(new MachineSlot(items, layout.tool(port), TOOL_X, y, port));
+            for (int i = 0; i < layout.inputs(); i++) addSlot(new MachineSlot(items, layout.input(port, i), inputX(layout, i), y, port));
+            for (int i = 0; i < layout.outputs(); i++) addSlot(new MachineSlot(items, layout.output(port, i), outputX(layout, i), y, port));
         }
         ownSlots = slots.size();
         addStandardInventorySlots(inventory, DeviceMenu.INVENTORY_X, inventoryY(layout));
@@ -83,7 +97,10 @@ public final class MachineMenu extends AbstractContainerMenu {
 
     /** A machine slot: the machine decides what goes in (on the server; the client lets the server answer). */
     private final class MachineSlot extends Slot {
-        MachineSlot(Container container, int index, int x, int y) { super(container, index, x, y); }
+        private final int port;
+        MachineSlot(Container container, int index, int x, int y, int port) { super(container, index, x, y); this.port = port; }
+        /** A tabbed screen draws and clicks only the shown port's slots. */
+        @Override public boolean isActive() { return machine != null || !tabbed(layout) || port == shown; }
         @Override public boolean mayPlace(ItemStack stack) {
             if (layout.kindOf(getContainerSlot()) == 2) return false;
             return machine == null || machine.canPlaceItem(getContainerSlot(), stack);

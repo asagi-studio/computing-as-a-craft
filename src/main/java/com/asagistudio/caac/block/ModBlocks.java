@@ -81,6 +81,14 @@ public final class ModBlocks {
             p -> new com.asagistudio.caac.block.machine.MachineBlock(p, com.asagistudio.caac.block.machine.crusher.CrusherBlockEntity::new), p -> device(p).strength(3.5F));
     public static final Supplier<BlockEntityType<com.asagistudio.caac.block.machine.crusher.CrusherBlockEntity>> CRUSHER_ENTITY = ENTITIES.register("simple_crusher",
             () -> new BlockEntityType<>(com.asagistudio.caac.block.machine.crusher.CrusherBlockEntity::new, CRUSHER.get()));
+    public static final DeferredBlock<com.asagistudio.caac.block.machine.MachineBlock> CRYSTALLIZER = BLOCKS.registerBlock("simple_crystallizer",
+            p -> new com.asagistudio.caac.block.machine.MachineBlock(p, com.asagistudio.caac.block.machine.crystallizer.CrystallizerBlockEntity::new), p -> device(p).strength(3.5F));
+    public static final Supplier<BlockEntityType<com.asagistudio.caac.block.machine.crystallizer.CrystallizerBlockEntity>> CRYSTALLIZER_ENTITY = ENTITIES.register("simple_crystallizer",
+            () -> new BlockEntityType<>(com.asagistudio.caac.block.machine.crystallizer.CrystallizerBlockEntity::new, CRYSTALLIZER.get()));
+    public static final DeferredBlock<com.asagistudio.caac.block.machine.MachineBlock> EXPOSURE = BLOCKS.registerBlock("simple_exposure_machine",
+            p -> new com.asagistudio.caac.block.machine.MachineBlock(p, com.asagistudio.caac.block.machine.exposure.ExposureBlockEntity::new), p -> device(p).strength(3.5F));
+    public static final Supplier<BlockEntityType<com.asagistudio.caac.block.machine.exposure.ExposureBlockEntity>> EXPOSURE_ENTITY = ENTITIES.register("simple_exposure_machine",
+            () -> new BlockEntityType<>(com.asagistudio.caac.block.machine.exposure.ExposureBlockEntity::new, EXPOSURE.get()));
 
     public static void register(IEventBus bus) {
         BLOCKS.register(bus);

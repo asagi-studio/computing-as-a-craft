@@ -38,6 +38,10 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_crusher_keeps_dust"), com.asagistudio.caac.block.machine.MachineGameTest::crusherKeepsDustForPipes);
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_no_power"), com.asagistudio.caac.block.machine.MachineGameTest::noPowerNoWork);
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_wire_line"), com.asagistudio.caac.block.machine.WireLineAcceptance::run);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "chip_exposure_masks"), com.asagistudio.caac.block.machine.ChipGameTest::exposureTakesWhatItsMaskAsks);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "chip_crystallizer_wafers"), com.asagistudio.caac.block.machine.ChipGameTest::crystallizerGrowsWafers);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "chip_sort_defects_back"), com.asagistudio.caac.block.machine.ChipGameTest::sortDefectsBack);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "chip_line"), com.asagistudio.caac.block.machine.ChipLineAcceptance::run);
             registry.register(Identifier.fromNamespaceAndPath("caac", "router_lans"), RouterGameTest::run);
             registry.register(Identifier.fromNamespaceAndPath("caac", "routed_storage_workflow"), RoutedStorageAcceptance::run);
             registry.register(Identifier.fromNamespaceAndPath("caac", "dhcp_leases"), DhcpGameTest::run);

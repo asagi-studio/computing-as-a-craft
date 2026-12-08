@@ -1,0 +1,40 @@
+package com.asagistudio.caac.block.machine.crystallizer;
+
+import com.asagistudio.caac.block.ModBlocks;
+import com.asagistudio.caac.block.machine.MachineBlockEntity;
+import com.asagistudio.caac.item.ModItems;
+import com.asagistudio.caac.item.material.MaterialTags;
+import java.util.List;
+import java.util.Optional;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * The Simple Crystallizer: one port (0). It grows four silicon into a wafer, and melts a defective chip back into two
+ * silicon, so a failed exposure costs time and not the silicon. One piece every {@link #DURATION} ticks.
+ */
+public final class CrystallizerBlockEntity extends MachineBlockEntity {
+    public static final Layout LAYOUT = new Layout(1, 0, 1, 1);
+    /** Forty seconds a piece. */
+    public static final int DURATION = 800;
+    public static final int USE = 16;
+    /** Silicon one wafer takes. */
+    public static final int SILICON_PER_WAFER = 4;
+
+    public CrystallizerBlockEntity(BlockPos pos, BlockState state) { super(ModBlocks.CRYSTALLIZER_ENTITY.get(), pos, state, LAYOUT, DURATION); }
+
+    @Override protected int workUse() { return USE; }
+    @Override public boolean isTool(ItemStack stack) { return false; }
+    @Override public boolean accepts(int port, int index, ItemStack stack) {
+        return stack.is(MaterialTags.SILICON) || stack.is(ModItems.DEFECTIVE_CHIP.get());
+    }
+    @Override protected Optional<Work> work(int port) {
+        var material = input(port, 0);
+        if (material.is(ModItems.DEFECTIVE_CHIP.get()))
+            return Optional.of(new Work(new int[] {1}, List.of(new ItemStack(ModItems.SILICON.get(), 2))));
+        if (material.is(MaterialTags.SILICON) && material.getCount() >= SILICON_PER_WAFER)
+            return Optional.of(new Work(new int[] {SILICON_PER_WAFER}, List.of(new ItemStack(ModItems.SILICON_WAFER.get()))));
+        return Optional.empty();
+    }
+}

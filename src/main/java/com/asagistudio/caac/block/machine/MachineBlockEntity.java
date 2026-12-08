@@ -94,6 +94,8 @@ public abstract class MachineBlockEntity extends NetworkDeviceEntity implements 
     protected abstract Optional<Work> work(int port);
     /** What a finished piece makes: what {@link #work} said, unless the kind rolls for it (an exposure machine's yield). */
     protected List<ItemStack> finish(int port, Work work) { return work.results(); }
+    /** A line the screen shows beside a port's slots, from the tool in it: what an exposure mask takes. */
+    public Optional<net.minecraft.network.chat.Component> hint(ItemStack tool) { return Optional.empty(); }
 
     public Layout layout() { return layout; }
     public MachineCore core() { return core; }
