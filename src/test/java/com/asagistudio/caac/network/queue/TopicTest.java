@@ -76,4 +76,36 @@ public final class TopicTest {
         assertEquals(List.of("coal"), topic.kinds());
         assertEquals(1_000, topic.size());
     }
+    @Test
+    public void takingFromManyShortRunsJoinsWhatComesTogether() {
+        var topic = new Topic<String>(100);
+        for (var key : List.of("water", "lava", "water", "coal", "water", "lava", "lava")) topic.offer(key);
+        assertEquals(3, topic.take("water", 3));
+        assertEquals(List.of(new Topic.Run<>("lava", 1), new Topic.Run<>("coal", 1), new Topic.Run<>("lava", 2)), topic.runs());
+        assertEquals(4, topic.size());
+        topic.offer("water", 2);
+        assertEquals(1, topic.take("coal", 5));
+        assertEquals("the lava on either side of the coal is one run again",
+                List.of(new Topic.Run<>("lava", 3), new Topic.Run<>("water", 2)), topic.runs());
+        assertEquals(1, topic.take("water", 1));
+        assertEquals(List.of(new Topic.Run<>("lava", 3), new Topic.Run<>("water", 1)), topic.runs());
+        assertEquals(0, topic.take("coal", 1));
+        assertEquals(0, topic.take("lava", 0));
+    }
+
+    /** A little water, a little lava, two million times: taking 1,000 mB of water is one pass, not a shift per run. */
+    @Test(timeout = 5_000)
+    public void manyShortRunsTakeOnePass() {
+        int pairs = 1_000_000;
+        var topic = new Topic<String>(Long.MAX_VALUE, key -> 1);
+        for (int i = 0; i < pairs; i++) {
+            topic.offer("water");
+            topic.offer("lava");
+        }
+        for (int send = 0; send < 20; send++) assertEquals(1_000, topic.take("water", 1_000));
+        assertEquals(pairs - 20_000, topic.count("water"));
+        // The first 20,000 lava units now stand together in one run, ahead of the water and lava that still alternate.
+        assertEquals(new Topic.Run<>("lava", 20_000), topic.view().getFirst());
+        assertEquals((long) 2 * pairs - 20_000, topic.size());
+    }
 }

@@ -73,24 +73,29 @@ public final class Topic<K> {
     public boolean take(K key) { return take(key, 1) == 1; }
     /** Removes up to {@code most} of the oldest units of {@code key}; answers how many it removed. */
     public int take(K key, int most) {
-        int taken = 0;
-        for (int i = 0; i < runs.size() && taken < most; ) {
-            var run = runs.get(i);
-            if (!run.key().equals(key)) { i++; continue; }
-            int part = Math.min(run.count(), most - taken);
-            taken += part;
-            if (part < run.count()) {
-                runs.set(i, new Run<>(key, run.count() - part));
-                break;
+        if (most <= 0) return 0;
+        int first = 0;
+        while (first < runs.size() && !runs.get(first).key().equals(key)) first++;
+        if (first == runs.size()) return 0;
+        // One pass from the first run of the kind: runs taken whole drop out, and the runs that come together where
+        // they were join. Removing them one by one would shift the rest of the list each time, and a topic of many
+        // short runs (a little water, a little lava, again and again) would stall the server.
+        int taken = 0, write = first;
+        for (int read = first; read < runs.size(); read++) {
+            var run = runs.get(read);
+            if (taken < most && run.key().equals(key)) {
+                int part = Math.min(run.count(), most - taken);
+                taken += part;
+                if (part == run.count()) continue;
+                run = new Run<>(key, run.count() - part);
             }
-            runs.remove(i);
-            // The runs on either side may now be of the same kind.
-            if (i > 0 && i < runs.size() && runs.get(i - 1).key().equals(runs.get(i).key())) {
-                runs.set(i - 1, new Run<>(runs.get(i).key(), runs.get(i - 1).count() + runs.get(i).count()));
-                runs.remove(i);
-                i--;
+            if (write > 0 && runs.get(write - 1).key().equals(run.key())) {
+                runs.set(write - 1, new Run<>(run.key(), runs.get(write - 1).count() + run.count()));
+            } else {
+                runs.set(write++, run);
             }
         }
+        runs.subList(write, runs.size()).clear();
         size -= (long) taken * weight.applyAsInt(key);
         return taken;
     }
