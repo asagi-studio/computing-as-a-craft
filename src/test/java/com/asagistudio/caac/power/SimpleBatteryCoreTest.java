@@ -86,6 +86,9 @@ public final class SimpleBatteryCoreTest {
         assertEquals("running down to nothing is empty", SimpleBatteryCore.State.EMPTY, SimpleBatteryCore.state(0, capacity, 0, 6));
         assertEquals("charging from nothing", SimpleBatteryCore.State.CHARGING, SimpleBatteryCore.state(0, capacity, 14, 0));
         assertEquals(SimpleBatteryCore.State.IDLE, SimpleBatteryCore.state(1_000, capacity, 0, 0));
+        assertEquals("passing on as much as comes in still charges, not idle",
+                SimpleBatteryCore.State.CHARGING, SimpleBatteryCore.state(200_000, capacity, 20, 20));
+        assertEquals("passing it on while empty, too", SimpleBatteryCore.State.CHARGING, SimpleBatteryCore.state(0, capacity, 20, 20));
     }
 
     @Test

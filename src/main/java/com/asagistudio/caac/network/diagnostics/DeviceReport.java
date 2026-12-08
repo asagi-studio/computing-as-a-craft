@@ -24,6 +24,12 @@ public record DeviceReport(String block, BlockPos pos, boolean perFace, List<Fac
     /** A static route and the {@code caac.*} problem that stops its next hop, or an empty problem when it works. */
     public record RouteCheck(String destination, String nextHop, String problem) {}
 
+    /**
+     * Whether its rows are the faces themselves (a generator or a battery: one LAN per cabled face, named by the side
+     * it leaves on), so two faces on look-alike LANs can still be told apart.
+     */
+    public boolean bySide() { return power.filter(p -> !p.router()).isPresent(); }
+
     public DeviceReport {
         faces = List.copyOf(faces);
         lans = List.copyOf(lans);

@@ -70,13 +70,14 @@ public final class SimpleBatteryCore {
     public int outRate() { return out.rate(); }
 
     /**
-     * Full when it holds all it can; otherwise charging or discharging by which way more flows; empty when nothing is
-     * left and nothing comes in; idle when nothing moves.
+     * Full when it holds all it can; otherwise charging or discharging by which way more flows (charging when as much
+     * comes in as goes out: energy still moves, though the charge holds); empty when nothing is left and nothing comes
+     * in; idle when nothing moves.
      */
     public State state() { return state(stored, capacity, inRate(), outRate()); }
     public static State state(int stored, int capacity, int in, int out) {
         if (stored >= capacity) return State.FULL;
-        if (in > out) return State.CHARGING;
+        if (in > 0 && in >= out) return State.CHARGING;
         if (out > in) return stored == 0 ? State.EMPTY : State.DISCHARGING;
         return stored == 0 ? State.EMPTY : State.IDLE;
     }

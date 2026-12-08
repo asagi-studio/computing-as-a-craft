@@ -164,6 +164,12 @@ public final class BatteryGameTest {
                     var lan = com.asagistudio.caac.network.diagnostics.Diagnostics.lan(CableNetwork.scan(row.router(), Direction.WEST));
                     long rows = lan.nodes().stream().filter(node -> node.power().filter(p -> p.battery()).isPresent()).count();
                     test.assertTrue(rows == 2, "The tester lists two batteries, not three: " + rows);
+                    test.assertTrue(lan.batteries() == 2 && lan.batteryPercent() == 99,
+                            "The LAN's battery charge counts both, once each: " + lan.batteries() + ", " + lan.batteryPercent() + "%");
+                    // On the battery's own page, its two faces are two rows, told apart by their sides.
+                    var page = com.asagistudio.caac.network.diagnostics.Diagnostics.device(row.battery());
+                    test.assertTrue(page.bySide() && page.faces().stream().map(f -> f.face()).distinct().count() == 2,
+                            "The battery's page lists its faces by side: " + page.faces());
                 })
                 .thenSucceed();
     }

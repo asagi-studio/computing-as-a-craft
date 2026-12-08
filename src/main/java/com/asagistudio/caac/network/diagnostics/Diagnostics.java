@@ -46,9 +46,11 @@ public final class Diagnostics {
         var names = LanNames.table(network);
         // A battery cabled to this LAN on two faces is one battery: one row, counted once.
         var batteriesSeen = new java.util.HashSet<BatteryBlockEntity>();
+        var batteryPercents = new ArrayList<Integer>();
         for (var port : network.ports()) {
             var device = port.device();
             if (device instanceof BatteryBlockEntity battery && !batteriesSeen.add(battery)) continue;
+            if (device instanceof BatteryBlockEntity battery) batteryPercents.add(battery.core().percent());
             var address = network.addressOf(port);
             List<Optional<Service>> services = List.of();
             List<DhcpScope> scopes = List.of();
@@ -85,7 +87,9 @@ public final class Diagnostics {
                 gateways.stream().map(gateway -> new LanDiagnosis.Router(gateway.subnet(), gateway.forwards())).toList(), network.fiber()));
         var kept = problems.size() > LanReport.MAX_PROBLEMS ? problems.subList(0, LanReport.MAX_PROBLEMS) : problems;
         int shown = Math.min(nodes.size(), LanReport.MAX_NODES);
-        return new LanReport(network.cables(), gateways, nodes.subList(0, shown), nodes.size() - shown, kept, network.fiber());
+        // The batteries' charge over the whole LAN: the list it sends may stop before them.
+        return new LanReport(network.cables(), gateways, nodes.subList(0, shown), nodes.size() - shown, kept, network.fiber(),
+                batteryPercents.size(), PowerDiagnosis.averagePercent(batteryPercents.stream().mapToInt(Integer::intValue).toArray()));
     }
 
     /** What the tester tells about a router's, generator's or battery's power; other devices have nothing of their own to tell. */
