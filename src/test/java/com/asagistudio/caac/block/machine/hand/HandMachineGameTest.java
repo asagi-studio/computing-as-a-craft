@@ -45,6 +45,15 @@ public final class HandMachineGameTest {
         var hit = new BlockHitResult(test.absoluteVec(at.getCenter().add(0, 0.25, 0)), Direction.UP, test.absolutePos(at), false);
         player.gameMode.useItemOn(player, test.getLevel(), player.getItemInHand(InteractionHand.MAIN_HAND), InteractionHand.MAIN_HAND, hit);
     }
+    /** The player right-clicks the block, which opens the screen, shift-clicks what is in hand into it and closes it. */
+    static void putIn(GameTestHelper test, ServerPlayer player, BlockPos at) {
+        click(test, player, at);
+        test.assertTrue(player.containerMenu instanceof HandMachineMenu, "A right-click opens the screen: " + player.containerMenu);
+        var menu = player.containerMenu;
+        for (int i = 2; i < menu.slots.size(); i++)
+            if (menu.slots.get(i).container == player.getInventory() && menu.slots.get(i).getContainerSlot() == player.getInventory().getSelectedSlot()) menu.quickMoveStack(player, i);
+        player.closeContainer();
+    }
     /** The player right-clicks the top of the block while sneaking: a turn of the crank. */
     static void turnClick(GameTestHelper test, ServerPlayer player, BlockPos at) {
         player.setShiftKeyDown(true);
@@ -63,12 +72,12 @@ public final class HandMachineGameTest {
         return sequence;
     }
 
-    /** AT: raw iron in hand goes in; seven sneaking right-clicks turn it, the eighth makes two iron dusts. */
+    /** AT: raw iron goes in through the screen; seven sneaking right-clicks turn it, the eighth makes two iron dusts. */
     public static void playerCrushesRawIron(GameTestHelper test) {
         var crusher = place(test, ModBlocks.HAND_CRUSHER.get(), AT);
         var player = player(test, AT);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.RAW_IRON, 3));
-        click(test, player, AT);
+        putIn(test, player, AT);
         test.assertTrue(crusher.getItem(HandMachineBlockEntity.MATERIAL).is(Items.RAW_IRON) && crusher.getItem(HandMachineBlockEntity.MATERIAL).getCount() == 3,
                 "The raw iron goes in: " + crusher.getItem(HandMachineBlockEntity.MATERIAL));
         test.assertTrue(player.getItemInHand(InteractionHand.MAIN_HAND).isEmpty(), "The hand is empty");
@@ -126,11 +135,11 @@ public final class HandMachineGameTest {
         var press = place(test, ModBlocks.HAND_PRESS.get(), AT);
         var player = player(test, AT);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.RAW_IRON));
-        click(test, player, AT);
+        putIn(test, player, AT);
         test.assertTrue(press.getItem(HandMachineBlockEntity.MATERIAL).isEmpty() && player.getItemInHand(InteractionHand.MAIN_HAND).is(Items.RAW_IRON),
                 "The press does not take raw iron");
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_INGOT, 2));
-        click(test, player, AT);
+        putIn(test, player, AT);
         test.assertTrue(press.getItem(HandMachineBlockEntity.MATERIAL).getCount() == 2, "The ingots go in");
         var sequence = clicks(test.startSequence(), test, player, HandWork.PRESS.turns(), done -> {
             if (done < 4) test.assertTrue(press.getItem(HandMachineBlockEntity.RESULT).isEmpty(), "No plate before the fourth turn");
@@ -152,7 +161,7 @@ public final class HandMachineGameTest {
         var drawer = place(test, ModBlocks.HAND_WIRE_DRAWER.get(), AT);
         var player = player(test, AT);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.COPPER_PLATE.get(), 2));
-        click(test, player, AT);
+        putIn(test, player, AT);
         test.assertTrue(drawer.getItem(HandMachineBlockEntity.MATERIAL).getCount() == 2, "The plates go in");
         clicks(test.startSequence(), test, player, HandWork.WIRE_DRAWER.turns(), done -> {}).thenExecute(() -> {
             var wire = drawer.getItem(HandMachineBlockEntity.RESULT);
@@ -274,8 +283,8 @@ public final class HandMachineGameTest {
 
     /**
      * Held down while sneaking (a click every 4 ticks), the button turns it every {@link HandCrank#COOLDOWN} ticks with
-     * no stop, the ingots staying in hand. A plain click with ingots puts them in, opens the screen when none fit, and
-     * does nothing while a turn goes.
+     * no stop, the ingots staying in hand. A plain click with ingots in hand opens the screen and puts nothing in, as a
+     * furnace does; while a turn goes it does nothing.
      */
     public static void materialWaitsForTheTurn(GameTestHelper test) {
         var press = place(test, ModBlocks.HAND_PRESS.get(), AT);
@@ -296,19 +305,15 @@ public final class HandMachineGameTest {
                     "The fourth makes a plate; the ingots in hand stay there: " + player.getMainHandItem());
         }).thenExecuteAfter(HandCrank.COOLDOWN, () -> {
             press.setItem(HandMachineBlockEntity.RESULT, ItemStack.EMPTY);
-            click(test, player, AT);
-            test.assertTrue(press.getItem(HandMachineBlockEntity.MATERIAL).getCount() == 3 && player.getMainHandItem().isEmpty()
-                    && press.crank().turns() == 0, "A plain click puts the ingots in, and does not turn it");
-            test.assertFalse(player.containerMenu instanceof HandMachineMenu, "nor opens the screen");
-            press.setItem(HandMachineBlockEntity.MATERIAL, new ItemStack(Items.IRON_INGOT, 64));
-            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_INGOT, 3));
+            press.setItem(HandMachineBlockEntity.MATERIAL, new ItemStack(Items.IRON_INGOT, 2));
             turnClick(test, player, AT);
             click(test, player, AT);
             test.assertFalse(player.containerMenu instanceof HandMachineMenu, "While it turns, a plain click opens no screen");
         }).thenExecuteAfter(HandCrank.COOLDOWN, () -> {
             click(test, player, AT);
-            test.assertTrue(player.containerMenu instanceof HandMachineMenu && player.getMainHandItem().getCount() == 3,
-                    "The slot is full: the click opens the screen, and the ingots stay in hand");
+            test.assertTrue(player.containerMenu instanceof HandMachineMenu, "Done, a plain click opens the screen");
+            test.assertTrue(press.getItem(HandMachineBlockEntity.MATERIAL).getCount() == 2 && player.getMainHandItem().getCount() == 3
+                    && press.crank().turns() == 1, "with the ingots still in hand, nothing put in and no turn");
         }).thenSucceed();
     }
 

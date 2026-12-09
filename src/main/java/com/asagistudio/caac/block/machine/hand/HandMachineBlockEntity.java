@@ -155,18 +155,6 @@ public final class HandMachineBlockEntity extends BlockEntity implements Worldly
                 center.x, worldPosition.getY() + 0.45, center.z, 4, 0.3, 0.02, 0.3, 0.0);
     }
 
-    /** A player with a material in hand puts as much of it as fits into the material slot; what is left stays in hand. */
-    public boolean insert(ItemStack held) {
-        if (work.made(held).isEmpty()) return false;
-        var slot = items.get(MATERIAL);
-        if (!slot.isEmpty() && !ItemStack.isSameItemSameComponents(slot, held)) return false;
-        int room = (slot.isEmpty() ? held.getMaxStackSize() : slot.getMaxStackSize() - slot.getCount());
-        int moved = Math.min(room, held.getCount());
-        if (moved <= 0) return false;
-        if (slot.isEmpty()) setItem(MATERIAL, held.split(moved));
-        else { slot.grow(moved); held.shrink(moved); changed(); }
-        return true;
-    }
 
     public void open(ServerPlayer player) {
         player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new HandMachineMenu(id, inventory, this), getBlockState().getBlock().getName()),
