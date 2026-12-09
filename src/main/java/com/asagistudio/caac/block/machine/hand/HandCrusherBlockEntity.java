@@ -81,18 +81,16 @@ public final class HandCrusherBlockEntity extends BlockEntity implements Worldly
     private static void tell(Player player, String key) {
         if (player instanceof ServerPlayer server) server.sendOverlayMessage(Component.translatable(key));
     }
-    /** The crank on the front a quarter on, and the sound and dust of the stones. */
+    /** The arm a quarter on, and the sound and dust of the stones. */
     private void moved() {
         if (!(level instanceof ServerLevel server)) return;
         var state = getBlockState();
         if (state.hasProperty(HandCrusherBlock.TURN))
             server.setBlock(worldPosition, state.setValue(HandCrusherBlock.TURN, (state.getValue(HandCrusherBlock.TURN) + 1) % 4), Block.UPDATE_CLIENTS);
         server.playSound(null, worldPosition, SoundEvents.GRINDSTONE_USE, SoundSource.BLOCKS, 0.5F, 0.9F + server.getRandom().nextFloat() * 0.2F);
-        // A little stone dust out of the front, where the millstone is drawn.
-        var front = state.hasProperty(HandCrusherBlock.FACING) ? state.getValue(HandCrusherBlock.FACING) : Direction.NORTH;
-        var center = worldPosition.getCenter().add(front.getStepX() * 0.55, -0.1, front.getStepZ() * 0.55);
+        var center = worldPosition.getCenter();
         server.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SMOOTH_STONE.defaultBlockState()),
-                center.x, center.y, center.z, 4, 0.15, 0.15, 0.15, 0.0);
+                center.x, worldPosition.getY() + 0.55, center.z, 4, 0.3, 0.02, 0.3, 0.0);
     }
 
     /** A player with a material in hand puts as much of it as fits into the material slot; what is left stays in hand. */

@@ -125,34 +125,6 @@ public final class HandCrusherGameTest {
                 .thenSucceed();
     }
 
-    /** AT: a player places it, and its front faces the player, as the other machines' fronts do. */
-    public static void frontFacesThePlayer(GameTestHelper test) {
-        var floor = new BlockPos(1, 1, 1);
-        test.setBlock(floor, Blocks.STONE);
-        var at = floor.above();
-        test.setBlock(at, Blocks.AIR);
-        var player = GameTestPlayers.player(test);
-        player.setGameMode(GameType.SURVIVAL);
-        // Standing to the north, looking south: the front faces north.
-        player.setPos(test.absoluteVec(at.getCenter().add(0, 1, -2)));
-        player.setYRot(Direction.SOUTH.toYRot());
-        player.setXRot(30);
-        var stack = new ItemStack(ModBlocks.HAND_CRUSHER.get().asItem());
-        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
-        var hit = new BlockHitResult(test.absoluteVec(floor.getCenter().add(0, 0.5, 0)), Direction.UP, test.absolutePos(floor), false);
-        player.gameMode.useItemOn(player, test.getLevel(), stack, InteractionHand.MAIN_HAND, hit);
-        var state = test.getBlockState(at);
-        test.assertTrue(state.is(ModBlocks.HAND_CRUSHER.get()), "It is placed: " + state);
-        test.assertTrue(state.getValue(HandCrusherBlock.FACING) == Direction.NORTH, "Its front faces the player: " + state);
-        // Turning it keeps the way it faces.
-        var crusher = (HandCrusherBlockEntity) test.getBlockEntity(at, HandCrusherBlockEntity.class);
-        crusher.setItem(HandCrusherBlockEntity.MATERIAL, new ItemStack(Items.RAW_IRON));
-        crusher.turn(player);
-        state = test.getBlockState(at);
-        test.assertTrue(state.getValue(HandCrusherBlock.FACING) == Direction.NORTH && state.getValue(HandCrusherBlock.TURN) == 1, "The crank turns, the front stays: " + state);
-        test.succeed();
-    }
-
     /** IT: sneaking with an empty hand opens the screen, and its Turn button turns the crank as a right-click does. */
     public static void screenButtonTurns(GameTestHelper test) {
         var crusher = place(test, AT);

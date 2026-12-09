@@ -123,28 +123,38 @@ public class BlockArtAssetsTest {
     }
 
     /**
-     * The Hand Crusher is a box as the machines are: a stone case, the front facing the way it faces, and one front
-     * for each quarter its crank is turned. No wood and no parts sticking out.
+     * The Hand Crusher is a workstation, not a CaaC case: a low millstone of stone with wood only in its spindle and
+     * crank, as its recipe has a stick and no planks. Each turn of the crank turns the model a quarter.
      */
     @Test
-    public void handCrusherIsABoxWhoseCrankTurns() {
-        var turn = Map.of("north", 0, "east", 90, "south", 180, "west", 270);
+    public void handCrusherIsAStoneMillstone() {
         var variants = read(ASSETS.resolve("blockstates/hand_crusher.json")).getAsJsonObject("variants");
-        assertEquals("four ways, four quarters", 16, variants.size());
-        for (var facing : turn.entrySet()) {
-            for (int quarter = 0; quarter < 4; quarter++) {
-                var variant = variants.getAsJsonObject("facing=" + facing.getKey() + ",turn=" + quarter);
-                int y = variant.has("y") ? variant.get("y").getAsInt() : 0;
-                assertEquals("facing " + facing.getKey(), (int) facing.getValue(), y);
-                var model = read(file(variant.get("model").getAsString(), "models", ".json"));
-                assertEquals("the front on one face", "minecraft:block/orientable", model.get("parent").getAsString());
-                assertFalse("no parts sticking out", model.has("elements"));
-                var textures = model.getAsJsonObject("textures");
-                assertEquals("caac:block/hand_crusher_front_" + quarter, textures.get("front").getAsString());
-                assertEquals("caac:block/hand_crusher_side", textures.get("side").getAsString());
-                assertEquals("caac:block/hand_crusher_top", textures.get("top").getAsString());
+        assertEquals("one model for each quarter of the crank", 4, variants.size());
+        for (int quarter = 0; quarter < 4; quarter++) {
+            var variant = variants.getAsJsonObject("turn=" + quarter);
+            assertEquals("caac:block/hand_crusher", variant.get("model").getAsString());
+            assertEquals(quarter * 90, variant.has("y") ? variant.get("y").getAsInt() : 0);
+        }
+        var model = read(ASSETS.resolve("models/block/hand_crusher.json"));
+        assertFalse("not a case with a front", model.get("parent").getAsString().endsWith("orientable"));
+        var textures = model.getAsJsonObject("textures");
+        var elements = model.getAsJsonArray("elements");
+        assertEquals("base, two stones, spindle, arm, handle", 6, elements.size());
+        for (int i = 0; i < elements.size(); i++) {
+            var faces = elements.get(i).getAsJsonObject().getAsJsonObject("faces");
+            for (var face : faces.entrySet()) {
+                String ref = face.getValue().getAsJsonObject().get("texture").getAsString().substring(1);
+                String texture = textures.get(ref).getAsString();
+                assertFalse("no planks: element " + i + " " + face.getKey(), texture.contains("planks"));
+                boolean wood = texture.contains("log");
+                assertEquals("wood only in the spindle and the crank: element " + i + " " + face.getKey() + " " + texture, i >= 3, wood);
+                assertFalse("no CaaC case: " + texture, texture.startsWith("caac:block/case"));
             }
         }
+        // The base is the full block, the stones sit on it, the crank on top.
+        var base = elements.get(0).getAsJsonObject();
+        assertEquals("[0,0,0]", base.get("from").toString().replace(" ", "").replace(".0", ""));
+        assertEquals("[16,4,16]", base.get("to").toString().replace(" ", "").replace(".0", ""));
     }
 
     @Test

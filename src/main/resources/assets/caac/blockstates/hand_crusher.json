@@ -1,63 +1,18 @@
 {
   "variants": {
-    "facing=north,turn=0": {
-      "model": "caac:block/hand_crusher_0"
+    "turn=0": {
+      "model": "caac:block/hand_crusher"
     },
-    "facing=north,turn=1": {
-      "model": "caac:block/hand_crusher_1"
-    },
-    "facing=north,turn=2": {
-      "model": "caac:block/hand_crusher_2"
-    },
-    "facing=north,turn=3": {
-      "model": "caac:block/hand_crusher_3"
-    },
-    "facing=east,turn=0": {
-      "model": "caac:block/hand_crusher_0",
+    "turn=1": {
+      "model": "caac:block/hand_crusher",
       "y": 90
     },
-    "facing=east,turn=1": {
-      "model": "caac:block/hand_crusher_1",
-      "y": 90
-    },
-    "facing=east,turn=2": {
-      "model": "caac:block/hand_crusher_2",
-      "y": 90
-    },
-    "facing=east,turn=3": {
-      "model": "caac:block/hand_crusher_3",
-      "y": 90
-    },
-    "facing=south,turn=0": {
-      "model": "caac:block/hand_crusher_0",
+    "turn=2": {
+      "model": "caac:block/hand_crusher",
       "y": 180
     },
-    "facing=south,turn=1": {
-      "model": "caac:block/hand_crusher_1",
-      "y": 180
-    },
-    "facing=south,turn=2": {
-      "model": "caac:block/hand_crusher_2",
-      "y": 180
-    },
-    "facing=south,turn=3": {
-      "model": "caac:block/hand_crusher_3",
-      "y": 180
-    },
-    "facing=west,turn=0": {
-      "model": "caac:block/hand_crusher_0",
-      "y": 270
-    },
-    "facing=west,turn=1": {
-      "model": "caac:block/hand_crusher_1",
-      "y": 270
-    },
-    "facing=west,turn=2": {
-      "model": "caac:block/hand_crusher_2",
-      "y": 270
-    },
-    "facing=west,turn=3": {
-      "model": "caac:block/hand_crusher_3",
+    "turn=3": {
+      "model": "caac:block/hand_crusher",
       "y": 270
     }
   }

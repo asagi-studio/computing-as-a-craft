@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/orientable",
-  "textures": {
-    "top": "caac:block/hand_crusher_top",
-    "side": "caac:block/hand_crusher_side",
-    "front": "caac:block/hand_crusher_front_2"
-  }
-}
