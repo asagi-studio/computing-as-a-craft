@@ -46,8 +46,11 @@ public final class MachineEdgeGameTest {
         var bench = new TransportBench(test, 3);
         var crusher = MachineGameTest.machine(bench, ModBlocks.CRUSHER.get(), CrusherBlockEntity.class, 1, "192.168.1.41");
         int[] idle = new int[1];
+        // The crusher's lamp comes on at the next look at its LAN's power, which falls on a tick set by where it stands:
+        // wait for it rather than for a set number of ticks, or the test fails where the structure lands elsewhere.
         test.startSequence()
-                .thenIdle(25)
+                .thenWaitUntil(() -> test.assertTrue(crusher.powered(), "The crusher is powered"))
+                .thenIdle(1)
                 .thenExecute(() -> {
                     idle[0] = bench.router.totalUse();
                     crusher.setItem(crusher.layout().input(0, 0), new ItemStack(Items.RAW_COPPER));

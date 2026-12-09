@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:hand_wire_drawer_player_draws",
+  "max_ticks": 200,
+  "structure": "minecraft:empty"
+}

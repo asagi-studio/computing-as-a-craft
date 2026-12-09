@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:hand_machine_shift_click_all",
+  "max_ticks": 200,
+  "structure": "minecraft:empty"
+}

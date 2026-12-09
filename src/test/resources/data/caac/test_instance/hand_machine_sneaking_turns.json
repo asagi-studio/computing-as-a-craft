@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:hand_machine_sneaking_turns",
+  "max_ticks": 100,
+  "structure": "minecraft:empty"
+}

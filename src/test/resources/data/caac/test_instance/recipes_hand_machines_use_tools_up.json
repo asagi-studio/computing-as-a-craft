@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:recipes_hand_machines_use_tools_up",
+  "max_ticks": 100,
+  "structure": "minecraft:empty"
+}

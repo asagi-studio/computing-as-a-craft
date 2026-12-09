@@ -15,13 +15,19 @@ import com.asagistudio.caac.item.application.DhcpServerCard;
 import com.asagistudio.caac.item.application.SimpleStorageCard;
 import com.asagistudio.caac.item.application.SimpleApplicationCard;
 import com.asagistudio.caac.network.service.Service;
-import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.*;
 
 public final class ModItems {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(CaaC.MOD_ID);
+    private static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPES = DeferredRegister.create(Registries.RECIPE_SERIALIZER, CaaC.MOD_ID);
+    /** Shaped recipes that use their crafting tools up (the hand machines' recipes). */
+    public static final Supplier<net.minecraft.world.item.crafting.RecipeSerializer<com.asagistudio.caac.item.material.ToolConsumingRecipe>> TOOL_CONSUMING_RECIPE =
+            RECIPES.register("crafting_shaped_tools_used", () -> com.asagistudio.caac.item.material.ToolConsumingRecipe.SERIALIZER);
+    private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, CaaC.MOD_ID);
     private static final DeferredRegister<DataComponentType<?>> COMPONENTS = DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, CaaC.MOD_ID);
     // Keep the old selection component readable on wrenches saved before single-click targeting.
     public static final Supplier<DataComponentType<GlobalPos>> WRENCH_SELECTION = COMPONENTS.register("wrench_selection",
@@ -97,65 +103,74 @@ public final class ModItems {
         ITEMS.registerSimpleBlockItem(ModBlocks.CRUSHER);
         ITEMS.registerSimpleBlockItem(ModBlocks.CRYSTALLIZER);
         ITEMS.registerSimpleBlockItem(ModBlocks.EXPOSURE);
+        ITEMS.registerSimpleBlockItem(ModBlocks.HAND_CRUSHER);
+        ITEMS.registerSimpleBlockItem(ModBlocks.HAND_PRESS);
+        ITEMS.registerSimpleBlockItem(ModBlocks.HAND_WIRE_DRAWER);
         COMPONENTS.register(bus);
         ITEMS.register(bus);
-        bus.addListener(ModItems::creative);
+        TABS.register(bus);
+        RECIPES.register(bus);
     }
-    private static void creative(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.REDSTONE_BLOCKS) {
-            event.accept(ModBlocks.PC.get());
-            event.accept(ModBlocks.ROUTER.get());
-            event.accept(ModBlocks.BASIC_ROUTER.get());
-            event.accept(ModBlocks.HIGH_SPEC_PC.get());
-            event.accept(ModBlocks.CABLE.get());
-            event.accept(ModBlocks.FIBER_CABLE.get());
-            event.accept(ModBlocks.GENERATOR.get());
-            event.accept(ModBlocks.BATTERY.get());
-            event.accept(ModBlocks.TERMINAL.get());
-            event.accept(ModBlocks.IMPORTER.get());
-            event.accept(ModBlocks.EXPORTER.get());
-            event.accept(ModBlocks.LIQUID_IMPORTER.get());
-            event.accept(ModBlocks.LIQUID_EXPORTER.get());
-            event.accept(ModBlocks.PRESS.get());
-            event.accept(ModBlocks.CRUSHER.get());
-            event.accept(ModBlocks.CRYSTALLIZER.get());
-            event.accept(ModBlocks.EXPOSURE.get());
-            event.accept(CARD.get());
-            event.accept(DHCP_CARD.get());
-            event.accept(TRANSPORTER_CARD.get());
-            event.accept(CRAFTMQ_CARD.get());
-            event.accept(CONSUMER_CARD.get());
-            event.accept(BALANCER_CARD.get());
-            event.accept(LIQUID_STORAGE_CARD.get());
-            event.accept(LIQUID_TANK.get());
-            event.accept(WRENCH.get());
-            event.accept(TESTER.get());
-        }
-        if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
-            event.accept(IRON_PLATE.get());
-            event.accept(COPPER_PLATE.get());
-            event.accept(COPPER_WIRE.get());
-            event.accept(SIMPLE_CIRCUIT_BOARD.get());
-            event.accept(BLANK_CARD.get());
-            event.accept(PLATE_MOLD.get());
-            event.accept(WIRE_MOLD.get());
-            event.accept(IRON_DUST.get());
-            event.accept(COPPER_DUST.get());
-            event.accept(GOLD_DUST.get());
-            event.accept(SILICON.get());
-            event.accept(SILICON_WAFER.get());
-            event.accept(LOGIC_CHIP.get());
-            event.accept(MEMORY_CHIP.get());
-            event.accept(IO_CHIP.get());
-            event.accept(DEFECTIVE_CHIP.get());
-            event.accept(LOGIC_MASK.get());
-            event.accept(MEMORY_MASK.get());
-            event.accept(IO_MASK.get());
-            event.accept(BASIC_CIRCUIT_BOARD.get());
-        }
-        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
-            event.accept(FORGE_HAMMER.get());
-            event.accept(WIRE_CUTTER.get());
-        }
+    /** The mod's own tab in the creative inventory: every CaaC block and item, the devices first, then the materials and the tools. */
+    public static final Supplier<CreativeModeTab> TAB = TABS.register("caac", () -> CreativeModeTab.builder()
+            .title(Component.translatable("itemGroup.caac"))
+            .icon(() -> new ItemStack(ModBlocks.PC.get()))
+            .displayItems((parameters, output) -> creative(output))
+            .build());
+
+    /** What the tab shows, in order. */
+    private static void creative(CreativeModeTab.Output output) {
+        output.accept(ModBlocks.PC.get());
+        output.accept(ModBlocks.ROUTER.get());
+        output.accept(ModBlocks.BASIC_ROUTER.get());
+        output.accept(ModBlocks.HIGH_SPEC_PC.get());
+        output.accept(ModBlocks.CABLE.get());
+        output.accept(ModBlocks.FIBER_CABLE.get());
+        output.accept(ModBlocks.GENERATOR.get());
+        output.accept(ModBlocks.BATTERY.get());
+        output.accept(ModBlocks.TERMINAL.get());
+        output.accept(ModBlocks.IMPORTER.get());
+        output.accept(ModBlocks.EXPORTER.get());
+        output.accept(ModBlocks.LIQUID_IMPORTER.get());
+        output.accept(ModBlocks.LIQUID_EXPORTER.get());
+        output.accept(ModBlocks.PRESS.get());
+        output.accept(ModBlocks.CRUSHER.get());
+        output.accept(ModBlocks.CRYSTALLIZER.get());
+        output.accept(ModBlocks.EXPOSURE.get());
+        output.accept(ModBlocks.HAND_CRUSHER.get());
+        output.accept(ModBlocks.HAND_PRESS.get());
+        output.accept(ModBlocks.HAND_WIRE_DRAWER.get());
+        output.accept(CARD.get());
+        output.accept(DHCP_CARD.get());
+        output.accept(TRANSPORTER_CARD.get());
+        output.accept(CRAFTMQ_CARD.get());
+        output.accept(CONSUMER_CARD.get());
+        output.accept(BALANCER_CARD.get());
+        output.accept(LIQUID_STORAGE_CARD.get());
+        output.accept(LIQUID_TANK.get());
+        output.accept(WRENCH.get());
+        output.accept(TESTER.get());
+        output.accept(IRON_PLATE.get());
+        output.accept(COPPER_PLATE.get());
+        output.accept(COPPER_WIRE.get());
+        output.accept(SIMPLE_CIRCUIT_BOARD.get());
+        output.accept(BLANK_CARD.get());
+        output.accept(PLATE_MOLD.get());
+        output.accept(WIRE_MOLD.get());
+        output.accept(IRON_DUST.get());
+        output.accept(COPPER_DUST.get());
+        output.accept(GOLD_DUST.get());
+        output.accept(SILICON.get());
+        output.accept(SILICON_WAFER.get());
+        output.accept(LOGIC_CHIP.get());
+        output.accept(MEMORY_CHIP.get());
+        output.accept(IO_CHIP.get());
+        output.accept(DEFECTIVE_CHIP.get());
+        output.accept(LOGIC_MASK.get());
+        output.accept(MEMORY_MASK.get());
+        output.accept(IO_MASK.get());
+        output.accept(BASIC_CIRCUIT_BOARD.get());
+        output.accept(FORGE_HAMMER.get());
+        output.accept(WIRE_CUTTER.get());
     }
 }

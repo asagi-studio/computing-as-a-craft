@@ -30,6 +30,7 @@ public final class CaaC {
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.CRUSHER_ENTITY.get(), com.asagistudio.caac.block.machine.MachineBlockEntity::pipes);
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.CRYSTALLIZER_ENTITY.get(), com.asagistudio.caac.block.machine.MachineBlockEntity::pipes);
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.EXPOSURE_ENTITY.get(), com.asagistudio.caac.block.machine.MachineBlockEntity::pipes);
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.HAND_MACHINE_ENTITY.get(), com.asagistudio.caac.block.machine.hand.HandMachineBlockEntity::pipes);
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.IMPORTER_ENTITY.get(), (plate, side) -> plate.pipeSlots(true));
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.EXPORTER_ENTITY.get(), (plate, side) -> plate.pipeSlots(false));
         // Pipes pour into a liquid importer's buffer and drain a liquid exporter's.
