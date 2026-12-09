@@ -400,6 +400,11 @@ public final class HandMachineGameTest {
                     "63 wires leave no room for the next three: full");
             test.assertTrue(HandMachineBlockEntity.wouldTurn(HandWork.WIRE_DRAWER, ItemStack.EMPTY, new ItemStack(ModItems.COPPER_WIRE.get(), 61)) == HandCrank.Turn.NOTHING,
                     "and with room for three, nothing to draw");
+            // Clicked with no plate and 63 wires, it says to take the wires out, as the screen does.
+            drawer.setItem(HandMachineBlockEntity.MATERIAL, ItemStack.EMPTY);
+            drawer.setItem(HandMachineBlockEntity.RESULT, new ItemStack(ModItems.COPPER_WIRE.get(), 63));
+        }).thenExecuteAfter(HandCrank.COOLDOWN, () -> {
+            test.assertTrue(drawer.turn(player) == HandCrank.Turn.FULL, "No plate and 63 wires: full, not nothing to draw");
         }).thenSucceed();
     }
 }

@@ -84,7 +84,8 @@ public final class HandMachineRenderer implements BlockEntityRenderer<HandMachin
                                              ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
         BlockEntityRenderer.super.extractRenderState(machine, state, partialTicks, camera, breakProgress);
         var level = machine.getLevel();
-        double time = (level == null ? 0 : level.getGameTime()) + partialTicks;
+        // In double: a long world time plus a float would be rounded to a float, and a long-run world loses the tick's part.
+        double time = (level == null ? 0 : level.getGameTime()) + (double) partialTicks;
         var crank = machine.crank();
         state.work = machine.work();
         var blockState = machine.getBlockState();
