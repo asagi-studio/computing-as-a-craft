@@ -48,7 +48,7 @@ public final class HandMachineRenderer implements BlockEntityRenderer<HandMachin
     private static final List<StandaloneModelKey<BlockStateModelPart>> COILS = List.of(key("hand_wire_drawer_coil_1"),
             key("hand_wire_drawer_coil_2"), key("hand_wire_drawer_coil_3"));
     /** How far a press's head travels, and where a wire drawer's drum turns (in sixteenths of a block). */
-    static final float HEAD_TRAVEL = 2.5F, DRUM_X = 11.5F, DRUM_Y = 7.5F;
+    static final float HEAD_TRAVEL = 2.75F, DRUM_X = 11.5F, DRUM_Y = 7.5F;
 
     private static StandaloneModelKey<BlockStateModelPart> key(String name) { return new StandaloneModelKey<>(() -> CaaC.MOD_ID + ":" + name); }
     private static Identifier model(StandaloneModelKey<?> key) { return Identifier.parse(key.getName().replace(":", ":block/")); }

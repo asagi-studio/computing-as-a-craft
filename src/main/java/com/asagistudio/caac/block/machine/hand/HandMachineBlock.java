@@ -46,7 +46,7 @@ public final class HandMachineBlock extends BaseEntityBlock {
                     Block.box(2, 8, 2, 14, 12, 14), Block.box(0.9, 12, 0.9, 15.1, 16, 15.1))),
             HandWork.PRESS, Shapes.rotateHorizontal(Shapes.or(Block.box(0, 0, 0, 16, 4, 16), Block.box(2, 4, 2, 14, 6, 14),
                     Block.box(1, 4, 6, 3, 12, 10), Block.box(13, 4, 6, 15, 12, 10), Block.box(1, 12, 6, 15, 14, 10),
-                    Block.box(3.7, 6.5, 3.7, 12.3, 10.5, 12.3), Block.box(6.5, 10.5, 6.5, 9.5, 14, 9.5), Block.box(1.9, 14, 1.9, 14.1, 16, 14.1))),
+                    Block.box(3.7, 6.25, 3.7, 12.3, 10.5, 12.3), Block.box(6.5, 10.5, 6.5, 9.5, 14, 9.5), Block.box(1.9, 14, 1.9, 14.1, 16, 14.1))),
             HandWork.WIRE_DRAWER, Shapes.rotateHorizontal(Shapes.or(Block.box(0, 0, 0, 16, 4, 16), Block.box(1, 4, 5, 6, 10, 11),
                     Block.box(9, 4, 2, 14, 10, 14), Block.box(8, 4, 0, 15, 11, 12))));
 
