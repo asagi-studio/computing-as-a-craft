@@ -36,7 +36,7 @@ import net.neoforged.neoforge.client.model.standalone.StandaloneModelKey;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Draws a hand machine's moving parts and what is in it. The crank turns a quarter round each turn, smoothly over the
+ * Draws a hand machine's moving parts and what is in it. The crank turns a quarter round each turn, at an even speed over the
  * turn's ticks. A press's head comes down a step each turn and goes back up on the last, and the ingot (or the plate
  * it made) lies on its bed. A wire drawer's drum turns with its crank, the copper plate lies on its die, a strand runs
  * from the die to the drum while it works, and the coil on the drum grows with the wire in the result slot.

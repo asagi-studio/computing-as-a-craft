@@ -74,11 +74,13 @@ public final class HandCrank {
         double gone = (time - turnedAt) / COOLDOWN;
         return (float) Math.clamp(gone, 0, 1);
     }
-    /** The crank's angle in degrees at {@code time}: a quarter for each turn, eased in and out as it goes round. */
+    /**
+     * The crank's angle in degrees at {@code time}: a quarter for each turn, at the same speed all the way, so turns one
+     * after another go round without slowing between them; it stops dead when no turn follows.
+     */
     public float angle(double time) {
         float p = progress(time);
-        float eased = p * p * (3 - 2 * p);
-        return ((quarters - 1 + eased) * 90 + 360) % 360;
+        return ((quarters - 1 + p) * 90 + 360) % 360;
     }
     /**
      * How far down a press's head is at {@code time}, 0 (up) to 1 (on the material). Each turn takes it a step further

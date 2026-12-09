@@ -8,7 +8,7 @@ import org.junit.Test;
 
 /**
  * A crank works one material in its turns; a turn without a material or room for the result does not move it; a click
- * while a turn is still going is not taken; and the crank and a press's head move smoothly through each turn.
+ * while a turn is still going is not taken; and the crank and a press's head move at an even speed through each turn.
  */
 public class HandCrankTest {
     private static final int C = HandCrank.COOLDOWN;
@@ -81,7 +81,7 @@ public class HandCrankTest {
     }
 
     @Test
-    public void theCrankGoesAQuarterRoundSmoothly() {
+    public void theCrankGoesAQuarterRoundAtAnEvenSpeed() {
         var crank = new HandCrank(4);
         assertEquals("Before any turn it stands still", 0, crank.angle(0), 0.001);
         crank.turn(true, true, 100);
@@ -90,8 +90,8 @@ public class HandCrankTest {
         assertEquals("Half way through the turn, half a quarter", 45, half, 0.001);
         assertEquals(90, crank.angle(100 + C), 0.001);
         assertEquals("It stays there", 90, crank.angle(500), 0.001);
-        float before = crank.angle(101);
-        assertTrue("It eases in: slower at first", before > 0 && before < 9);
+        assertEquals("The same speed all the way: no slowing at the start", 9, crank.angle(101), 0.001);
+        assertEquals("nor at the end", 81, crank.angle(100 + C - 1), 0.001);
         for (int i = 1; i < 4; i++) crank.turn(true, true, 100 + i * C);
         assertEquals("Four turns go all the way round", 0, crank.angle(100 + 4 * C), 0.001);
     }
