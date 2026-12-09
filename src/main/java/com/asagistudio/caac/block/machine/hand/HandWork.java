@@ -14,18 +14,21 @@ import net.minecraft.world.item.ItemStack;
  * wire mold.
  */
 public enum HandWork implements StringRepresentable {
-    CRUSHER("hand_crusher", 8),
-    PRESS("hand_press", 4),
-    WIRE_DRAWER("hand_wire_drawer", 4);
+    CRUSHER("hand_crusher", 8, 2),
+    PRESS("hand_press", 4, 1),
+    WIRE_DRAWER("hand_wire_drawer", 4, 3);
 
     public static final Codec<HandWork> CODEC = StringRepresentable.fromEnum(HandWork::values);
     private final String id;
-    private final int turns;
+    private final int turns, yield;
 
-    HandWork(String id, int turns) {
+    HandWork(String id, int turns, int yield) {
         this.id = id;
         this.turns = turns;
+        this.yield = yield;
     }
+    /** How many one material makes: two dusts, one plate, three wires. */
+    public int yield() { return yield; }
 
     /** The block's name, and the start of its words' keys. */
     public String id() { return id; }

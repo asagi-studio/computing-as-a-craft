@@ -42,5 +42,8 @@ public class HandMachineRendererTest {
         assertEquals(NOTHING, HandMachineRenderer.lying(HandWork.WIRE_DRAWER, false, true, true, true, 1F));
         assertEquals(NOTHING, HandMachineRenderer.lying(HandWork.WIRE_DRAWER, false, true, false, false, 1F));
         assertEquals(MATERIAL, HandMachineRenderer.lying(HandWork.WIRE_DRAWER, true, true, true, false, 0.5F));
+        // A plate put in during the last turn waits until the turn is done.
+        assertEquals(WORKED, HandMachineRenderer.lying(HandWork.WIRE_DRAWER, true, true, true, true, 0.5F));
+        assertEquals(MATERIAL, HandMachineRenderer.lying(HandWork.WIRE_DRAWER, true, true, true, true, 1F));
     }
 }

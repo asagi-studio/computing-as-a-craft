@@ -362,7 +362,14 @@ public final class HandMachineGameTest {
         test.assertFalse(main.consumesAction(), "An empty main hand leaves the click to the off hand: " + main);
         player.gameMode.useItemOn(player, test.getLevel(), player.getOffhandItem(), InteractionHand.OFF_HAND, hit);
         test.assertTrue(drawer.getItem(HandMachineBlockEntity.MATERIAL).getCount() == 2 && player.getOffhandItem().isEmpty(), "The plates go in from the off hand");
-        drawer.turn(player);
+        // Cobblestone in the main hand and plates in the off hand: the click turns the crank and places no cobblestone.
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.COBBLESTONE));
+        player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.COPPER_PLATE.get()));
+        var withBlock = player.gameMode.useItemOn(player, test.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
+        test.assertTrue(withBlock.consumesAction() && drawer.crank().turns() == 1, "A block in the main hand turns it: " + withBlock);
+        test.assertTrue(player.getMainHandItem().getCount() == 1, "and the cobblestone stays in hand");
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
         player.setShiftKeyDown(true);
         click(test, player, AT);
         test.assertFalse(player.containerMenu instanceof HandMachineMenu, "While it turns, sneaking opens no screen");
@@ -389,8 +396,10 @@ public final class HandMachineGameTest {
             test.assertTrue(drawer.crank().turns() == 0 && drawer.worked().is(ModItems.COPPER_PLATE.get()), "and the plate being drawn comes back too");
             test.assertTrue(HandMachineBlockEntity.wouldTurn(HandWork.WIRE_DRAWER, ItemStack.EMPTY, new ItemStack(ModItems.COPPER_WIRE.get(), 64)) == HandCrank.Turn.FULL,
                     "With nothing left, a full result slot still shows full");
-            test.assertTrue(HandMachineBlockEntity.wouldTurn(HandWork.WIRE_DRAWER, ItemStack.EMPTY, new ItemStack(ModItems.COPPER_WIRE.get(), 3)) == HandCrank.Turn.NOTHING,
-                    "and with room, nothing to draw");
+            test.assertTrue(HandMachineBlockEntity.wouldTurn(HandWork.WIRE_DRAWER, ItemStack.EMPTY, new ItemStack(ModItems.COPPER_WIRE.get(), 63)) == HandCrank.Turn.FULL,
+                    "63 wires leave no room for the next three: full");
+            test.assertTrue(HandMachineBlockEntity.wouldTurn(HandWork.WIRE_DRAWER, ItemStack.EMPTY, new ItemStack(ModItems.COPPER_WIRE.get(), 61)) == HandCrank.Turn.NOTHING,
+                    "and with room for three, nothing to draw");
         }).thenSucceed();
     }
 }

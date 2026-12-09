@@ -72,8 +72,8 @@ public final class HandMachineBlockEntity extends BlockEntity implements Worldly
     /** What one turn now would do with these slots, leaving the time aside: for the screen. */
     public static HandCrank.Turn wouldTurn(HandWork work, ItemStack material, ItemStack result) {
         var made = work.made(material);
-        // With nothing left to work, a full result slot is still what stops it next.
-        if (made.isEmpty()) return result.getCount() >= result.getMaxStackSize() && !result.isEmpty() ? HandCrank.Turn.FULL : HandCrank.Turn.NOTHING;
+        // With nothing left to work, a result slot without room for the next one is still what stops it next.
+        if (made.isEmpty()) return !result.isEmpty() && result.getCount() + work.yield() > result.getMaxStackSize() ? HandCrank.Turn.FULL : HandCrank.Turn.NOTHING;
         return fits(result, made) ? HandCrank.Turn.TURNED : HandCrank.Turn.FULL;
     }
 
@@ -214,10 +214,15 @@ public final class HandMachineBlockEntity extends BlockEntity implements Worldly
         items.clear();
         ContainerHelper.loadAllItems(in.childOrEmpty("items"), items);
         long turnedAt = in.getLongOr("turned_at", Long.MIN_VALUE / 2);
-        // The client times a turn it is told of by its own clock, from when it hears of it: the server's clock runs
-        // apart from it when the server lags, and the crank would jump.
+        // The client times a turn it is just told of by its own clock, from when it hears of it: the server's clock
+        // runs apart from it when the server lags, and the crank would jump. A turn long done (a chunk loaded again)
+        // keeps the server's time, so it is not played again.
         long started = turnedAt;
-        if (level != null && level.isClientSide()) started = turnedAt == heardTurnedAt ? crank.turnedAt() : level.getGameTime();
+        if (level != null && level.isClientSide()) {
+            long now = level.getGameTime();
+            if (turnedAt == heardTurnedAt) started = crank.turnedAt();
+            else if (Math.abs(now - turnedAt) <= 2 * HandCrank.COOLDOWN) started = now;
+        }
         heardTurnedAt = turnedAt;
         crank.load(in.getIntOr("turns", 0), in.getIntOr("quarters", 0), started, in.getBooleanOr("finished", false));
         worked = in.read("worked", ItemStack.CODEC).orElse(items.get(MATERIAL).isEmpty() ? ItemStack.EMPTY : items.get(MATERIAL).copyWithCount(1));

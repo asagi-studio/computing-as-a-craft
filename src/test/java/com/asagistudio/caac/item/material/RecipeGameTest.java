@@ -134,6 +134,17 @@ public final class RecipeGameTest {
             for (int i = 0; i < shown.size(); i++) if (shown.get(i).is(item)) return i;
             return -1;
         };
+        // Every item in its group, the groups one after another.
+        int last = 0;
+        for (var stack : shown) {
+            var path = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+            int group = stack.getItem() instanceof net.minecraft.world.item.BlockItem ? 0
+                    : path.endsWith("_card") && !path.equals("blank_card") ? 1
+                    : List.of("simple_liquid_tank", "wiring_wrench", "network_tester").contains(path) ? 2
+                    : List.of("forge_hammer", "wire_cutter").contains(path) ? 4 : 3;
+            test.assertTrue(group >= last, path + " is out of its group's place");
+            last = group;
+        }
         test.assertTrue(at.apply(com.asagistudio.caac.block.ModBlocks.HAND_WIRE_DRAWER.get().asItem()) < at.apply(ModItems.CARD.get())
                 && at.apply(ModItems.LIQUID_STORAGE_CARD.get()) < at.apply(ModItems.LIQUID_TANK.get())
                 && at.apply(ModItems.TESTER.get()) < at.apply(ModItems.IRON_PLATE.get())

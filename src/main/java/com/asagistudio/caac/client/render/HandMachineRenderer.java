@@ -112,10 +112,9 @@ public final class HandMachineRenderer implements BlockEntityRenderer<HandMachin
      */
     static Lying lying(HandWork work, boolean material, boolean result, boolean worked, boolean finished, float progress) {
         boolean working = finished && worked && progress < (work == HandWork.PRESS ? 0.5F : 1F);
-        if (work == HandWork.PRESS && working) return Lying.WORKED;
+        if (working) return Lying.WORKED;
         if (work == HandWork.PRESS && finished && result && progress < 1) return Lying.RESULT;
         if (material) return Lying.MATERIAL;
-        if (working) return Lying.WORKED;
         return work == HandWork.PRESS ? Lying.RESULT : Lying.NOTHING;
     }
     enum Lying { MATERIAL, WORKED, RESULT, NOTHING }

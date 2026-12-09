@@ -38,15 +38,15 @@ public final class HandMachineBlock extends BaseEntityBlock {
             HandWork.CODEC.fieldOf("work").forGetter(HandMachineBlock::work), propertiesCodec()).apply(i, HandMachineBlock::new));
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     /**
-     * Facing north: the parts that stand still, and the room the moving parts sweep as they turn (the crank, a press's
-     * screw and head, a wire drawer's drum and coil), so aiming at the crank's handle clicks the machine.
+     * Facing north: the parts that stand still, and the room the moving parts sweep as they turn, corners included (the
+     * crank, a press's screw and head, a wire drawer's drum and coil), so aiming at any of them clicks the machine.
      */
     private static final Map<HandWork, Map<Direction, VoxelShape>> SHAPES = Map.of(
             HandWork.CRUSHER, Shapes.rotateHorizontal(Shapes.or(Block.box(0, 0, 0, 16, 4, 16), Block.box(1, 4, 1, 15, 8, 15),
-                    Block.box(2, 8, 2, 14, 12, 14), Block.box(1, 12, 1, 15, 16, 15))),
+                    Block.box(2, 8, 2, 14, 12, 14), Block.box(0.9, 12, 0.9, 15.1, 16, 15.1))),
             HandWork.PRESS, Shapes.rotateHorizontal(Shapes.or(Block.box(0, 0, 0, 16, 4, 16), Block.box(2, 4, 2, 14, 6, 14),
                     Block.box(1, 4, 6, 3, 12, 10), Block.box(13, 4, 6, 15, 12, 10), Block.box(1, 12, 6, 15, 14, 10),
-                    Block.box(5, 6.5, 5, 11, 10.5, 11), Block.box(7, 10.5, 7, 9, 14, 9), Block.box(2, 14, 2, 14, 16, 14))),
+                    Block.box(3.7, 6.5, 3.7, 12.3, 10.5, 12.3), Block.box(6.5, 10.5, 6.5, 9.5, 14, 9.5), Block.box(1.9, 14, 1.9, 14.1, 16, 14.1))),
             HandWork.WIRE_DRAWER, Shapes.rotateHorizontal(Shapes.or(Block.box(0, 0, 0, 16, 4, 16), Block.box(1, 4, 5, 6, 10, 11),
                     Block.box(9, 4, 2, 14, 10, 14), Block.box(8, 4, 0, 15, 11, 12))));
 
@@ -84,8 +84,8 @@ public final class HandMachineBlock extends BaseEntityBlock {
     }
     /** A turn of the crank, or with sneaking the screen. */
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        // A material in the off hand goes in: leave the click to the off hand.
-        if (!work.made(player.getOffhandItem()).isEmpty()) return InteractionResult.PASS;
+        // An empty main hand and a material in the off hand: leave the click to the off hand, which puts it in.
+        if (player.getMainHandItem().isEmpty() && !work.made(player.getOffhandItem()).isEmpty()) return InteractionResult.PASS;
         if (player instanceof ServerPlayer server && level.getBlockEntity(pos) instanceof HandMachineBlockEntity machine) {
             // While a turn goes, a click is not taken: not the screen either.
             if (machine.busy()) return InteractionResult.SUCCESS;
