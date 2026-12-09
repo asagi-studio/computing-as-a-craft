@@ -230,21 +230,30 @@ public final class HandMachineBlockEntity extends BlockEntity implements Worldly
         items.clear();
         ContainerHelper.loadAllItems(in.childOrEmpty("items"), items);
         long turnedAt = in.getLongOr("turned_at", Long.MIN_VALUE / 2);
-        // The client times a new turn it is told of by its own clock, from when it hears of it: the server's clock
-        // runs apart from it when the server lags, and the crank would jump. What it hears first (the chunk as it
-        // comes) keeps the server's time, so a turn already done is not played again.
-        if (level != null && level.isClientSide() && heard) {
-            if (turnedAt != heardTurnedAt) clientStart = clientTicks();
-        } else if (!heard) {
-            // The chunk as it comes: the turn in it is as far along as the server's clock says, or long done.
-            clientStart = level != null ? clientTicks() - (level.getGameTime() - turnedAt) : Double.NEGATIVE_INFINITY;
+        var loaded = in.read("worked", ItemStack.CODEC).orElse(items.get(MATERIAL).isEmpty() ? ItemStack.EMPTY : items.get(MATERIAL).copyWithCount(1));
+        boolean client = level != null && level.isClientSide();
+        boolean sameTurn = heard && turnedAt == heardTurnedAt;
+        // The client still draws the last turn working what it worked: a later word of the next material (sent after
+        // the turn was done on the server, heard while it is still drawn here) does not change it.
+        boolean drawing = client && sameTurn && crank.finished() && crank.progress(drawTime()) < 1;
+        // The client times a turn by its own steady clock, from when it hears of it, as far along as the server said
+        // when it sent the word (its time then, "sent_at"): a lagging server, or a world time set back and forth, does
+        // not make the crank jump, and a turn done before the chunk came is not played again.
+        if (!sameTurn) {
+            long sentAt = in.getLongOr("sent_at", level != null ? level.getGameTime() : Long.MAX_VALUE / 2);
+            clientStart = clientTicks() - Math.max(0, sentAt - turnedAt);
         }
         heardTurnedAt = turnedAt;
         heard = true;
         crank.load(in.getIntOr("turns", 0), in.getIntOr("quarters", 0), turnedAt, in.getBooleanOr("finished", false));
-        worked = in.read("worked", ItemStack.CODEC).orElse(items.get(MATERIAL).isEmpty() ? ItemStack.EMPTY : items.get(MATERIAL).copyWithCount(1));
+        if (!drawing) worked = loaded;
     }
-    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) { return saveCustomOnly(registries); }
+    /** What the client is sent: what is saved, and the server's time as it sends it. */
+    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        var tag = saveCustomOnly(registries);
+        if (level != null) tag.putLong("sent_at", level.getGameTime());
+        return tag;
+    }
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }
     @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);

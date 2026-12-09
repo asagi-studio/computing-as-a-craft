@@ -393,6 +393,8 @@ public final class HandMachineGameTest {
             test.assertTrue(drawer.getItem(HandMachineBlockEntity.MATERIAL).getCount() == 1 && drawer.getItem(HandMachineBlockEntity.RESULT).getCount() == 3,
                     "One plate less, three wires more: " + drawer.getItem(0) + ", " + drawer.getItem(1));
             test.assertTrue(drawer.busy(), "The turn still goes after loading");
+            test.assertTrue(drawer.getUpdateTag(registries).getLongOr("sent_at", -1) == test.getLevel().getGameTime(),
+                    "The client is told the server's time with it, to draw the turn as far along as it is");
             test.assertTrue(drawer.crank().turns() == 0 && drawer.worked().is(ModItems.COPPER_PLATE.get()), "and the plate being drawn comes back too");
             test.assertTrue(HandMachineBlockEntity.wouldTurn(HandWork.WIRE_DRAWER, ItemStack.EMPTY, new ItemStack(ModItems.COPPER_WIRE.get(), 64)) == HandCrank.Turn.FULL,
                     "With nothing left, a full result slot still shows full");
