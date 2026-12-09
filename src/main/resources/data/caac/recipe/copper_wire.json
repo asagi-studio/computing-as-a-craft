@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:plates/copper",
+    "caac:wire_cutter"
+  ],
+  "result": {
+    "id": "caac:copper_wire",
+    "count": 3
+  }
+}

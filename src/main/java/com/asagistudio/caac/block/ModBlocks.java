@@ -72,6 +72,24 @@ public final class ModBlocks {
     public static final Supplier<BlockEntityType<LiquidExporterBlockEntity>> LIQUID_EXPORTER_ENTITY = ENTITIES.register("simple_liquid_exporter",
             () -> new BlockEntityType<>(LiquidExporterBlockEntity::new, LIQUID_EXPORTER.get()));
 
+    /** Simple FA machines: they work items themselves, and send the results on over the network. */
+    public static final DeferredBlock<com.asagistudio.caac.block.machine.MachineBlock> PRESS = BLOCKS.registerBlock("simple_press",
+            p -> new com.asagistudio.caac.block.machine.MachineBlock(p, com.asagistudio.caac.block.machine.press.PressBlockEntity::new), p -> device(p).strength(3.5F));
+    public static final Supplier<BlockEntityType<com.asagistudio.caac.block.machine.press.PressBlockEntity>> PRESS_ENTITY = ENTITIES.register("simple_press",
+            () -> new BlockEntityType<>(com.asagistudio.caac.block.machine.press.PressBlockEntity::new, PRESS.get()));
+    public static final DeferredBlock<com.asagistudio.caac.block.machine.MachineBlock> CRUSHER = BLOCKS.registerBlock("simple_crusher",
+            p -> new com.asagistudio.caac.block.machine.MachineBlock(p, com.asagistudio.caac.block.machine.crusher.CrusherBlockEntity::new), p -> device(p).strength(3.5F));
+    public static final Supplier<BlockEntityType<com.asagistudio.caac.block.machine.crusher.CrusherBlockEntity>> CRUSHER_ENTITY = ENTITIES.register("simple_crusher",
+            () -> new BlockEntityType<>(com.asagistudio.caac.block.machine.crusher.CrusherBlockEntity::new, CRUSHER.get()));
+    public static final DeferredBlock<com.asagistudio.caac.block.machine.MachineBlock> CRYSTALLIZER = BLOCKS.registerBlock("simple_crystallizer",
+            p -> new com.asagistudio.caac.block.machine.MachineBlock(p, com.asagistudio.caac.block.machine.crystallizer.CrystallizerBlockEntity::new), p -> device(p).strength(3.5F));
+    public static final Supplier<BlockEntityType<com.asagistudio.caac.block.machine.crystallizer.CrystallizerBlockEntity>> CRYSTALLIZER_ENTITY = ENTITIES.register("simple_crystallizer",
+            () -> new BlockEntityType<>(com.asagistudio.caac.block.machine.crystallizer.CrystallizerBlockEntity::new, CRYSTALLIZER.get()));
+    public static final DeferredBlock<com.asagistudio.caac.block.machine.MachineBlock> EXPOSURE = BLOCKS.registerBlock("simple_exposure_machine",
+            p -> new com.asagistudio.caac.block.machine.MachineBlock(p, com.asagistudio.caac.block.machine.exposure.ExposureBlockEntity::new), p -> device(p).strength(3.5F));
+    public static final Supplier<BlockEntityType<com.asagistudio.caac.block.machine.exposure.ExposureBlockEntity>> EXPOSURE_ENTITY = ENTITIES.register("simple_exposure_machine",
+            () -> new BlockEntityType<>(com.asagistudio.caac.block.machine.exposure.ExposureBlockEntity::new, EXPOSURE.get()));
+
     public static void register(IEventBus bus) {
         BLOCKS.register(bus);
         ENTITIES.register(bus);

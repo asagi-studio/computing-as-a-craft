@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PKP",
+    "BXB",
+    "IPE"
+  ],
+  "key": {
+    "P": "#c:plates/iron",
+    "K": "minecraft:piston",
+    "X": "minecraft:iron_block",
+    "B": "caac:simple_circuit_board",
+    "I": "caac:simple_item_importer",
+    "E": "caac:simple_item_exporter"
+  },
+  "result": {
+    "id": "caac:simple_press",
+    "count": 1
+  }
+}

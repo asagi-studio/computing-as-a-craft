@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:machine_chip_beside_wafer",
+  "max_ticks": 1000,
+  "structure": "minecraft:empty"
+}

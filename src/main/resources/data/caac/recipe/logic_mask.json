@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:glass_pane",
+    "minecraft:glass_pane",
+    "minecraft:glass_pane",
+    "minecraft:glass_pane",
+    "minecraft:amethyst_shard",
+    "#c:dyes/blue",
+    "caac:simple_circuit_board"
+  ],
+  "result": {
+    "id": "caac:logic_mask",
+    "count": 1
+  }
+}

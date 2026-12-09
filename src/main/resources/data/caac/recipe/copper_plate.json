@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:ingots/copper",
+    "caac:forge_hammer"
+  ],
+  "result": {
+    "id": "caac:copper_plate",
+    "count": 1
+  }
+}

@@ -3,13 +3,13 @@
   "pattern": [
     " G ",
     "CRC",
-    " I "
+    " P "
   ],
   "key": {
     "G": "minecraft:glass_pane",
-    "C": "minecraft:copper_ingot",
+    "C": "#c:plates/copper",
     "R": "minecraft:redstone",
-    "I": "minecraft:iron_ingot"
+    "P": "#c:plates/iron"
   },
   "result": {
     "id": "caac:network_tester",

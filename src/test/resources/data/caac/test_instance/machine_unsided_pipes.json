@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:machine_unsided_pipes",
+  "max_ticks": 100,
+  "structure": "minecraft:empty"
+}

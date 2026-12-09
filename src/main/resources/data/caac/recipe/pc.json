@@ -1,13 +1,13 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    "III",
-    "RCR",
-    "III"
+    "PPP",
+    "BCB",
+    "PPP"
   ],
   "key": {
-    "I": "minecraft:iron_ingot",
-    "R": "minecraft:redstone",
+    "P": "#c:plates/iron",
+    "B": "caac:simple_circuit_board",
     "C": "minecraft:chest"
   },
   "result": {

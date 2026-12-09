@@ -3,6 +3,9 @@ package com.asagistudio.caac.client.screen;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import net.minecraft.client.input.KeyEvent;
 import org.junit.Test;
 
@@ -23,5 +26,23 @@ public class FieldKeysTest {
     public void escapeClosesAndTabMovesOn() {
         assertFalse("Escape closes the screen", CaacGui.fieldKeeps(key(256)));
         assertFalse("Tab moves to the next field", CaacGui.fieldKeeps(key(258)));
+    }
+
+    /**
+     * Every screen with a text field gives the keys to it first: one that forgets lets "e" in a name such as
+     * press.local close the screen. A screen of an application gets this from {@code AppScreen}.
+     */
+    @Test
+    public void everyScreenWithFieldsKeepsTheirKeys() throws IOException {
+        var missing = new java.util.ArrayList<String>();
+        try (var files = Files.list(Path.of("src/main/java/com/asagistudio/caac/client/screen"))) {
+            for (var file : files.toList()) {
+                var source = Files.readString(file);
+                boolean fields = source.contains("new EditBox(") || source.contains("destinationBox(") || source.contains("fields(");
+                boolean screen = source.contains("extends AbstractContainerScreen");
+                if (fields && screen && !source.contains("CaacGui.typing(getFocused(), event)")) missing.add(file.getFileName().toString());
+            }
+        }
+        assertTrue("Screens whose fields lose keys: " + missing, missing.isEmpty());
     }
 }

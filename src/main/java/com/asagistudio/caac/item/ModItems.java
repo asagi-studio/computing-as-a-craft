@@ -48,6 +48,35 @@ public final class ModItems {
     public static final Supplier<DataComponentType<SimpleFluidContent>> LIQUID = COMPONENTS.register("liquid",
             () -> DataComponentType.<SimpleFluidContent>builder().persistent(SimpleFluidContent.CODEC).networkSynchronized(SimpleFluidContent.STREAM_CODEC).build());
     public static final DeferredItem<SimpleLiquidTank> LIQUID_TANK = ITEMS.registerItem("simple_liquid_tank", SimpleLiquidTank::new, p -> p.stacksTo(1));
+    /** Simple materials: the tools that make plates and wire, the plates and wire, the circuit board, the blank card. */
+    public static final DeferredItem<com.asagistudio.caac.item.material.CraftingTool> FORGE_HAMMER = ITEMS.registerItem("forge_hammer",
+            com.asagistudio.caac.item.material.CraftingTool::new, p -> p.durability(128).setNoCombineRepair());
+    public static final DeferredItem<com.asagistudio.caac.item.material.CraftingTool> WIRE_CUTTER = ITEMS.registerItem("wire_cutter",
+            com.asagistudio.caac.item.material.CraftingTool::new, p -> p.durability(128).setNoCombineRepair());
+    public static final DeferredItem<net.minecraft.world.item.Item> IRON_PLATE = ITEMS.registerSimpleItem("iron_plate");
+    public static final DeferredItem<net.minecraft.world.item.Item> COPPER_PLATE = ITEMS.registerSimpleItem("copper_plate");
+    public static final DeferredItem<net.minecraft.world.item.Item> COPPER_WIRE = ITEMS.registerSimpleItem("copper_wire");
+    public static final DeferredItem<net.minecraft.world.item.Item> SIMPLE_CIRCUIT_BOARD = ITEMS.registerSimpleItem("simple_circuit_board");
+    public static final DeferredItem<net.minecraft.world.item.Item> BLANK_CARD = ITEMS.registerSimpleItem("blank_card");
+    /** The Simple Press's molds: the port a mold sits in presses with it. They do not wear. */
+    public static final DeferredItem<net.minecraft.world.item.Item> PLATE_MOLD = ITEMS.registerSimpleItem("plate_mold", p -> p.stacksTo(1));
+    public static final DeferredItem<net.minecraft.world.item.Item> WIRE_MOLD = ITEMS.registerSimpleItem("wire_mold", p -> p.stacksTo(1));
+    /** Dusts from the Simple Crusher: two from a raw metal or an ore, each smelted into an ingot. */
+    public static final DeferredItem<net.minecraft.world.item.Item> IRON_DUST = ITEMS.registerSimpleItem("iron_dust");
+    public static final DeferredItem<net.minecraft.world.item.Item> COPPER_DUST = ITEMS.registerSimpleItem("copper_dust");
+    public static final DeferredItem<net.minecraft.world.item.Item> GOLD_DUST = ITEMS.registerSimpleItem("gold_dust");
+    /** Chips, the step from Simple to Basic: silicon grows into wafers, and a mask exposes a wafer into chips. */
+    public static final DeferredItem<net.minecraft.world.item.Item> SILICON = ITEMS.registerSimpleItem("silicon");
+    public static final DeferredItem<net.minecraft.world.item.Item> SILICON_WAFER = ITEMS.registerSimpleItem("silicon_wafer");
+    public static final DeferredItem<net.minecraft.world.item.Item> LOGIC_CHIP = ITEMS.registerSimpleItem("logic_chip");
+    public static final DeferredItem<net.minecraft.world.item.Item> MEMORY_CHIP = ITEMS.registerSimpleItem("memory_chip");
+    public static final DeferredItem<net.minecraft.world.item.Item> IO_CHIP = ITEMS.registerSimpleItem("io_chip");
+    public static final DeferredItem<net.minecraft.world.item.Item> DEFECTIVE_CHIP = ITEMS.registerSimpleItem("defective_chip");
+    /** The Simple Exposure Machine's masks: the port a mask sits in makes its chip. They do not wear. */
+    public static final DeferredItem<net.minecraft.world.item.Item> LOGIC_MASK = ITEMS.registerSimpleItem("logic_mask", p -> p.stacksTo(1));
+    public static final DeferredItem<net.minecraft.world.item.Item> MEMORY_MASK = ITEMS.registerSimpleItem("memory_mask", p -> p.stacksTo(1));
+    public static final DeferredItem<net.minecraft.world.item.Item> IO_MASK = ITEMS.registerSimpleItem("io_mask", p -> p.stacksTo(1));
+    public static final DeferredItem<net.minecraft.world.item.Item> BASIC_CIRCUIT_BOARD = ITEMS.registerSimpleItem("basic_circuit_board");
     public static final DeferredItem<LiquidSample> LIQUID_SAMPLE = ITEMS.registerItem("liquid_sample", LiquidSample::new, p -> p.stacksTo(1));
 
     public static void register(IEventBus bus) {
@@ -64,6 +93,10 @@ public final class ModItems {
         ITEMS.registerSimpleBlockItem(ModBlocks.EXPORTER);
         ITEMS.registerSimpleBlockItem(ModBlocks.LIQUID_IMPORTER);
         ITEMS.registerSimpleBlockItem(ModBlocks.LIQUID_EXPORTER);
+        ITEMS.registerSimpleBlockItem(ModBlocks.PRESS);
+        ITEMS.registerSimpleBlockItem(ModBlocks.CRUSHER);
+        ITEMS.registerSimpleBlockItem(ModBlocks.CRYSTALLIZER);
+        ITEMS.registerSimpleBlockItem(ModBlocks.EXPOSURE);
         COMPONENTS.register(bus);
         ITEMS.register(bus);
         bus.addListener(ModItems::creative);
@@ -83,6 +116,10 @@ public final class ModItems {
             event.accept(ModBlocks.EXPORTER.get());
             event.accept(ModBlocks.LIQUID_IMPORTER.get());
             event.accept(ModBlocks.LIQUID_EXPORTER.get());
+            event.accept(ModBlocks.PRESS.get());
+            event.accept(ModBlocks.CRUSHER.get());
+            event.accept(ModBlocks.CRYSTALLIZER.get());
+            event.accept(ModBlocks.EXPOSURE.get());
             event.accept(CARD.get());
             event.accept(DHCP_CARD.get());
             event.accept(TRANSPORTER_CARD.get());
@@ -93,6 +130,32 @@ public final class ModItems {
             event.accept(LIQUID_TANK.get());
             event.accept(WRENCH.get());
             event.accept(TESTER.get());
+        }
+        if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
+            event.accept(IRON_PLATE.get());
+            event.accept(COPPER_PLATE.get());
+            event.accept(COPPER_WIRE.get());
+            event.accept(SIMPLE_CIRCUIT_BOARD.get());
+            event.accept(BLANK_CARD.get());
+            event.accept(PLATE_MOLD.get());
+            event.accept(WIRE_MOLD.get());
+            event.accept(IRON_DUST.get());
+            event.accept(COPPER_DUST.get());
+            event.accept(GOLD_DUST.get());
+            event.accept(SILICON.get());
+            event.accept(SILICON_WAFER.get());
+            event.accept(LOGIC_CHIP.get());
+            event.accept(MEMORY_CHIP.get());
+            event.accept(IO_CHIP.get());
+            event.accept(DEFECTIVE_CHIP.get());
+            event.accept(LOGIC_MASK.get());
+            event.accept(MEMORY_MASK.get());
+            event.accept(IO_MASK.get());
+            event.accept(BASIC_CIRCUIT_BOARD.get());
+        }
+        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+            event.accept(FORGE_HAMMER.get());
+            event.accept(WIRE_CUTTER.get());
         }
     }
 }

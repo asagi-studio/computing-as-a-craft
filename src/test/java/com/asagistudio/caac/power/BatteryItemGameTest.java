@@ -21,6 +21,14 @@ public final class BatteryItemGameTest {
 
     private static final BlockPos FLOOR = new BlockPos(1, 0, 1), AT = FLOOR.above();
 
+    /**
+     * Whether the battery's drop is there to be found. An item dropped in a chunk whose entities are not loaded yet (a
+     * test just begun on a busy server) is found only once they are, so the tests wait for it rather than look at once.
+     */
+    private static void waitForDrop(GameTestHelper test) {
+        test.assertTrue(!test.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(test.absolutePos(AT)).inflate(6),
+                item -> item.getItem().is(ModBlocks.BATTERY.get().asItem())).isEmpty(), "The battery drops");
+    }
     private static ItemEntity dropped(GameTestHelper test) {
         var items = test.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(test.absolutePos(AT)).inflate(6),
                 item -> item.getItem().is(ModBlocks.BATTERY.get().asItem()));
@@ -36,28 +44,35 @@ public final class BatteryItemGameTest {
         var player = GameTestPlayers.player(test);
         player.setGameMode(GameType.SURVIVAL);
         test.getLevel().destroyBlock(test.absolutePos(AT), true, player);
-        var item = dropped(test);
-        var stack = item.getItem().copy();
-        item.discard();
-        test.assertTrue(BatteryItem.stored(stack) == 312_400, "The item keeps the power: " + BatteryItem.stored(stack));
-        test.assertTrue(stack.isBarVisible() && stack.getBarWidth() == 10, "A bar shows it: " + stack.getBarWidth());
-        test.assertTrue(test.getBlockState(AT).isAir(), "The battery is gone");
+        test.startSequence()
+                .thenWaitUntil(() -> waitForDrop(test))
+                .thenExecute(() -> {
+                    var item = dropped(test);
+                    var stack = item.getItem().copy();
+                    item.discard();
+                    test.assertTrue(BatteryItem.stored(stack) == 312_400, "The item keeps the power: " + BatteryItem.stored(stack));
+                    test.assertTrue(stack.isBarVisible() && stack.getBarWidth() == 10, "A bar shows it: " + stack.getBarWidth());
+                    test.assertTrue(test.getBlockState(AT).isAir(), "The battery is gone");
 
-        // Placed on the floor again by the player.
-        player.setPos(test.absoluteVec(AT.getCenter().add(0, 1, 2)));
-        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
-        var hit = new BlockHitResult(test.absoluteVec(FLOOR.getCenter().add(0, 0.5, 0)), Direction.UP, test.absolutePos(FLOOR), false);
-        player.gameMode.useItemOn(player, test.getLevel(), stack, InteractionHand.MAIN_HAND, hit);
-        test.assertTrue(test.getBlockState(AT).is(ModBlocks.BATTERY.get()), "The battery is placed again");
-        int stored = test.getBlockEntity(AT, BatteryBlockEntity.class).core().stored();
-        test.assertTrue(stored == 312_400, "It holds the same power: " + stored);
+                    // Placed on the floor again by the player.
+                    player.setPos(test.absoluteVec(AT.getCenter().add(0, 1, 2)));
+                    player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+                    var hit = new BlockHitResult(test.absoluteVec(FLOOR.getCenter().add(0, 0.5, 0)), Direction.UP, test.absolutePos(FLOOR), false);
+                    player.gameMode.useItemOn(player, test.getLevel(), stack, InteractionHand.MAIN_HAND, hit);
+                    test.assertTrue(test.getBlockState(AT).is(ModBlocks.BATTERY.get()), "The battery is placed again");
+                    int stored = test.getBlockEntity(AT, BatteryBlockEntity.class).core().stored();
+                    test.assertTrue(stored == 312_400, "It holds the same power: " + stored);
 
-        // An empty battery drops a plain item: no bar.
-        test.getBlockEntity(AT, BatteryBlockEntity.class).core().load(0);
-        test.getLevel().destroyBlock(test.absolutePos(AT), true, player);
-        var empty = dropped(test).getItem();
-        test.assertTrue(!empty.has(ModItems.STORED_ENERGY.get()) && !empty.isBarVisible(), "An empty battery has no power and no bar");
-        test.succeed();
+                    // An empty battery drops a plain item: no bar.
+                    test.getBlockEntity(AT, BatteryBlockEntity.class).core().load(0);
+                    test.getLevel().destroyBlock(test.absolutePos(AT), true, player);
+                })
+                .thenWaitUntil(() -> waitForDrop(test))
+                .thenExecute(() -> {
+                    var empty = dropped(test).getItem();
+                    test.assertTrue(!empty.has(ModItems.STORED_ENERGY.get()) && !empty.isBarVisible(), "An empty battery has no power and no bar");
+                })
+                .thenSucceed();
     }
 
     /** Broken in creative, a battery with power still drops itself with that power, like a shulker box with things in it. */
@@ -69,8 +84,10 @@ public final class BatteryItemGameTest {
         player.setPos(test.absoluteVec(AT.getCenter().add(0, 0, 2)));
         player.gameMode.destroyBlock(test.absolutePos(AT));
         test.assertTrue(test.getBlockState(AT).isAir(), "The battery is gone");
-        test.assertTrue(BatteryItem.stored(dropped(test).getItem()) == 50_000, "The dropped battery keeps its power");
-        test.succeed();
+        test.startSequence()
+                .thenWaitUntil(() -> waitForDrop(test))
+                .thenExecute(() -> test.assertTrue(BatteryItem.stored(dropped(test).getItem()) == 50_000, "The dropped battery keeps its power"))
+                .thenSucceed();
     }
 
     /** Blown up, a battery always drops, with its power. */

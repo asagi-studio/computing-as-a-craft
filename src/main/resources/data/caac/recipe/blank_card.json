@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "caac:simple_circuit_board",
+    "minecraft:iron_nugget",
+    "minecraft:iron_nugget",
+    "minecraft:paper"
+  ],
+  "result": {
+    "id": "caac:blank_card",
+    "count": 2
+  }
+}

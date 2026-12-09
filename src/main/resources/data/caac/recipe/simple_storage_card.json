@@ -1,14 +1,9 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "pattern": [
-    "IC",
-    "RI"
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "caac:blank_card",
+    "minecraft:chest"
   ],
-  "key": {
-    "I": "minecraft:iron_nugget",
-    "C": "minecraft:chest",
-    "R": "minecraft:redstone"
-  },
   "result": {
     "id": "caac:simple_storage_card",
     "count": 1

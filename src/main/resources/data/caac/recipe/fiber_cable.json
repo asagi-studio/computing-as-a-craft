@@ -1,11 +1,11 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    "GQG"
+    "GSG"
   ],
   "key": {
     "G": "minecraft:glass",
-    "Q": "minecraft:quartz"
+    "S": "#c:silicon"
   },
   "result": {
     "id": "caac:fiber_cable",

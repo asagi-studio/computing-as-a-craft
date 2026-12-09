@@ -1,14 +1,9 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "pattern": [
-    "IX",
-    "RI"
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "caac:blank_card",
+    "minecraft:hopper"
   ],
-  "key": {
-    "I": "minecraft:iron_nugget",
-    "X": "minecraft:hopper",
-    "R": "minecraft:redstone"
-  },
   "result": {
     "id": "caac:simple_data_transporter_card",
     "count": 1

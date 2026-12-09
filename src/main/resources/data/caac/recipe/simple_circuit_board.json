@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "WRW",
+    "NSN"
+  ],
+  "key": {
+    "W": "#c:wires/copper",
+    "R": "minecraft:redstone",
+    "N": "minecraft:iron_nugget",
+    "S": "minecraft:smooth_stone_slab"
+  },
+  "result": {
+    "id": "caac:simple_circuit_board",
+    "count": 2
+  }
+}

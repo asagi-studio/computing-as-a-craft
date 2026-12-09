@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "caac:block/lan_cable"
+    "model": "caac:item/lan_cable"
   }
 }

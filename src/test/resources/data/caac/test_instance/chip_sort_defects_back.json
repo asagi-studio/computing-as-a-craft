@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:chip_sort_defects_back",
+  "max_ticks": 1800,
+  "structure": "minecraft:empty"
+}

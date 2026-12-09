@@ -96,6 +96,8 @@ public abstract class NetworkDeviceEntity extends BlockEntity {
     /** The router at {@code router} on this device's LAN tells whether it runs. Any running router powers it. */
     public void powerNotice(BlockPos router, boolean running) {
         if (level == null || powerUse() <= 0) return;
+        // A router may speak before the device's first tick (its chunk just loaded): the save still counts until then.
+        noteLoaded();
         if (running) poweredBy.put(router.immutable(), level.getGameTime());
         else if (poweredBy.remove(router) != null) {
             // A router it knew has stopped: from now on only the routers it has heard from count, not the save.
@@ -115,13 +117,15 @@ public abstract class NetworkDeviceEntity extends BlockEntity {
             checkCableSides();
         }
         if (powerUse() <= 0) return;
-        if (!heard) {
-            // Just loaded: keep what the save shows until the routers have had a window to speak.
-            heard = true;
-            if (getBlockState().hasProperty(NetworkDeviceBlock.LIT) && getBlockState().getValue(NetworkDeviceBlock.LIT))
-                loadedUntil = level.getGameTime() + POWER_GRACE;
-        }
+        noteLoaded();
         if (onPowerBeat()) setLit(powered());
+    }
+    /** Just loaded: keep what the save shows until the routers have had a window to speak. Once, at the first tick or word. */
+    private void noteLoaded() {
+        if (heard) return;
+        heard = true;
+        if (getBlockState().hasProperty(NetworkDeviceBlock.LIT) && getBlockState().getValue(NetworkDeviceBlock.LIT))
+            loadedUntil = level.getGameTime() + POWER_GRACE;
     }
     private boolean sidesChecked;
     /**

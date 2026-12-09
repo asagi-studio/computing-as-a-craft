@@ -30,6 +30,40 @@ public final class TestFunctions {
     public static void register(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, registry -> {
             registry.register(Identifier.fromNamespaceAndPath("caac", "terminal_storage"), StorageGameTest::run);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "device_front_faces_player"), com.asagistudio.caac.block.FacingGameTest::frontFacesThePlayer);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "recipes_share_no_layout"), com.asagistudio.caac.item.material.RecipeGameTest::noRecipeSharesALayout);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "recipes_tools_wear_and_stay"), com.asagistudio.caac.item.material.RecipeGameTest::toolsWearAndStay);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_press_molds"), com.asagistudio.caac.block.machine.MachineGameTest::pressTakesWhatItsMoldPresses);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_press_line"), com.asagistudio.caac.block.machine.MachineGameTest::pressLine);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_crusher_keeps_dust"), com.asagistudio.caac.block.machine.MachineGameTest::crusherKeepsDustForPipes);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_no_power"), com.asagistudio.caac.block.machine.MachineGameTest::noPowerNoWork);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_wire_line"), com.asagistudio.caac.block.machine.WireLineAcceptance::run);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_cut_cable_finishes_nothing"), com.asagistudio.caac.block.machine.MachineEdgeGameTest::cutCableFinishesNothing);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_router_live_rate"), com.asagistudio.caac.block.machine.MachineEdgeGameTest::routerDrawsTheLiveRate);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_results_stack_first"), com.asagistudio.caac.block.machine.MachineEdgeGameTest::resultsStackFirst);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_unsided_pipes"), com.asagistudio.caac.block.machine.MachineEdgeGameTest::unsidedPipesKeepOffTools);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_shift_click_tab"), com.asagistudio.caac.block.machine.MachineEdgeGameTest::shiftClickGoesToTheShownPort);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_swap_starts_again"), com.asagistudio.caac.block.machine.MachineEdgeGameTest::swappedMaterialStartsAgain);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_cable_gone_drops_piece"), com.asagistudio.caac.block.machine.MachineReviewGameTest::cableGoneDropsThePiece);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_exposure_each_yield"), com.asagistudio.caac.block.machine.MachineReviewGameTest::exposureFitsEachYield);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_refused_result"), com.asagistudio.caac.block.machine.MachineReviewGameTest::refusedResultHoldsNothingBack);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_double_click_tab"), com.asagistudio.caac.block.machine.MachineReviewGameTest::doubleClickKeepsToTheShownPort);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_loaded_material"), com.asagistudio.caac.block.machine.MachineReviewGameTest::loadedPieceKnowsItsMaterial);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_quick_move_hidden"), com.asagistudio.caac.block.machine.MachineReviewGameTest::quickMoveKeepsOffHiddenPorts);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_swap_saved_at_once"), com.asagistudio.caac.block.machine.MachineReviewGameTest::swapSavedAtOnceStartsAgain);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_unplugged_begins_nothing"), com.asagistudio.caac.block.machine.MachineReviewGameTest::unpluggedBeginsNothing);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_hidden_port_no_drag"), com.asagistudio.caac.block.machine.MachineReviewGameTest::hiddenPortTakesNoDrag);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_leftover_silicon"), com.asagistudio.caac.block.machine.MachineReviewGameTest::leftoverSiliconTakesChips);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_tools_no_combine"), com.asagistudio.caac.block.machine.MachineReviewGameTest::toolsDoNotCombine);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_blocked_chip_wafer"), com.asagistudio.caac.block.machine.MachineReviewGameTest::blockedChipLetsWaferGrow);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_chip_beside_wafer"), com.asagistudio.caac.block.machine.MachineReviewGameTest::chipBesideWaferKeepsProgress);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_saved_wafer"), com.asagistudio.caac.block.machine.MachineReviewGameTest::savedWaferStaysAWafer);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_shrunk_in_place"), com.asagistudio.caac.block.machine.MachineReviewGameTest::shrunkInPlaceStartsAgain);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "machine_client_slot_rules"), com.asagistudio.caac.menu.MachineMenuGameTest::clientSlotsKnowTheRules);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "chip_exposure_masks"), com.asagistudio.caac.block.machine.ChipGameTest::exposureTakesWhatItsMaskAsks);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "chip_crystallizer_wafers"), com.asagistudio.caac.block.machine.ChipGameTest::crystallizerGrowsWafers);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "chip_sort_defects_back"), com.asagistudio.caac.block.machine.ChipGameTest::sortDefectsBack);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "chip_line"), com.asagistudio.caac.block.machine.ChipLineAcceptance::run);
             registry.register(Identifier.fromNamespaceAndPath("caac", "router_lans"), RouterGameTest::run);
             registry.register(Identifier.fromNamespaceAndPath("caac", "routed_storage_workflow"), RoutedStorageAcceptance::run);
             registry.register(Identifier.fromNamespaceAndPath("caac", "dhcp_leases"), DhcpGameTest::run);
@@ -85,6 +119,7 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "transport_workflow"), TransportAcceptance::run);
             registry.register(Identifier.fromNamespaceAndPath("caac", "power_last_router_stops"), PowerGameTest::lastRouterStops);
             registry.register(Identifier.fromNamespaceAndPath("caac", "power_loaded_lit"), PowerGameTest::loadedLit);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "power_loaded_lit_first_tick"), PowerGameTest::loadedLitBeforeFirstTick);
             registry.register(Identifier.fromNamespaceAndPath("caac", "power_invalid_host_first"), PowerGameTest::invalidHostFirst);
             registry.register(Identifier.fromNamespaceAndPath("caac", "power_workflow"), PowerAcceptance::run);
             registry.register(Identifier.fromNamespaceAndPath("caac", "battery_charges"), com.asagistudio.caac.power.BatteryGameTest::charges);

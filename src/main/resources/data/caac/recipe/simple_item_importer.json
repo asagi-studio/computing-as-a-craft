@@ -1,13 +1,13 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    "IHI",
-    " R "
+    "PHP",
+    " B "
   ],
   "key": {
-    "I": "minecraft:iron_ingot",
+    "P": "#c:plates/iron",
     "H": "minecraft:hopper",
-    "R": "minecraft:redstone"
+    "B": "caac:simple_circuit_board"
   },
   "result": {
     "id": "caac:simple_item_importer",

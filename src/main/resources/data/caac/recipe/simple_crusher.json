@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "FGF",
+    "BPB",
+    "IPE"
+  ],
+  "key": {
+    "F": "minecraft:flint",
+    "G": "minecraft:grindstone",
+    "P": "#c:plates/iron",
+    "B": "caac:simple_circuit_board",
+    "I": "caac:simple_item_importer",
+    "E": "caac:simple_item_exporter"
+  },
+  "result": {
+    "id": "caac:simple_crusher",
+    "count": 1
+  }
+}

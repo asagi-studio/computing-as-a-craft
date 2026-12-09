@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import org.junit.Test;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -309,6 +310,77 @@ public final class ScreenTextTest {
                 assertTrue(name + " " + key + " takes " + n + " lines", n <= 2);
             }
             fits(name, "caac.transfer.status.pouring", words.get("caac.transfer.status.pouring"), CaacGui.RIGHT - 11 - 9);
+        }
+    }
+
+    @Test
+    public void machineScreenFits() {
+        var press = new com.asagistudio.caac.block.machine.MachineBlockEntity.Layout(2, 1, 1, 1);
+        var crusher = new com.asagistudio.caac.block.machine.MachineBlockEntity.Layout(1, 0, 1, 1);
+        var crystallizer = new com.asagistudio.caac.block.machine.MachineBlockEntity.Layout(1, 0, 2, 2);
+        for (var layout : List.of(press, crusher, crystallizer)) {
+            // Tool, materials, the arrow and the results along one row, the state after them.
+            int arrowX = com.asagistudio.caac.menu.MachineMenu.arrowX(layout);
+            assertTrue(com.asagistudio.caac.menu.MachineMenu.inputX(layout, layout.inputs() - 1) + 18 <= arrowX);
+            assertTrue(arrowX + 24 < com.asagistudio.caac.menu.MachineMenu.outputX(layout, 0));
+            if (layout.tools() > 0) assertTrue(com.asagistudio.caac.menu.MachineMenu.TOOL_X + 18 <= com.asagistudio.caac.menu.MachineMenu.inputX(layout, 0));
+            assertTrue(com.asagistudio.caac.menu.MachineMenu.outputX(layout, layout.outputs() - 1) + 18 <= MachineScreen.statusX(layout));
+            // The screen fits a 240-pixel-high window: 1280×720 at GUI scale 3, or 1080p at GUI scale 4.
+            assertTrue(MachineScreen.height(layout) <= 240);
+        }
+        // The destination row above the slots; the slots and two status lines inside the well.
+        assertTrue(MachineScreen.FIELD_Y + 18 <= com.asagistudio.caac.menu.MachineMenu.SLOT_ROW);
+        assertTrue(com.asagistudio.caac.menu.MachineMenu.SLOT_ROW + 19 <= com.asagistudio.caac.menu.MachineMenu.PORT_STEP - 3);
+        assertTrue(MachineScreen.PORT_X + CaacGui.PORT_W < MachineScreen.SET_X);
+        assertTrue(MachineScreen.SET_X + MachineScreen.SET_W <= CaacGui.RIGHT);
+        int statusRoom = CaacGui.RIGHT - MachineScreen.statusX(press) - 9;
+        for (var name : LANGS) {
+            var words = lang(name);
+            fits(name, "caac.machine.port", words.get("caac.machine.port").replace("%s", "2"), MachineScreen.FIELD_X - 11 - 2);
+            fits(name, "caac.set", words.get("caac.set"), MachineScreen.SET_W - 8);
+            assertTrue(name + " caac.machine.no_target", lines(words.get("caac.machine.no_target"), statusRoom + 9) <= 2);
+            // What a machine says most, whole in two lines beside its results. A longer reason ends in "…" and shows
+            // whole on hover, as every status line does.
+            for (var status : List.of("sending", "idle")) {
+                var text = words.get("caac.transfer.status." + status).replace("%s", "2.5");
+                assertTrue(name + " " + status + " \"" + text + "\"", lines(text, statusRoom) <= 2);
+            }
+        }
+    }
+
+    /** A resize builds the fields again: they show what was last set or typed, not what the screen opened with. */
+    @Test
+    public void machineFieldsKeepWhatWasSet() {
+        assertEquals("press.local", MachineScreen.kept((String) null, "press.local"));
+        assertEquals("", MachineScreen.kept("", "press.local"));
+        assertEquals("192.168.1.9", MachineScreen.kept("192.168.1.9", "press.local"));
+    }
+
+    @Test
+    public void tabbedMachineScreenFits() {
+        var exposure = new com.asagistudio.caac.block.machine.MachineBlockEntity.Layout(3, 1, 2, 2);
+        assertTrue(com.asagistudio.caac.menu.MachineMenu.tabbed(exposure));
+        // Two ports already need tabs: two wells would not fit a 240-pixel-high window.
+        assertTrue(com.asagistudio.caac.menu.MachineMenu.tabbed(new com.asagistudio.caac.block.machine.MachineBlockEntity.Layout(2, 1, 1, 1)));
+        assertTrue(!com.asagistudio.caac.menu.MachineMenu.tabbed(new com.asagistudio.caac.block.machine.MachineBlockEntity.Layout(1, 0, 1, 1)));
+        assertTrue(MachineScreen.height(exposure) <= 240);
+        int arrowX = com.asagistudio.caac.menu.MachineMenu.arrowX(exposure);
+        assertTrue(com.asagistudio.caac.menu.MachineMenu.inputX(exposure, 1) + 18 <= arrowX);
+        assertTrue(arrowX + 24 < com.asagistudio.caac.menu.MachineMenu.outputX(exposure, 0));
+        // The tabs in a row inside the panel; the slots, then the state line, inside the well.
+        assertTrue(7 + 3 * (MachineScreen.TAB_W + MachineScreen.TAB_GAP) - MachineScreen.TAB_GAP <= CaacGui.WELL_RIGHT);
+        assertTrue(com.asagistudio.caac.menu.MachineMenu.SLOT_ROW + 18 <= com.asagistudio.caac.menu.MachineMenu.TABBED_STATUS_Y);
+        assertTrue(com.asagistudio.caac.menu.MachineMenu.TABBED_STATUS_Y + 10 <= com.asagistudio.caac.menu.MachineMenu.TABBED_WELL_H);
+        int hintRoom = CaacGui.RIGHT - MachineScreen.statusX(exposure), lineRoom = CaacGui.RIGHT - 11;
+        for (var name : LANGS) {
+            var words = lang(name);
+            fits(name, "tab", words.get("caac.machine.port").replace("%s", "2"), MachineScreen.TAB_W - 8);
+            fits(name, "caac.machine.no_target", words.get("caac.machine.no_target"), lineRoom);
+            fits(name, "caac.transfer.status.sending", words.get("caac.transfer.status.sending").replace("%s", "2.5"), lineRoom - 9);
+            // The additive a mask asks for, in two lines beside the results; the longest item name is copper wire.
+            for (var item : List.of("item.caac.copper_wire"))
+                assertTrue(name + " additive", lines(words.get("caac.machine.additive").replaceFirst("%s", words.get(item)).replace("%s", "2"), hintRoom) <= 2);
+            assertTrue(name + " no mask", lines(words.get("caac.machine.no_mask"), hintRoom) <= 2);
         }
     }
 

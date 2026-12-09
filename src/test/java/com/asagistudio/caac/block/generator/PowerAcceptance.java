@@ -87,8 +87,10 @@ public final class PowerAcceptance {
         player.closeContainer();
 
         test.startSequence()
-                .thenExecuteAfter(2, () -> {
-                    test.assertTrue(generator.state() == GeneratorCore.State.GENERATING, "The generator burns the coal");
+                // From its first tick: a block entity ticks only once its chunk's entities are loaded, which on a busy
+                // server can take a few ticks after the test begins, so no fixed tick count is waited for.
+                .thenWaitUntil(() -> test.assertTrue(generator.state() == GeneratorCore.State.GENERATING, "The generator burns the coal"))
+                .thenExecute(() -> {
                     test.assertTrue(generator.getItem(0).getCount() == 1, "It burns one coal at a time");
                     test.assertFalse(router.running(), "The router waits for 1 percent before it runs");
                 })

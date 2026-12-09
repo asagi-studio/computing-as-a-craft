@@ -1,14 +1,9 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "pattern": [
-    "IX",
-    "RI"
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "caac:blank_card",
+    "minecraft:comparator"
   ],
-  "key": {
-    "I": "minecraft:iron_nugget",
-    "X": "minecraft:comparator",
-    "R": "minecraft:redstone"
-  },
   "result": {
     "id": "caac:simple_load_balancer_card",
     "count": 1

@@ -18,16 +18,44 @@
       ],
       "faces": {
         "north": {
-          "texture": "#wire"
+          "texture": "#wire",
+          "uv": [
+            0,
+            6,
+            4,
+            10
+          ],
+          "rotation": 90
         },
         "south": {
-          "texture": "#wire"
+          "texture": "#wire",
+          "uv": [
+            0,
+            6,
+            4,
+            10
+          ],
+          "rotation": 90
         },
         "west": {
-          "texture": "#wire"
+          "texture": "#wire",
+          "uv": [
+            0,
+            6,
+            4,
+            13
+          ],
+          "rotation": 90
         },
         "east": {
-          "texture": "#wire"
+          "texture": "#wire",
+          "uv": [
+            0,
+            6,
+            4,
+            13
+          ],
+          "rotation": 90
         },
         "up": {
           "texture": "#wire"

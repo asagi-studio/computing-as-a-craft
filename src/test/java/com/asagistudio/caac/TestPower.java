@@ -12,4 +12,9 @@ public final class TestPower {
     public static void charge(RouterBlockEntity... routers) {
         for (var router : routers) router.battery().load(router.battery().capacity(), true);
     }
+    /** Keeps the routers full for a long test whose machines would drain a battery: charged again each tick. */
+    public static void keepCharged(net.minecraft.gametest.framework.GameTestHelper test, RouterBlockEntity... routers) {
+        charge(routers);
+        test.onEachTick(() -> charge(routers));
+    }
 }
