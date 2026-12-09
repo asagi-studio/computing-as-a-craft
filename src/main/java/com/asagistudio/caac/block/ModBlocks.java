@@ -92,7 +92,7 @@ public final class ModBlocks {
 
     /** The Hand Crusher: no power and no network, turned by a player. */
     public static final DeferredBlock<com.asagistudio.caac.block.machine.hand.HandCrusherBlock> HAND_CRUSHER = BLOCKS.registerBlock("hand_crusher",
-            com.asagistudio.caac.block.machine.hand.HandCrusherBlock::new, p -> p.strength(2.5F).noOcclusion().sound(net.minecraft.world.level.block.SoundType.STONE));
+            com.asagistudio.caac.block.machine.hand.HandCrusherBlock::new, p -> p.strength(2.5F).sound(net.minecraft.world.level.block.SoundType.STONE));
     public static final Supplier<BlockEntityType<com.asagistudio.caac.block.machine.hand.HandCrusherBlockEntity>> HAND_CRUSHER_ENTITY = ENTITIES.register("hand_crusher",
             () -> new BlockEntityType<>(com.asagistudio.caac.block.machine.hand.HandCrusherBlockEntity::new, HAND_CRUSHER.get()));
 

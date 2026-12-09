@@ -122,6 +122,31 @@ public class BlockArtAssetsTest {
         }
     }
 
+    /**
+     * The Hand Crusher is a box as the machines are: a stone case, the front facing the way it faces, and one front
+     * for each quarter its crank is turned. No wood and no parts sticking out.
+     */
+    @Test
+    public void handCrusherIsABoxWhoseCrankTurns() {
+        var turn = Map.of("north", 0, "east", 90, "south", 180, "west", 270);
+        var variants = read(ASSETS.resolve("blockstates/hand_crusher.json")).getAsJsonObject("variants");
+        assertEquals("four ways, four quarters", 16, variants.size());
+        for (var facing : turn.entrySet()) {
+            for (int quarter = 0; quarter < 4; quarter++) {
+                var variant = variants.getAsJsonObject("facing=" + facing.getKey() + ",turn=" + quarter);
+                int y = variant.has("y") ? variant.get("y").getAsInt() : 0;
+                assertEquals("facing " + facing.getKey(), (int) facing.getValue(), y);
+                var model = read(file(variant.get("model").getAsString(), "models", ".json"));
+                assertEquals("the front on one face", "minecraft:block/orientable", model.get("parent").getAsString());
+                assertFalse("no parts sticking out", model.has("elements"));
+                var textures = model.getAsJsonObject("textures");
+                assertEquals("caac:block/hand_crusher_front_" + quarter, textures.get("front").getAsString());
+                assertEquals("caac:block/hand_crusher_side", textures.get("side").getAsString());
+                assertEquals("caac:block/hand_crusher_top", textures.get("top").getAsString());
+            }
+        }
+    }
+
     @Test
     public void thinBlocksAreFlatInTheHand() {
         for (String thin : THIN) {
