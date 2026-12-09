@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:liquid_tank_creative_buckets",
+  "max_ticks": 400,
+  "structure": "minecraft:empty"
+}

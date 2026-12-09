@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "environment": "minecraft:default",
-  "function": "caac:liquid_tank_fills_waterloggable",
+  "function": "caac:liquid_tank_creative_keeps_liquid",
   "max_ticks": 400,
   "structure": "minecraft:empty"
 }

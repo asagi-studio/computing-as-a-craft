@@ -14,7 +14,7 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
 
 /**
  * What a filter or route slot shows for a liquid: a ghost item that only names a kind of liquid. Placing a container
- * of liquid (a bucket, another mod's tank, a Simple Liquid Tank) in a filter slot turns it into this sample of its
+ * of liquid (a bucket, another mod's tank) in a filter slot turns it into this sample of its
  * liquid; placing it with Shift keeps the container itself, as an item. Never handed to the player.
  */
 public final class LiquidSample extends Item {

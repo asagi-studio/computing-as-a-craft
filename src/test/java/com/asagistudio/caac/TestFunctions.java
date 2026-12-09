@@ -123,8 +123,12 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_cauldron_into_small_room"), com.asagistudio.caac.block.transport.LiquidGameTest::cauldronIntoSmallRoom);
             registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_second_liquid_goes_on"), com.asagistudio.caac.block.transport.LiquidGameTest::secondLiquidGoesOn);
             registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_stuck_buffer_lets_other_liquid_go"), com.asagistudio.caac.block.transport.LiquidGameTest::stuckBufferLetsOtherLiquidGo);
-            registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_tank_takes_one_bucket"), com.asagistudio.caac.block.transport.LiquidGameTest::tankTakesOneBucket);
-            registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_tank_fills_waterloggable"), com.asagistudio.caac.block.transport.LiquidGameTest::tankFillsWaterloggable);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_tank_buckets"), com.asagistudio.caac.block.tank.LiquidTankGameTest::buckets);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_tank_creative_buckets"), com.asagistudio.caac.block.tank.LiquidTankGameTest::creativeBuckets);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_tank_pipes"), com.asagistudio.caac.block.tank.LiquidTankGameTest::pipes);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_tank_keeps_liquid"), com.asagistudio.caac.block.tank.LiquidTankGameTest::keepsLiquid);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_tank_creative_keeps_liquid"), com.asagistudio.caac.block.tank.LiquidTankGameTest::creativeKeepsLiquid);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_tank_explosion_keeps_liquid"), com.asagistudio.caac.block.tank.LiquidTankGameTest::explosionKeepsLiquid);
             registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_importer_loses_no_liquid"), com.asagistudio.caac.block.transport.LiquidGameTest::importerLosesNoLiquid);
             registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_balancer_passes_other_kind_over"), com.asagistudio.caac.block.transport.LiquidGameTest::balancerPassesOtherKindOver);
             registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_importer_sends_one_send_at_most"), com.asagistudio.caac.block.transport.LiquidGameTest::importerSendsOneSendAtMost);

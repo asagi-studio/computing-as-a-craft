@@ -169,35 +169,6 @@ public final class LiquidGameTest {
         test.succeed();
     }
 
-    /** The hand-held tank takes one bucket out of a block's tank (here a liquid exporter's buffer), not all it holds. */
-    public static void tankTakesOneBucket(GameTestHelper test) {
-        var bench = new TransportBench(test, 4);
-        var exporter = bench.liquidExporter(2, "192.168.1.20", Blocks.STONE);
-        exporter.setBuffer(WATER, 3_000);
-        var tank = new ItemStack(ModItems.LIQUID_TANK.get());
-        var handler = net.neoforged.neoforge.transfer.access.ItemAccess.forStack(tank)
-                .getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM);
-        var taken = com.asagistudio.caac.item.liquid.SimpleLiquidTank.pickUp(handler, bench.player, test.getLevel(),
-                test.absolutePos(new BlockPos(2, 1, 3)), net.minecraft.core.Direction.UP);
-        test.assertTrue(taken.getAmount() == 1_000 && exporter.bufferAmount() == 2_000,
-                "One bucket comes out: " + taken.getAmount() + ", the buffer keeps " + exporter.bufferAmount());
-
-        // A player's click on the exporter with an empty tank: the tank draws a bucket, and the exporter's screen stays shut.
-        var player = bench.player;
-        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(ModItems.LIQUID_TANK.get()));
-        var at = test.absolutePos(new BlockPos(2, 1, 3));
-        player.setPos(at.getCenter());
-        var hit = new net.minecraft.world.phys.BlockHitResult(at.getCenter(), net.minecraft.core.Direction.UP, at, false);
-        player.gameMode.useItemOn(player, test.getLevel(), player.getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND),
-                net.minecraft.world.InteractionHand.MAIN_HAND, hit);
-        var held = com.asagistudio.caac.item.liquid.SimpleLiquidTank.content(player.getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND));
-        test.assertTrue(held.getAmount() == 1_000 && exporter.bufferAmount() == 1_000,
-                "The click draws one bucket: tank " + held.getAmount() + ", buffer " + exporter.bufferAmount());
-        test.assertTrue(player.containerMenu == player.inventoryMenu, "The exporter's screen does not open: " + player.containerMenu);
-        test.succeed();
-    }
-
     /**
      * Water goes through a Simple CraftMQ like items do: a consumer routes it, by a liquid sample, to a load balancer
      * that shares it between two liquid exporters, one send (1,000 mB) each.
@@ -338,23 +309,6 @@ public final class LiquidGameTest {
         long water = tank.getAmountAsLong(0) + received[0] + (buffer.getResource(0).equals(WATER) ? buffer.getAmountAsLong(0) : 0);
         test.assertTrue(water == 4_000, "No water is lost: tank " + tank.getAmountAsLong(0) + ", sent " + received[0]
                 + ", buffer " + buffer.getAmountAsLong(0) + " " + buffer.getResource(0));
-        test.succeed();
-    }
-
-    /** Placing with the tank: water goes into a slab or stairs as with a bucket; lava, and solid blocks, take none. */
-    public static void tankFillsWaterloggable(GameTestHelper test) {
-        var player = test.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
-        var at = new BlockPos(1, 1, 1);
-        java.util.function.Function<net.minecraft.world.level.material.Fluid, Boolean> takes =
-                fluid -> com.asagistudio.caac.item.liquid.SimpleLiquidTank.takesLiquid(test.getLevel(), player, test.absolutePos(at), fluid);
-        test.setBlock(at, Blocks.STONE_SLAB);
-        test.assertTrue(takes.apply(Fluids.WATER) && !takes.apply(Fluids.LAVA), "A slab takes water, not lava");
-        test.setBlock(at, Blocks.OAK_STAIRS);
-        test.assertTrue(takes.apply(Fluids.WATER), "Stairs take water");
-        test.setBlock(at, Blocks.STONE);
-        test.assertTrue(!takes.apply(Fluids.WATER), "Stone takes none: the water goes beside it");
-        test.setBlock(at, Blocks.SHORT_GRASS);
-        test.assertTrue(takes.apply(Fluids.LAVA), "Grass is replaced");
         test.succeed();
     }
 }

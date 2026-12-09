@@ -36,8 +36,7 @@ public final class CaaC {
         // Pipes pour into a liquid importer's buffer and drain a liquid exporter's.
         event.registerBlockEntity(Capabilities.Fluid.BLOCK, ModBlocks.LIQUID_IMPORTER_ENTITY.get(), (plate, side) -> plate.pipeTank(true));
         event.registerBlockEntity(Capabilities.Fluid.BLOCK, ModBlocks.LIQUID_EXPORTER_ENTITY.get(), (plate, side) -> plate.pipeTank(false));
-        // The Simple Liquid Tank holds one liquid that other mods' machines can fill and empty.
-        event.registerItem(Capabilities.Fluid.ITEM, (stack, access) -> new net.neoforged.neoforge.transfer.fluid.ItemAccessFluidHandler(access,
-                com.asagistudio.caac.item.ModItems.LIQUID.get(), com.asagistudio.caac.item.liquid.SimpleLiquidTank.CAPACITY_MB), com.asagistudio.caac.item.ModItems.LIQUID_TANK.get());
+        // Pipes, and liquid plates stuck to it, fill and drain the Simple Liquid Tank on every face.
+        event.registerBlockEntity(Capabilities.Fluid.BLOCK, ModBlocks.LIQUID_TANK_ENTITY.get(), (tank, side) -> tank.tank());
     }
 }

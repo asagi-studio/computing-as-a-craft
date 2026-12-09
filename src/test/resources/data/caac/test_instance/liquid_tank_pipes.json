@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "environment": "minecraft:default",
-  "function": "caac:liquid_tank_takes_one_bucket",
+  "function": "caac:liquid_tank_pipes",
   "max_ticks": 400,
   "structure": "minecraft:empty"
 }

@@ -8,7 +8,7 @@ import com.asagistudio.caac.block.NetworkDeviceEntity;
 import com.asagistudio.caac.block.terminal.TerminalBlockEntity;
 import com.asagistudio.caac.item.ModItems;
 import com.asagistudio.caac.item.liquid.LiquidSample;
-import com.asagistudio.caac.item.liquid.SimpleLiquidTank;
+import com.asagistudio.caac.block.tank.LiquidTankBlockEntity;
 import com.asagistudio.caac.menu.LiquidStorageMenu;
 import com.asagistudio.caac.menu.TransporterMenu;
 import com.asagistudio.caac.network.payload.ConfigAction;
@@ -22,13 +22,11 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.SimpleFluidContent;
+import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * A player keeps liquids in a Simple Liquid Storage: through a terminal they pour in a water bucket and a full tank
- * of lava and draw them out again, fill the tank at a pool, and set a transporter's filter with a water bucket so
+ * A player keeps liquids in a Simple Liquid Storage: through a terminal they pour in a water bucket and draw it out
+ * again, fill a placed tank with buckets for a liquid importer to send on, and set a transporter's filter with a water bucket so
  * that only the water flows on to a liquid exporter, while the lava stays.
  */
 public final class LiquidAcceptance {
@@ -47,13 +45,17 @@ public final class LiquidAcceptance {
         menu.edit(player, "slot", "", slot);
         return menu.getCarried();
     }
-    private static ItemStack tank(FluidStack liquid) {
-        var tank = new ItemStack(ModItems.LIQUID_TANK.get());
-        tank.set(ModItems.LIQUID.get(), SimpleFluidContent.copyOf(liquid));
-        return tank;
+    /** The player clicks the block at {@code pos} on its {@code face} with what is in their main hand. */
+    private static void use(GameTestHelper test, ServerPlayer player, BlockPos pos, Direction face) {
+        var at = test.absolutePos(pos);
+        var hit = new BlockHitResult(at.getCenter().relative(face, 0.5), face, at, false);
+        player.gameMode.useItemOn(player, test.getLevel(), player.getItemInHand(InteractionHand.MAIN_HAND), InteractionHand.MAIN_HAND, hit);
     }
 
-    /** Buckets and the tank, poured in and drawn out through the terminal, and the tank used on a pool. */
+    /**
+     * Buckets poured in and drawn out through the terminal; then a tank placed on the floor, filled with three water
+     * buckets, and emptied over the network by a liquid importer stuck to it.
+     */
     public static void bucketsAndTank(GameTestHelper test) {
         var bench = new TransportBench(test, 4);
         var player = bench.player;
@@ -61,6 +63,8 @@ public final class LiquidAcceptance {
         test.setBlock(new BlockPos(3, 1, 1), ModBlocks.TERMINAL.get());
         var terminal = test.getBlockEntity(new BlockPos(3, 1, 1), TerminalBlockEntity.class);
         var storage = pc.liquids(0);
+        var importer = bench.liquidImporter(2, "192.168.1.20", TransportBench.air());
+        var tankAt = bench.behind(2);
         test.startSequence()
                 .thenWaitUntil(() -> test.assertTrue(TransportBench.lit(pc, terminal), "The router powers the PC and the terminal"))
                 .thenExecute(() -> {
@@ -77,17 +81,12 @@ public final class LiquidAcceptance {
                     after = click(player, menu, 4, after);
                     test.assertTrue(after.is(Items.WATER_BUCKET) && storage.isEmpty(), "The empty bucket draws it back");
 
-                    // A full tank of lava (64 B) fills one slot; an empty bucket on it takes one bucket.
-                    after = click(player, menu, 0, tank(new FluidStack(Fluids.LAVA, SimpleLiquidTank.CAPACITY_MB)));
-                    test.assertTrue(SimpleLiquidTank.content(after).isEmpty() && storage.amount(0) == 64_000 && storage.liquid(0).equals(LAVA),
-                            "The tank empties into slot 1: " + storage.amount(0));
+                    // A slot full of lava (64 B): an empty bucket on it takes one bucket.
+                    storage.set(0, LAVA, 64_000);
                     test.assertTrue(click(player, menu, 0, new ItemStack(Items.BUCKET)).is(Items.LAVA_BUCKET) && storage.amount(0) == 63_000,
                             "A bucket takes one bucket of lava");
-                    after = click(player, menu, 0, after);
-                    test.assertTrue(SimpleLiquidTank.content(after).getAmount() == 63_000 && storage.isEmpty(), "The empty tank draws the rest");
 
                     // Water poured onto the lava's slot goes into the next empty slot.
-                    after = click(player, menu, 0, tank(new FluidStack(Fluids.LAVA, 1_000)));
                     click(player, menu, 0, new ItemStack(Items.WATER_BUCKET));
                     test.assertTrue(storage.liquid(0).equals(LAVA) && storage.liquid(1).equals(WATER), "One liquid per slot");
 
@@ -99,71 +98,30 @@ public final class LiquidAcceptance {
                     menu.setCarried(ItemStack.EMPTY);
                     player.closeContainer();
 
-                    // At a pool the tank takes one bucket; sneaking, it places one back.
-                    var pool = new BlockPos(1, 1, 7);
-                    test.setBlock(pool.below(), Blocks.STONE);
-                    test.setBlock(pool, Blocks.WATER);
-                    var eye = test.absoluteVec(pool.getCenter().add(0, 1.2, 0));
-                    player.snapTo(eye.x, eye.y - player.getEyeHeight(), eye.z, 0, 90);
-                    var held = tank(FluidStack.EMPTY);
-                    player.setItemInHand(InteractionHand.MAIN_HAND, held);
+                    // The player places a tank on the floor behind the importer, and pours in three water buckets.
+                    player.getInventory().clearContent();
                     player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-                    var used = player.gameMode.useItem(player, test.getLevel(), player.getItemInHand(InteractionHand.MAIN_HAND), InteractionHand.MAIN_HAND);
-                    var filled = SimpleLiquidTank.content(player.getItemInHand(InteractionHand.MAIN_HAND));
-                    test.assertTrue(filled.getAmount() == 1_000 && test.getBlockState(pool).isAir(), "The tank takes the source: " + filled.getAmount() + " " + used + " at " + player.position() + " looking " + player.getXRot() + " pool " + test.absolutePos(pool) + " " + test.getBlockState(pool));
-                    player.setShiftKeyDown(true);
-                    player.gameMode.useItem(player, test.getLevel(), player.getItemInHand(InteractionHand.MAIN_HAND), InteractionHand.MAIN_HAND);
-                    player.setShiftKeyDown(false);
-                    test.assertTrue(SimpleLiquidTank.content(player.getItemInHand(InteractionHand.MAIN_HAND)).isEmpty()
-                            && test.getBlockState(pool).is(Blocks.WATER), "Sneaking, the tank places it back");
+                    test.setBlock(tankAt.below(), Blocks.STONE);
+                    player.setPos(test.absoluteVec(tankAt.getCenter().add(0, 1, 2)));
+                    player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.LIQUID_TANK.get()));
+                    use(test, player, tankAt.below(), Direction.UP);
+                    test.assertTrue(test.getBlockState(tankAt).is(ModBlocks.LIQUID_TANK.get()), "The tank is placed: " + test.getBlockState(tankAt));
+                    var tank = test.getBlockEntity(tankAt, LiquidTankBlockEntity.class);
+                    for (int i = 0; i < 3; i++) {
+                        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
+                        use(test, player, tankAt, Direction.SOUTH);
+                        test.assertTrue(player.getItemInHand(InteractionHand.MAIN_HAND).is(Items.BUCKET), "The bucket is emptied");
+                    }
+                    test.assertTrue(tank.liquid().equals(WATER) && tank.amount() == 3_000, "The tank holds three buckets: " + tank.amount());
 
-                    // Onto that same water source, placing changes nothing, and the tank keeps its water.
-                    player.setItemInHand(InteractionHand.MAIN_HAND, tank(new FluidStack(Fluids.WATER, 1_000)));
-                    player.setShiftKeyDown(true);
-                    player.gameMode.useItem(player, test.getLevel(), player.getItemInHand(InteractionHand.MAIN_HAND), InteractionHand.MAIN_HAND);
-                    player.setShiftKeyDown(false);
-                    test.assertTrue(SimpleLiquidTank.content(player.getItemInHand(InteractionHand.MAIN_HAND)).getAmount() == 1_000,
-                            "Placing onto a source of the same water keeps the tank's water: "
-                                    + SimpleLiquidTank.content(player.getItemInHand(InteractionHand.MAIN_HAND)).getAmount());
-
-                    // Onto a slab, as with a bucket, the water goes into the slab itself, not above it; lava goes above.
-                    var slab = new BlockPos(3, 1, 7);
-                    test.setBlock(slab, Blocks.STONE_SLAB);
-                    var over = test.absoluteVec(slab.getCenter().add(0, 1.2, 0));
-                    player.snapTo(over.x, over.y - player.getEyeHeight(), over.z, 0, 90);
-                    player.setItemInHand(InteractionHand.MAIN_HAND, tank(new FluidStack(Fluids.WATER, 2_000)));
-                    player.setShiftKeyDown(true);
-                    player.gameMode.useItem(player, test.getLevel(), player.getItemInHand(InteractionHand.MAIN_HAND), InteractionHand.MAIN_HAND);
-                    player.setShiftKeyDown(false);
-                    test.assertTrue(test.getBlockState(slab).getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)
-                            && test.getBlockState(slab.above()).isAir()
-                            && SimpleLiquidTank.content(player.getItemInHand(InteractionHand.MAIN_HAND)).getAmount() == 1_000,
-                            "The slab takes the water: " + test.getBlockState(slab) + ", above " + test.getBlockState(slab.above()));
-                    test.setBlock(slab, Blocks.STONE_SLAB);
-                    player.setItemInHand(InteractionHand.MAIN_HAND, tank(new FluidStack(Fluids.LAVA, 1_000)));
-                    player.setShiftKeyDown(true);
-                    player.gameMode.useItem(player, test.getLevel(), player.getItemInHand(InteractionHand.MAIN_HAND), InteractionHand.MAIN_HAND);
-                    player.setShiftKeyDown(false);
-                    test.assertTrue(test.getBlockState(slab.above()).is(Blocks.LAVA)
-                            && !test.getBlockState(slab).getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED),
-                            "Lava does not go into the slab, but above it: " + test.getBlockState(slab.above()));
-                    test.setBlock(slab.above(), Blocks.AIR);
-
-                    // On top of the world, where no block can go, placing keeps the liquid in the tank.
-                    var level = test.getLevel();
-                    var top = new BlockPos(test.absolutePos(pool).getX(), level.getMaxY(), test.absolutePos(pool).getZ());
-                    level.setBlock(top, Blocks.STONE.defaultBlockState(), 3);
-                    player.snapTo(top.getX() + 0.5, top.getY() + 1.2 - player.getEyeHeight() + 1, top.getZ() + 0.5, 0, 90);
-                    player.setItemInHand(InteractionHand.MAIN_HAND, tank(new FluidStack(Fluids.LAVA, 1_000)));
-                    player.setShiftKeyDown(true);
-                    player.gameMode.useItem(player, level, player.getItemInHand(InteractionHand.MAIN_HAND), InteractionHand.MAIN_HAND);
-                    player.setShiftKeyDown(false);
-                    level.setBlock(top, Blocks.AIR.defaultBlockState(), 3);
-                    test.assertTrue(SimpleLiquidTank.content(player.getItemInHand(InteractionHand.MAIN_HAND)).getAmount() == 1_000,
-                            "Above the build height the lava stays in the tank");
+                    // The importer stuck to it sends the water to the liquid storage.
+                    importer.setTarget(player, TransportBench.ip("192.168.1.10"), 0);
                 })
+                .thenWaitUntil(() -> test.assertTrue(storage.total() == 66_000 && test.getBlockEntity(tankAt, LiquidTankBlockEntity.class).amount() == 0,
+                        "The importer empties the tank into the storage (63 B of lava stay): " + storage.total()))
                 .thenSucceed();
     }
+
 
     /** A water bucket in the transporter's filter sends only water; Shift names the bucket item instead. */
     public static void filterWater(GameTestHelper test) {

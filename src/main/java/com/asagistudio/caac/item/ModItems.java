@@ -4,7 +4,6 @@ import com.asagistudio.caac.CaaC;
 import com.asagistudio.caac.item.tool.NetworkTester;
 import com.asagistudio.caac.item.tool.WiringWrench;
 import com.asagistudio.caac.item.liquid.LiquidSample;
-import com.asagistudio.caac.item.liquid.SimpleLiquidTank;
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponentType;
@@ -50,10 +49,12 @@ public final class ModItems {
             p -> new SimpleApplicationCard(p, Service.BALANCER), p -> p.stacksTo(1));
     public static final DeferredItem<SimpleApplicationCard> LIQUID_STORAGE_CARD = ITEMS.registerItem("simple_liquid_storage_card",
             p -> new SimpleApplicationCard(p, Service.LIQUID_STORAGE), p -> p.stacksTo(1));
-    /** The liquid a Simple Liquid Tank holds, or a filter's liquid sample names. */
+    /** The liquid a Simple Liquid Tank item keeps, or a filter's liquid sample names. */
     public static final Supplier<DataComponentType<SimpleFluidContent>> LIQUID = COMPONENTS.register("liquid",
             () -> DataComponentType.<SimpleFluidContent>builder().persistent(SimpleFluidContent.CODEC).networkSynchronized(SimpleFluidContent.STREAM_CODEC).build());
-    public static final DeferredItem<SimpleLiquidTank> LIQUID_TANK = ITEMS.registerItem("simple_liquid_tank", SimpleLiquidTank::new, p -> p.stacksTo(1));
+    /** The Simple Liquid Tank, for placing: its liquid stays in the item when it is broken. */
+    public static final DeferredItem<com.asagistudio.caac.block.tank.LiquidTankItem> LIQUID_TANK = ITEMS.registerItem("simple_liquid_tank",
+            p -> new com.asagistudio.caac.block.tank.LiquidTankItem(ModBlocks.LIQUID_TANK.get(), p), p -> p.useBlockDescriptionPrefix());
     /** Simple materials: the tools that make plates and wire, the plates and wire, the circuit board, the blank card. */
     public static final DeferredItem<com.asagistudio.caac.item.material.CraftingTool> FORGE_HAMMER = ITEMS.registerItem("forge_hammer",
             com.asagistudio.caac.item.material.CraftingTool::new, p -> p.durability(128).setNoCombineRepair());
@@ -133,6 +134,7 @@ public final class ModItems {
         output.accept(ModBlocks.EXPORTER.get());
         output.accept(ModBlocks.LIQUID_IMPORTER.get());
         output.accept(ModBlocks.LIQUID_EXPORTER.get());
+        output.accept(LIQUID_TANK.get());
         output.accept(ModBlocks.PRESS.get());
         output.accept(ModBlocks.CRUSHER.get());
         output.accept(ModBlocks.CRYSTALLIZER.get());
@@ -147,7 +149,6 @@ public final class ModItems {
         output.accept(CONSUMER_CARD.get());
         output.accept(BALANCER_CARD.get());
         output.accept(LIQUID_STORAGE_CARD.get());
-        output.accept(LIQUID_TANK.get());
         output.accept(WRENCH.get());
         output.accept(TESTER.get());
         output.accept(IRON_PLATE.get());
