@@ -19,6 +19,13 @@ public class LiquidTankRendererTest {
     }
 
     @Test
+    public void aColourWithoutAlphaIsOpaqueAndOneWithAlphaKeepsIt() {
+        assertEquals(0xFF3F76E4, LiquidTankRenderer.opaqueUnlessSet(0x3F76E4));
+        assertEquals(0x803F76E4, LiquidTankRenderer.opaqueUnlessSet(0x803F76E4));
+        assertEquals(-1, LiquidTankRenderer.opaqueUnlessSet(-1));
+    }
+
+    @Test
     public void aBrighterPlaceStaysBright() {
         assertEquals(packed(14, 15), LiquidTankRenderer.glowing(packed(14, 15), 10));
     }

@@ -62,12 +62,17 @@ public final class LiquidTankRenderer implements BlockEntityRenderer<LiquidTankB
         state.sprite = model.stillMaterial().sprite();
         var tint = model.fluidTintSource();
         var level = Minecraft.getInstance().level;
-        int color = tint == null ? -1 : level == null ? tint.colorAsStack(liquid.toStack(amount))
+        var stack = liquid.toStack(amount);
+        // A plain liquid takes its colour where the tank stands (water, by the biome); one whose components set its own
+        // colour (another mod's dyed liquid) keeps that.
+        int color = tint == null ? -1 : level == null || !stack.getComponentsPatch().isEmpty() ? tint.colorAsStack(stack)
                 : tint.colorInWorld(fluid.defaultFluidState(), tank.getBlockState(), level, tank.getBlockPos());
-        state.color = color | 0xFF000000;
+        state.color = opaqueUnlessSet(color);
         state.top = TankGauge.top(amount, LiquidTankBlockEntity.CAPACITY_MB);
-        state.light = glowing(state.lightCoords, fluid.getFluidType().getLightLevel());
+        state.light = glowing(state.lightCoords, fluid.getFluidType().getLightLevel(stack));
     }
+    /** A colour with no alpha is drawn opaque (the texture's own alpha still shows); one that sets its alpha keeps it. */
+    static int opaqueUnlessSet(int color) { return (color >>> 24) == 0 ? color | 0xFF000000 : color; }
     /** The packed light, with the block light raised to what the liquid gives off. */
     static int glowing(int packed, int emitted) {
         int block = (packed & 0xFFFF) >> 4;

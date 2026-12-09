@@ -126,6 +126,8 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_tank_buckets"), com.asagistudio.caac.block.tank.LiquidTankGameTest::buckets);
             registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_tank_creative_buckets"), com.asagistudio.caac.block.tank.LiquidTankGameTest::creativeBuckets);
             registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_tank_pipes"), com.asagistudio.caac.block.tank.LiquidTankGameTest::pipes);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_tank_off_hand_and_other_containers"), com.asagistudio.caac.block.tank.LiquidTankGameTest::offHandAndOtherContainers);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_tank_save_and_load"), com.asagistudio.caac.block.tank.LiquidTankGameTest::saveAndLoad);
             registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_tank_keeps_liquid"), com.asagistudio.caac.block.tank.LiquidTankGameTest::keepsLiquid);
             registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_tank_creative_keeps_liquid"), com.asagistudio.caac.block.tank.LiquidTankGameTest::creativeKeepsLiquid);
             registry.register(Identifier.fromNamespaceAndPath("caac", "liquid_tank_explosion_keeps_liquid"), com.asagistudio.caac.block.tank.LiquidTankGameTest::explosionKeepsLiquid);

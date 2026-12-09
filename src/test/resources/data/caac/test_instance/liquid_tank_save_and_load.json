@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:liquid_tank_save_and_load",
+  "max_ticks": 400,
+  "structure": "minecraft:empty"
+}

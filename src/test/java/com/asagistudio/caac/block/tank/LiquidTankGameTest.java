@@ -106,6 +106,75 @@ public final class LiquidTankGameTest {
         test.succeed();
     }
 
+    /**
+     * With an empty main hand and a bucket in the off hand, the off hand works the tank (the client tries the main hand,
+     * then the off hand). Another mod's container with some liquid only pours in, as much as fits; clicked on a full
+     * tank, it takes nothing out of it.
+     */
+    public static void offHandAndOtherContainers(GameTestHelper test) {
+        var tank = tank(test);
+        var player = player(test, GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.WATER_BUCKET));
+        var at = test.absolutePos(AT);
+        var hit = new BlockHitResult(at.getCenter().relative(Direction.SOUTH, 0.5), Direction.SOUTH, at, false);
+        var main = player.gameMode.useItemOn(player, test.getLevel(), ItemStack.EMPTY, InteractionHand.MAIN_HAND, hit);
+        test.assertFalse(main.consumesAction(), "The empty main hand lets the off hand go: " + main);
+        player.gameMode.useItemOn(player, test.getLevel(), player.getOffhandItem(), InteractionHand.OFF_HAND, hit);
+        test.assertTrue(tank.amount() == 1_000 && player.getOffhandItem().is(Items.BUCKET), "The off hand's bucket pours: " + tank.amount());
+        player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+
+        // A container holding 2 B of water, like another mod's tank.
+        var container = new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(1, 4_000);
+        container.set(0, WATER, 2_000);
+        tank.set(WATER, 63_500);
+        var moved = tank.bucket(container, player);
+        test.assertTrue(moved.getAmount() == 500 && tank.amount() == 64_000 && container.getAmountAsLong(0) == 1_500,
+                "Only what fits goes in: " + moved.getAmount());
+        moved = tank.bucket(container, player);
+        test.assertTrue(moved.isEmpty() && tank.amount() == 64_000 && container.getAmountAsLong(0) == 1_500,
+                "A full tank does not fill the container instead: " + container.getAmountAsLong(0));
+        // An empty container draws one bucket.
+        var empty = new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(1, 4_000);
+        moved = tank.bucket(empty, player);
+        test.assertTrue(moved.getAmount() == 1_000 && tank.amount() == 63_000, "An empty container draws one bucket: " + moved.getAmount());
+        test.succeed();
+    }
+
+    /** Saved and loaded in place, it keeps its liquid; a damaged save never gives it a missing slot or more than 64 B. */
+    public static void saveAndLoad(GameTestHelper test) {
+        var tank = tank(test);
+        var registries = test.getLevel().registryAccess();
+        tank.set(WATER, 21_500);
+        var tag = tank.saveWithFullMetadata(registries);
+        tank.set(WATER, 0);
+        tank.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registries, tag));
+        test.assertTrue(tank.liquid().equals(WATER) && tank.amount() == 21_500, "The water comes back: " + tank.amount());
+        // The client is sent the liquid too, to draw its height.
+        var update = tank.getUpdateTag(registries);
+        tank.set(WATER, 0);
+        tank.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registries, update));
+        test.assertTrue(tank.amount() == 21_500, "The update for the client holds the water: " + tank.amount());
+
+        // A save with more than fits: it holds 64 B.
+        var big = new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(1, 200_000);
+        big.set(0, WATER, 100_000);
+        var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, registries);
+        big.serialize(out.child("liquid"));
+        tank.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registries, out.buildResult()));
+        test.assertTrue(tank.amount() == 64_000, "More than fits is cut to 64 B: " + tank.amount());
+        // A save with no slot at all: empty, and still one slot to pour into.
+        var none = new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(0, 1_000);
+        out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, registries);
+        none.serialize(out.child("liquid"));
+        tank.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registries, out.buildResult()));
+        test.assertTrue(tank.amount() == 0 && tank.tank().size() == 1, "No slot saved: empty, one slot");
+        var player = player(test, GameType.SURVIVAL);
+        click(test, player, AT, Direction.SOUTH, new ItemStack(Items.WATER_BUCKET));
+        test.assertTrue(tank.amount() == 1_000, "It still takes a bucket");
+        test.succeed();
+    }
+
     /** Other mods' pipes fill and drain it on every face: one liquid, 64 B at most. */
     public static void pipes(GameTestHelper test) {
         var tank = tank(test);

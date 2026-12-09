@@ -32,7 +32,9 @@ public final class LiquidTankBlock extends BaseEntityBlock {
 
     @Override protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                                     InteractionHand hand, BlockHitResult hit) {
-        if (stack.isEmpty()) return InteractionResult.TRY_WITH_EMPTY_HAND;
+        // An empty main hand tells the amount, unless the off hand holds something: then the off hand has its turn.
+        if (stack.isEmpty()) return hand == InteractionHand.MAIN_HAND && !player.getOffhandItem().isEmpty()
+                ? InteractionResult.PASS : InteractionResult.TRY_WITH_EMPTY_HAND;
         if (!(level.getBlockEntity(pos) instanceof LiquidTankBlockEntity tank)) return InteractionResult.PASS;
         // Only a container of liquid (a bucket, another mod's tank) works the tank; anything else is used as usual.
         if (ItemAccess.forStack(stack.copy()).getCapability(Capabilities.Fluid.ITEM) == null) return InteractionResult.PASS;

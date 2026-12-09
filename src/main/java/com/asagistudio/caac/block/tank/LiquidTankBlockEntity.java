@@ -53,12 +53,17 @@ public final class LiquidTankBlockEntity extends BlockEntity {
     }
 
     /**
-     * One bucket, at most, between the tank and a container in hand (a bucket, another mod's tank): a container with
-     * liquid the tank takes pours it in; otherwise the tank fills the container. Answers what moved, or nothing.
+     * One bucket, at most, between the tank and a container in hand (a bucket, another mod's tank). What the container
+     * holds decides the way: a container with liquid only pours in (as much as fits, when the tank has less than a
+     * bucket of room), and an empty one only draws out. So a full tank never fills the container it was clicked with.
+     * Answers what moved, or nothing.
      */
     public FluidStack bucket(ResourceHandler<FluidResource> container, Player player) {
-        var poured = move(container, tank, player, false);
-        return poured.isEmpty() ? move(tank, container, player, true) : poured;
+        return holds(container) ? move(container, tank, player, false) : move(tank, container, player, true);
+    }
+    private static boolean holds(ResourceHandler<FluidResource> container) {
+        for (int i = 0; i < container.size(); i++) if (!container.getResource(i).isEmpty() && container.getAmountAsLong(i) > 0) return true;
+        return false;
     }
     private FluidStack move(ResourceHandler<FluidResource> from, ResourceHandler<FluidResource> to, Player player, boolean pickup) {
         try (var tx = Transaction.openRoot()) {
@@ -99,8 +104,12 @@ public final class LiquidTankBlockEntity extends BlockEntity {
     }
     @Override protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
-        tank.set(0, FluidResource.EMPTY, 0);
-        tank.deserialize(in.childOrEmpty("liquid"));
+        // Read into a scratch handler, so a damaged save (no slot, or more than fits) cannot change the tank's one slot of 64 B.
+        var saved = new FluidStacksResourceHandler(1, CAPACITY_MB);
+        saved.deserialize(in.childOrEmpty("liquid"));
+        var liquid = saved.size() > 0 ? saved.getResource(0) : FluidResource.EMPTY;
+        int amount = liquid.isEmpty() ? 0 : (int) Math.min(CAPACITY_MB, Math.max(0, saved.getAmountAsLong(0)));
+        tank.set(0, amount == 0 ? FluidResource.EMPTY : liquid, amount);
     }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) { return saveCustomOnly(registries); }
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }
