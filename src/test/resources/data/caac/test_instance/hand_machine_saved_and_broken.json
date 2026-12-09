@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:hand_machine_saved_and_broken",
+  "max_ticks": 300,
+  "structure": "minecraft:empty"
+}

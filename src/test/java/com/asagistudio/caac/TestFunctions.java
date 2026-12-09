@@ -47,6 +47,11 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "hand_machine_hoppers"), com.asagistudio.caac.block.machine.hand.HandMachineGameTest::hoppersFeedButDoNotTurn);
             registry.register(Identifier.fromNamespaceAndPath("caac", "hand_machine_screen"), com.asagistudio.caac.block.machine.hand.HandMachineGameTest::screenOnlyHoldsTheSlots);
             registry.register(Identifier.fromNamespaceAndPath("caac", "hand_machine_faces_player"), com.asagistudio.caac.block.machine.hand.HandMachineGameTest::facesThePlayer);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "hand_machine_shift_click_all"), com.asagistudio.caac.block.machine.hand.HandMachineGameTest::shiftClickingAllOutStartsAgain);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "hand_machine_material_waits"), com.asagistudio.caac.block.machine.hand.HandMachineGameTest::materialWaitsForTheTurn);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "hand_machine_parts_catch_cursor"), com.asagistudio.caac.block.machine.hand.HandMachineGameTest::movingPartsCatchTheCursor);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "hand_machine_saved_and_broken"), com.asagistudio.caac.block.machine.hand.HandMachineGameTest::savedHalfwayAndBroken);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "hand_machine_side_and_full_hoppers"), com.asagistudio.caac.block.machine.hand.HandMachineGameTest::sideHopperAndFullHopperBelow);
             registry.register(Identifier.fromNamespaceAndPath("caac", "recipes_hand_machines_use_tools_up"), com.asagistudio.caac.item.material.RecipeGameTest::handMachinesUseTheirToolsUp);
             registry.register(Identifier.fromNamespaceAndPath("caac", "creative_tab_holds_everything"), com.asagistudio.caac.item.material.RecipeGameTest::creativeTabHoldsEverything);
             registry.register(Identifier.fromNamespaceAndPath("caac", "machine_cut_cable_finishes_nothing"), com.asagistudio.caac.block.machine.MachineEdgeGameTest::cutCableFinishesNothing);

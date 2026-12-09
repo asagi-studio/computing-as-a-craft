@@ -37,14 +37,18 @@ public final class HandMachineBlock extends BaseEntityBlock {
     public static final MapCodec<HandMachineBlock> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             HandWork.CODEC.fieldOf("work").forGetter(HandMachineBlock::work), propertiesCodec()).apply(i, HandMachineBlock::new));
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
-    /** The parts that stand still, facing north; the moving parts are left out so they do not catch the cursor. */
+    /**
+     * Facing north: the parts that stand still, and the room the moving parts sweep as they turn (the crank, a press's
+     * screw and head, a wire drawer's drum and coil), so aiming at the crank's handle clicks the machine.
+     */
     private static final Map<HandWork, Map<Direction, VoxelShape>> SHAPES = Map.of(
             HandWork.CRUSHER, Shapes.rotateHorizontal(Shapes.or(Block.box(0, 0, 0, 16, 4, 16), Block.box(1, 4, 1, 15, 8, 15),
-                    Block.box(2, 8, 2, 14, 12, 14), Block.box(7, 12, 7, 9, 14, 9))),
+                    Block.box(2, 8, 2, 14, 12, 14), Block.box(1, 12, 1, 15, 16, 15))),
             HandWork.PRESS, Shapes.rotateHorizontal(Shapes.or(Block.box(0, 0, 0, 16, 4, 16), Block.box(2, 4, 2, 14, 6, 14),
-                    Block.box(1, 4, 6, 3, 12, 10), Block.box(13, 4, 6, 15, 12, 10), Block.box(1, 12, 6, 15, 14, 10))),
+                    Block.box(1, 4, 6, 3, 12, 10), Block.box(13, 4, 6, 15, 12, 10), Block.box(1, 12, 6, 15, 14, 10),
+                    Block.box(5, 6.5, 5, 11, 10.5, 11), Block.box(7, 10.5, 7, 9, 14, 9), Block.box(2, 14, 2, 14, 16, 14))),
             HandWork.WIRE_DRAWER, Shapes.rotateHorizontal(Shapes.or(Block.box(0, 0, 0, 16, 4, 16), Block.box(1, 4, 5, 6, 10, 11),
-                    Block.box(9, 4, 2, 14, 9, 14))));
+                    Block.box(9, 4, 2, 14, 10, 14), Block.box(8, 4, 0, 15, 11, 12))));
 
     private final HandWork work;
 
@@ -66,12 +70,16 @@ public final class HandMachineBlock extends BaseEntityBlock {
     @Override protected BlockState rotate(BlockState state, Rotation rotation) { return state.setValue(FACING, rotation.rotate(state.getValue(FACING))); }
     @Override protected BlockState mirror(BlockState state, Mirror mirror) { return state.rotate(mirror.getRotation(state.getValue(FACING))); }
 
-    /** A material it takes in hand goes into the material slot; anything else turns the crank as an empty hand does. */
+    /**
+     * A material it takes in hand goes into the material slot. When none of it goes in (the slot is full, or holds another
+     * material), the click turns the crank; anything else turns it as an empty hand does.
+     */
     @Override protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                                     InteractionHand hand, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof HandMachineBlockEntity machine)) return InteractionResult.PASS;
         if (work.made(stack).isEmpty()) return InteractionResult.TRY_WITH_EMPTY_HAND;
-        if (!level.isClientSide() && !machine.insert(stack)) machine.turn(player);
+        // While a turn is going, a click is not taken: no material goes in either.
+        if (!level.isClientSide() && !machine.busy() && !machine.insert(stack)) machine.turn(player);
         return InteractionResult.SUCCESS;
     }
     /** A turn of the crank, or with sneaking the screen. */

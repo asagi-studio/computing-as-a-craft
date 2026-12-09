@@ -42,7 +42,7 @@ public final class HandCrank {
 
     /** One turn by a player at {@code now}, with a material to work and room for the result or not. */
     public Turn turn(boolean material, boolean fits, long now) {
-        if (now < turnedAt + COOLDOWN) return Turn.BUSY;
+        if (busy(now)) return Turn.BUSY;
         if (!material) return Turn.NOTHING;
         if (!fits) return Turn.FULL;
         turnedAt = now;
@@ -51,6 +51,8 @@ public final class HandCrank {
         if (finished) turns = 0;
         return finished ? Turn.FINISHED : Turn.TURNED;
     }
+    /** Whether the last turn is still going at {@code now}: a click now is not taken. */
+    public boolean busy(long now) { return now < turnedAt + COOLDOWN; }
     /** The turns so far on the material in it, 0 to {@link #needed()} - 1. */
     public int turns() { return turns; }
     /** A new material (or none) starts from nothing. */

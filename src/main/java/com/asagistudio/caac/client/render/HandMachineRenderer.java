@@ -48,7 +48,7 @@ public final class HandMachineRenderer implements BlockEntityRenderer<HandMachin
     private static final List<StandaloneModelKey<BlockStateModelPart>> COILS = List.of(key("hand_wire_drawer_coil_1"),
             key("hand_wire_drawer_coil_2"), key("hand_wire_drawer_coil_3"));
     /** How far a press's head travels, and where a wire drawer's drum turns (in sixteenths of a block). */
-    static final float HEAD_TRAVEL = 2.5F, DRUM_X = 11.5F, DRUM_Y = 6.5F;
+    static final float HEAD_TRAVEL = 2.5F, DRUM_X = 11.5F, DRUM_Y = 7.5F;
 
     private static StandaloneModelKey<BlockStateModelPart> key(String name) { return new StandaloneModelKey<>(() -> CaaC.MOD_ID + ":" + name); }
     private static Identifier model(StandaloneModelKey<?> key) { return Identifier.parse(key.getName().replace(":", ":block/")); }
@@ -68,7 +68,8 @@ public final class HandMachineRenderer implements BlockEntityRenderer<HandMachin
         HandWork work = HandWork.CRUSHER;
         Direction facing = Direction.NORTH;
         float angle, depth;
-        final ItemStackRenderState material = new ItemStackRenderState(), result = new ItemStackRenderState();
+        /** What lies on a press's bed or a wire drawer's die. */
+        final ItemStackRenderState lying = new ItemStackRenderState();
         int coil;
         boolean strand;
     }
@@ -92,11 +93,30 @@ public final class HandMachineRenderer implements BlockEntityRenderer<HandMachin
         state.depth = crank.depth(time);
         int seed = (int) machine.getBlockPos().asLong();
         ItemStack material = machine.getItem(HandMachineBlockEntity.MATERIAL), result = machine.getItem(HandMachineBlockEntity.RESULT);
-        items.updateForTopItem(state.material, material, ItemDisplayContext.FIXED, level, null, seed);
-        items.updateForTopItem(state.result, result, ItemDisplayContext.FIXED, level, null, seed + 1);
+        var shown = switch (lying(machine.work(), !material.isEmpty(), !machine.worked().isEmpty(), crank.finished(), crank.progress(time))) {
+            case MATERIAL -> material;
+            case WORKED -> machine.worked();
+            case RESULT -> result;
+            case NOTHING -> ItemStack.EMPTY;
+        };
+        items.updateForTopItem(state.lying, shown, ItemDisplayContext.FIXED, level, null, seed);
         state.coil = coil(result.getCount());
-        state.strand = !material.isEmpty() && (crank.turns() > 0 || crank.progress(time) < 1);
+        // The server works the last one as the turn begins; the client draws it being worked until the turn is done.
+        state.strand = !material.isEmpty() && crank.turns() > 0 || crank.progress(time) < 1 && !machine.worked().isEmpty();
     }
+    /**
+     * What lies on a press's bed or a wire drawer's die. The turn that finishes has already taken the material and
+     * made the result, so while it goes, the material it worked ({@code worked}) is drawn: on a press until its head
+     * reaches the bottom, on a wire drawer until the turn ends. A press shows what it made once nothing is left to press.
+     */
+    static Lying lying(HandWork work, boolean material, boolean worked, boolean finished, float progress) {
+        boolean working = finished && worked && progress < (work == HandWork.PRESS ? 0.5F : 1F);
+        if (work == HandWork.PRESS && working) return Lying.WORKED;
+        if (material) return Lying.MATERIAL;
+        if (working) return Lying.WORKED;
+        return work == HandWork.PRESS ? Lying.RESULT : Lying.NOTHING;
+    }
+    enum Lying { MATERIAL, WORKED, RESULT, NOTHING }
     /** The coil on a wire drawer's drum: none, then thicker at 1, 17 and 49 wires. */
     static int coil(int wires) { return wires <= 0 ? 0 : wires <= 16 ? 1 : wires <= 48 ? 2 : 3; }
 
@@ -112,7 +132,7 @@ public final class HandMachineRenderer implements BlockEntityRenderer<HandMachin
             case PRESS -> {
                 turned(pose, collector, state, models.getStandaloneModel(PRESS_CRANK), 0);
                 turned(pose, collector, state, models.getStandaloneModel(PRESS_HEAD), -state.depth * HEAD_TRAVEL / 16);
-                lying(pose, collector, state, state.material.isEmpty() ? state.result : state.material, 0.5F, 6.05F / 16, 0.5F, 0.4F);
+                lying(pose, collector, state, state.lying, 0.5F, 6.05F / 16, 0.5F, 0.4F);
             }
             case WIRE_DRAWER -> {
                 pose.pushPose();
@@ -123,7 +143,7 @@ public final class HandMachineRenderer implements BlockEntityRenderer<HandMachin
                 if (state.coil > 0) part(pose, collector, state, models.getStandaloneModel(COILS.get(state.coil - 1)));
                 pose.popPose();
                 if (state.strand) part(pose, collector, state, models.getStandaloneModel(STRAND));
-                lying(pose, collector, state, state.material, 3.5F / 16, 10.05F / 16, 0.5F, 0.3F);
+                lying(pose, collector, state, state.lying, 3.5F / 16, 10.05F / 16, 0.5F, 0.3F);
             }
         }
         pose.popPose();

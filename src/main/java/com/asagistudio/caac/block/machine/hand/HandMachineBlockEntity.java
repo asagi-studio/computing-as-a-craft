@@ -45,6 +45,8 @@ public final class HandMachineBlockEntity extends BlockEntity implements Worldly
     private final NonNullList<ItemStack> items = NonNullList.withSize(2, ItemStack.EMPTY);
     private final HandWork work;
     private final HandCrank crank;
+    /** One of the material the turns so far are for; kept after the last one is worked, so the client draws it being worked. */
+    private ItemStack worked = ItemStack.EMPTY;
 
     public HandMachineBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlocks.HAND_MACHINE_ENTITY.get(), pos, state);
@@ -54,6 +56,10 @@ public final class HandMachineBlockEntity extends BlockEntity implements Worldly
 
     public HandWork work() { return work; }
     public HandCrank crank() { return crank; }
+    /** The material the turns are for (one of it), or empty. */
+    public ItemStack worked() { return worked; }
+    /** Whether the last turn is still going: a click now, with or without a material in hand, is not taken. */
+    public boolean busy() { return level != null && crank.busy(level.getGameTime()); }
 
     /** Whether {@code made} goes whole into a result slot holding {@code result}. */
     public static boolean fits(ItemStack result, ItemStack made) {
@@ -74,8 +80,10 @@ public final class HandMachineBlockEntity extends BlockEntity implements Worldly
      * click while the last turn is still going is not taken, and says nothing.
      */
     public HandCrank.Turn turn(Player player) {
-        var made = work.made(items.get(MATERIAL));
         long now = level == null ? 0 : level.getGameTime();
+        if (crank.busy(now)) return HandCrank.Turn.BUSY;
+        noteMaterial();
+        var made = work.made(items.get(MATERIAL));
         var turn = crank.turn(!made.isEmpty(), fits(items.get(RESULT), made), now);
         switch (turn) {
             case BUSY -> {}
@@ -144,30 +152,38 @@ public final class HandMachineBlockEntity extends BlockEntity implements Worldly
         var taken = ContainerHelper.removeItem(items, slot, count);
         if (taken.isEmpty()) return taken;
         // Taking some of the same material keeps the turns; taking it all starts again.
-        if (items.get(slot).isEmpty()) materialChanged(slot);
+        if (slot == MATERIAL) noteMaterial();
         changed();
         return taken;
     }
     @Override public ItemStack removeItemNoUpdate(int slot) {
         var taken = ContainerHelper.takeItem(items, slot);
-        if (!taken.isEmpty()) materialChanged(slot);
+        if (slot == MATERIAL) noteMaterial();
         return taken;
     }
     @Override public void setItem(int slot, ItemStack stack) {
-        var before = items.get(slot);
-        boolean same = ItemStack.isSameItemSameComponents(before, stack);
         items.set(slot, stack);
         stack.limitSize(getMaxStackSize(stack));
-        if (!same) materialChanged(slot);
+        if (slot == MATERIAL) noteMaterial();
         changed();
     }
-    /** Another material, or none, starts the turns again: the turns were for the material that was there. */
-    private void materialChanged(int slot) {
-        if (slot == MATERIAL) crank.reset();
+    /**
+     * Another material, or none, starts the turns again: the turns were for the material that was there. Taking some of
+     * the same keeps them. The slot is looked at as it is now, not as it was: a shift-click empties the stack in the
+     * slot before it sets the slot empty.
+     */
+    private void noteMaterial() {
+        var now = items.get(MATERIAL);
+        if (now.isEmpty()) {
+            if (!worked.isEmpty()) { crank.reset(); worked = ItemStack.EMPTY; }
+        } else if (!ItemStack.isSameItemSameComponents(now, worked)) {
+            crank.reset();
+            worked = now.copyWithCount(1);
+        }
     }
     @Override public boolean canPlaceItem(int slot, ItemStack stack) { return slot == MATERIAL && !work.made(stack).isEmpty(); }
     @Override public boolean stillValid(Player player) { return Container.stillValidBlockEntity(this, player); }
-    @Override public void clearContent() { items.clear(); crank.reset(); }
+    @Override public void clearContent() { items.clear(); crank.reset(); worked = ItemStack.EMPTY; }
     /** Materials go in from above and the sides; the result comes out below. */
     @Override public int[] getSlotsForFace(Direction side) { return side == Direction.DOWN ? OUT : IN; }
     @Override public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction side) { return side != Direction.DOWN && canPlaceItem(slot, stack); }
@@ -184,12 +200,14 @@ public final class HandMachineBlockEntity extends BlockEntity implements Worldly
         out.putInt("quarters", crank.quarters());
         out.putLong("turned_at", crank.turnedAt());
         out.putBoolean("finished", crank.finished());
+        if (!worked.isEmpty()) out.store("worked", ItemStack.CODEC, worked);
     }
     @Override protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
         items.clear();
         ContainerHelper.loadAllItems(in.childOrEmpty("items"), items);
         crank.load(in.getIntOr("turns", 0), in.getIntOr("quarters", 0), in.getLongOr("turned_at", Long.MIN_VALUE / 2), in.getBooleanOr("finished", false));
+        worked = in.read("worked", ItemStack.CODEC).orElse(items.get(MATERIAL).isEmpty() ? ItemStack.EMPTY : items.get(MATERIAL).copyWithCount(1));
     }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) { return saveCustomOnly(registries); }
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }

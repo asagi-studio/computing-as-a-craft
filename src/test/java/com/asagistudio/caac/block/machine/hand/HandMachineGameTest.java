@@ -234,4 +234,120 @@ public final class HandMachineGameTest {
         test.assertTrue(state != null && state.getValue(HandMachineBlock.FACING) == Direction.NORTH, "Looking south, the front faces north: " + state);
         test.succeed();
     }
+
+    /** Shift-clicking all of the material out of the screen starts the turns again, as taking it out by hand does. */
+    public static void shiftClickingAllOutStartsAgain(GameTestHelper test) {
+        var crusher = place(test, ModBlocks.HAND_CRUSHER.get(), AT);
+        var player = player(test, AT);
+        crusher.setItem(HandMachineBlockEntity.MATERIAL, new ItemStack(Items.RAW_IRON, 5));
+        clicks(test.startSequence(), test, player, 5, done -> {}).thenExecute(() -> {
+            test.assertTrue(crusher.crank().turns() == 5, "Turned 5");
+            var menu = new HandMachineMenu(1, player.getInventory(), crusher);
+            menu.quickMoveStack(player, 0);
+            test.assertTrue(crusher.getItem(HandMachineBlockEntity.MATERIAL).isEmpty(), "All the raw iron is out");
+            test.assertTrue(crusher.crank().turns() == 0, "The turns start again: " + crusher.crank().turns());
+            crusher.setItem(HandMachineBlockEntity.MATERIAL, new ItemStack(Items.RAW_COPPER));
+            test.assertTrue(crusher.crank().turns() == 0, "Raw copper starts from nothing");
+        }).thenSucceed();
+    }
+
+    /** While a turn goes, a click with a material in hand puts nothing in either; held down, the button turns it every 12 ticks. */
+    public static void materialWaitsForTheTurn(GameTestHelper test) {
+        var press = place(test, ModBlocks.HAND_PRESS.get(), AT);
+        var player = player(test, AT);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_INGOT, 64));
+        press.setItem(HandMachineBlockEntity.MATERIAL, new ItemStack(Items.IRON_INGOT, 64));
+        // The slot is full: the click turns it. Clicks every 4 ticks, as a held button gives, turn it at 0 and 12.
+        var sequence = test.startSequence();
+        int[] turnsAt = {1, 1, 1, 2, 2, 2, 3};
+        for (int i = 0; i < turnsAt.length; i++) {
+            int expected = turnsAt[i];
+            sequence = sequence.thenExecuteAfter(i == 0 ? 1 : 4, () -> {
+                click(test, player, AT);
+                test.assertTrue(press.crank().turns() == expected, "Held down: " + expected + " turns, not " + press.crank().turns());
+            });
+        }
+        sequence.thenExecuteAfter(HandCrank.COOLDOWN, () -> {
+            press.setItem(HandMachineBlockEntity.MATERIAL, new ItemStack(Items.IRON_INGOT, 1));
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_INGOT, 3));
+            click(test, player, AT);
+            test.assertTrue(press.getItem(HandMachineBlockEntity.MATERIAL).getCount() == 4 && player.getItemInHand(InteractionHand.MAIN_HAND).isEmpty(),
+                    "Room in the slot: the ingots go in, and it does not turn");
+            test.assertTrue(press.turn(player) == HandCrank.Turn.FINISHED, "The fourth turn presses a plate");
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_INGOT, 3));
+            click(test, player, AT);
+            test.assertTrue(press.getItem(HandMachineBlockEntity.MATERIAL).getCount() == 3 && player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 3,
+                    "While it turns, the ingots stay in hand: " + press.getItem(0) + ", " + player.getItemInHand(InteractionHand.MAIN_HAND));
+            test.assertTrue(press.crank().turns() == 0, "and it does not turn");
+        }).thenSucceed();
+    }
+
+    /** The crank's handle, a press's head and a wire drawer's drum catch the cursor: aiming at them clicks the machine. */
+    public static void movingPartsCatchTheCursor(GameTestHelper test) {
+        record Aim(Block block, double x, double y, double z, String what) {}
+        for (var aim : java.util.List.of(new Aim(ModBlocks.HAND_CRUSHER.get(), 14, 15, 8, "the crusher's handle"),
+                new Aim(ModBlocks.HAND_PRESS.get(), 13.5, 15.8, 8, "the press's handle"), new Aim(ModBlocks.HAND_PRESS.get(), 8, 8, 8, "the press's head"),
+                new Aim(ModBlocks.HAND_WIRE_DRAWER.get(), 11.5, 10, 0.2, "the wire drawer's handle"),
+                new Aim(ModBlocks.HAND_WIRE_DRAWER.get(), 11.5, 9.5, 8, "the wire drawer's coil"))) {
+            var state = aim.block().defaultBlockState().setValue(HandMachineBlock.FACING, Direction.NORTH);
+            var shape = state.getShape(test.getLevel(), test.absolutePos(AT));
+            boolean inside = shape.toAabbs().stream().anyMatch(box -> box.contains(aim.x() / 16, aim.y() / 16, aim.z() / 16));
+            test.assertTrue(inside, aim.what() + " is part of the block's shape");
+        }
+        test.succeed();
+    }
+
+    /** Saved halfway, it comes back with its slots and its turns, and finishes in the turns left; broken, it drops both slots once. */
+    public static void savedHalfwayAndBroken(GameTestHelper test) {
+        var crusher = place(test, ModBlocks.HAND_CRUSHER.get(), AT);
+        var player = player(test, AT);
+        crusher.setItem(HandMachineBlockEntity.RESULT, new ItemStack(ModItems.IRON_DUST.get(), 2));
+        crusher.setItem(HandMachineBlockEntity.MATERIAL, new ItemStack(Items.RAW_IRON, 3));
+        var registries = test.getLevel().registryAccess();
+        var sequence = clicks(test.startSequence(), test, player, 5, done -> {}).thenExecuteAfter(HandCrank.COOLDOWN, () -> {
+            var tag = crusher.saveWithFullMetadata(registries);
+            crusher.setItem(HandMachineBlockEntity.MATERIAL, ItemStack.EMPTY);
+            crusher.setItem(HandMachineBlockEntity.RESULT, ItemStack.EMPTY);
+            crusher.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registries, tag));
+            test.assertTrue(crusher.crank().turns() == 5, "The turns come back: " + crusher.crank().turns());
+            test.assertTrue(crusher.getItem(HandMachineBlockEntity.MATERIAL).getCount() == 3 && crusher.getItem(HandMachineBlockEntity.RESULT).getCount() == 2,
+                    "Both slots come back");
+        });
+        clicks(sequence, test, player, 3, done -> {}).thenExecute(() -> {
+            test.assertTrue(crusher.getItem(HandMachineBlockEntity.RESULT).getCount() == 4, "Three turns more make two dusts: " + crusher.getItem(1));
+            test.assertTrue(crusher.getItem(HandMachineBlockEntity.MATERIAL).getCount() == 2, "and use one raw iron");
+            test.destroyBlock(AT);
+        }).thenExecuteAfter(1, () -> {
+            int raw = 0, dust = 0;
+            for (var item : test.getEntities(net.minecraft.world.entity.EntityType.ITEM, AT, 2)) {
+                if (item.getItem().is(Items.RAW_IRON)) raw += item.getItem().getCount();
+                if (item.getItem().is(ModItems.IRON_DUST.get())) dust += item.getItem().getCount();
+            }
+            test.assertTrue(raw == 2 && dust == 4, "Broken, it drops 2 raw iron and 4 dusts once: " + raw + ", " + dust);
+        }).thenSucceed();
+    }
+
+    /** A hopper at the side puts plates in; a full hopper below leaves the wire in the machine until it has room. */
+    public static void sideHopperAndFullHopperBelow(GameTestHelper test) {
+        var drawer = place(test, ModBlocks.HAND_WIRE_DRAWER.get(), AT);
+        test.setBlock(AT.east(), Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.WEST));
+        test.setBlock(AT.below(), Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.DOWN));
+        var side = (HopperBlockEntity) test.getBlockEntity(AT.east(), HopperBlockEntity.class);
+        var below = (HopperBlockEntity) test.getBlockEntity(AT.below(), HopperBlockEntity.class);
+        side.setItem(0, new ItemStack(ModItems.COPPER_PLATE.get()));
+        for (int i = 0; i < below.getContainerSize(); i++) below.setItem(i, new ItemStack(Items.DIRT, 64));
+        var player = player(test, AT);
+        var sequence = test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(drawer.getItem(HandMachineBlockEntity.MATERIAL).getCount() == 1, "The side hopper puts the plate in"));
+        for (int i = 0; i < HandWork.WIRE_DRAWER.turns(); i++) sequence = sequence.thenExecuteAfter(HandCrank.COOLDOWN, () -> drawer.turn(player));
+        sequence.thenIdle(20)
+                .thenExecute(() -> {
+                    test.assertTrue(drawer.getItem(HandMachineBlockEntity.RESULT).getCount() == 3, "The full hopper takes nothing: the wire stays");
+                    below.setItem(0, ItemStack.EMPTY);
+                })
+                .thenWaitUntil(() -> test.assertTrue(below.getItem(0).is(ModItems.COPPER_WIRE.get()) && below.getItem(0).getCount() == 3,
+                        "With room, the three wires move down"))
+                .thenExecute(() -> test.assertTrue(drawer.getItem(HandMachineBlockEntity.RESULT).isEmpty(), "and none is left or made twice"))
+                .thenSucceed();
+    }
 }

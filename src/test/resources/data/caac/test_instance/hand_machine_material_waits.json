@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:hand_machine_material_waits",
+  "max_ticks": 200,
+  "structure": "minecraft:empty"
+}

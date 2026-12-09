@@ -169,6 +169,25 @@ public class BlockArtAssetsTest {
         }
         for (int stage = 1; stage <= 3; stage++) assertTrue(Files.exists(ASSETS.resolve("models/block/hand_wire_drawer_coil_" + stage + ".json")));
     }
+    /**
+     * A wire drawer's drum, its coil and its crank turn about the drum's axis (x 11.5, y 7.5): every corner stays above
+     * the cobblestone base (y 4) all the way round, so a thick coil does not cut into it.
+     */
+    @Test
+    public void theTurningDrumClearsTheBase() {
+        for (var part : List.of("hand_wire_drawer_drum", "hand_wire_drawer_coil_1", "hand_wire_drawer_coil_2", "hand_wire_drawer_coil_3"))
+            for (var element : read(ASSETS.resolve("models/block/" + part + ".json")).getAsJsonArray("elements")) {
+                var from = element.getAsJsonObject().getAsJsonArray("from");
+                var to = element.getAsJsonObject().getAsJsonArray("to");
+                double far = 0;
+                for (double x : new double[] {from.get(0).getAsDouble(), to.get(0).getAsDouble()})
+                    for (double y : new double[] {from.get(1).getAsDouble(), to.get(1).getAsDouble()})
+                        far = Math.max(far, Math.hypot(x - 11.5, y - 7.5));
+                // The crank's handle sits outside the base (z below 1), the rest above it.
+                boolean overBase = to.get(2).getAsDouble() > 1;
+                assertTrue(part + " " + element + " reaches " + far, !overBase || 7.5 - far >= 4);
+            }
+    }
     /** The textures a model's faces use whose name holds {@code word}. */
     private static List<String> textures(JsonObject model, String word) {
         var found = new ArrayList<String>();

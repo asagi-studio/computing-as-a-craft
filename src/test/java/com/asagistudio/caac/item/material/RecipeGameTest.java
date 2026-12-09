@@ -123,6 +123,12 @@ public final class RecipeGameTest {
         }
         test.assertTrue(checked >= 50, "CaaC's items are all checked: " + checked);
         test.assertTrue(tab.contains(new ItemStack(com.asagistudio.caac.block.ModBlocks.HAND_PRESS.get())), "the Hand Press is there");
+        test.assertFalse(tab.contains(new ItemStack(ModItems.LIQUID_SAMPLE.get())), "the filter's liquid sample is not");
+        // The devices first, the Forge Hammer and the Wire Cutter last.
+        var shown = new ArrayList<>(tab.getDisplayItems());
+        test.assertTrue(shown.getFirst().is(com.asagistudio.caac.block.ModBlocks.PC.get().asItem()), "the PC comes first: " + shown.getFirst());
+        test.assertTrue(shown.get(shown.size() - 2).is(ModItems.FORGE_HAMMER.get()) && shown.getLast().is(ModItems.WIRE_CUTTER.get()),
+                "the Forge Hammer and the Wire Cutter come last");
         test.succeed();
     }
 }
