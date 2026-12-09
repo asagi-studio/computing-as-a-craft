@@ -24,15 +24,22 @@ public class TankGaugeTest {
     }
 
     @Test
-    public void halfFullIsHalfwayUpTheWindow() {
-        assertEquals((TankGauge.WINDOW_BOTTOM + TankGauge.WINDOW_TOP) / 2, TankGauge.top(FULL / 2, FULL), EPS);
+    public void halfFullIsHalfwayUpTheWindowAboveTheFirstSixteenth() {
+        float lowest = TankGauge.WINDOW_BOTTOM + TankGauge.THINNEST;
+        assertEquals((lowest + TankGauge.WINDOW_TOP) / 2, TankGauge.top(FULL / 2, FULL), EPS);
+    }
+
+    @Test
+    public void everyBucketRaisesTheLevel() {
+        for (int buckets = 1; buckets < 64; buckets++)
+            assertTrue(buckets + " buckets", TankGauge.top(buckets * 1_000, FULL) < TankGauge.top((buckets + 1) * 1_000, FULL));
     }
 
     @Test
     public void oneBucketShowsInTheWindow() {
         // 1,000 mB of 64,000 would hide behind the frame: it shows a sixteenth above the window's bottom edge.
-        assertEquals(TankGauge.WINDOW_BOTTOM + TankGauge.THINNEST, TankGauge.top(1_000, FULL), EPS);
-        assertEquals(TankGauge.WINDOW_BOTTOM + TankGauge.THINNEST, TankGauge.top(1, FULL), EPS);
+        assertTrue(TankGauge.top(1_000, FULL) > TankGauge.WINDOW_BOTTOM + TankGauge.THINNEST);
+        assertEquals(TankGauge.WINDOW_BOTTOM + TankGauge.THINNEST, TankGauge.top(1, FULL), 1e-4F);
         assertTrue("nearly full stays inside the window", TankGauge.top(FULL - 1, FULL) <= TankGauge.WINDOW_TOP + EPS);
     }
 

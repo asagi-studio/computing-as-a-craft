@@ -63,10 +63,11 @@ public final class LiquidTankRenderer implements BlockEntityRenderer<LiquidTankB
         var tint = model.fluidTintSource();
         var level = Minecraft.getInstance().level;
         var stack = liquid.toStack(amount);
-        // A plain liquid takes its colour where the tank stands (water, by the biome); one whose components set its own
-        // colour (another mod's dyed liquid) keeps that.
-        int color = tint == null ? -1 : level == null || !stack.getComponentsPatch().isEmpty() ? tint.colorAsStack(stack)
-                : tint.colorInWorld(fluid.defaultFluidState(), tank.getBlockState(), level, tank.getBlockPos());
+        // Plain water takes the biome's colour where the tank stands, as the water block there would; every other liquid
+        // (another mod's, or one whose components set its colour) its own colour as a stack, which reads no block.
+        boolean water = fluid.isSame(net.minecraft.world.level.material.Fluids.WATER) && stack.getComponentsPatch().isEmpty();
+        int color = tint == null ? -1 : level == null || !water ? tint.colorAsStack(stack)
+                : tint.colorInWorld(fluid.defaultFluidState(), fluid.defaultFluidState().createLegacyBlock(), level, tank.getBlockPos());
         state.color = opaqueUnlessSet(color);
         state.top = TankGauge.top(amount, LiquidTankBlockEntity.CAPACITY_MB);
         state.light = glowing(state.lightCoords, fluid.getFluidType().getLightLevel(stack));

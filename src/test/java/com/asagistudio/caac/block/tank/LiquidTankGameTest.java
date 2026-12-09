@@ -71,6 +71,11 @@ public final class LiquidTankGameTest {
         test.assertTrue(held.is(Items.BUCKET) && held.getCount() == 2 && player.getInventory().contains(new ItemStack(Items.WATER_BUCKET))
                 && tank.amount() == 1_000, "One of three buckets fills: " + held + ", " + tank.amount());
 
+        // A bucket moves a whole bucket or nothing: with half a bucket of room, the water stays in the bucket.
+        tank.set(WATER, 63_500);
+        held = click(test, player, AT, Direction.SOUTH, new ItemStack(Items.WATER_BUCKET));
+        test.assertTrue(held.is(Items.WATER_BUCKET) && tank.amount() == 63_500, "Half a bucket of room takes no bucket: " + tank.amount());
+
         // A full tank takes no more.
         tank.set(WATER, LiquidTankBlockEntity.CAPACITY_MB);
         held = click(test, player, AT, Direction.SOUTH, new ItemStack(Items.WATER_BUCKET));

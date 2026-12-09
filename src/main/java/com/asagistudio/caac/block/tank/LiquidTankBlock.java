@@ -37,7 +37,7 @@ public final class LiquidTankBlock extends BaseEntityBlock {
                 ? InteractionResult.PASS : InteractionResult.TRY_WITH_EMPTY_HAND;
         if (!(level.getBlockEntity(pos) instanceof LiquidTankBlockEntity tank)) return InteractionResult.PASS;
         // Only a container of liquid (a bucket, another mod's tank) works the tank; anything else is used as usual.
-        if (ItemAccess.forStack(stack.copy()).getCapability(Capabilities.Fluid.ITEM) == null) return InteractionResult.PASS;
+        if (ItemAccess.forStack(stack.copyWithCount(1)).getCapability(Capabilities.Fluid.ITEM) == null) return InteractionResult.PASS;
         if (level.isClientSide()) return InteractionResult.SUCCESS;
         // One at a time from a stack of buckets: the filled one goes to the inventory, the rest stay in hand.
         var container = ItemAccess.forPlayerInteraction(player, hand).oneByOne().getCapability(Capabilities.Fluid.ITEM);

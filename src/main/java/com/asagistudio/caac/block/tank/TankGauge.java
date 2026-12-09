@@ -19,7 +19,7 @@ public final class TankGauge {
         if (amount <= 0 || capacity <= 0) return FLOOR;
         if (amount >= capacity) return CEILING;
         float fill = (float) amount / capacity;
-        return WINDOW_BOTTOM + Math.max(THINNEST, fill * (WINDOW_TOP - WINDOW_BOTTOM));
+        return WINDOW_BOTTOM + THINNEST + fill * (WINDOW_TOP - WINDOW_BOTTOM - THINNEST);
     }
 
     /** The item's bar, {@code width} pixels at full: at least one pixel while it holds any liquid. */
