@@ -50,6 +50,8 @@ public final class HandMachineBlockEntity extends BlockEntity implements Worldly
     /** On the client: the server's time of the last turn it was told of. */
     private long heardTurnedAt = Long.MIN_VALUE / 2;
     private boolean heard;
+    /** On the client: when, by its own steady clock ({@link #clientTicks()}), the last turn began. */
+    private double clientStart = Double.NEGATIVE_INFINITY;
 
     public HandMachineBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlocks.HAND_MACHINE_ENTITY.get(), pos, state);
@@ -61,6 +63,14 @@ public final class HandMachineBlockEntity extends BlockEntity implements Worldly
     public HandCrank crank() { return crank; }
     /** The material the turns are for (one of it), or empty. */
     public ItemStack worked() { return worked; }
+    /** A clock that only goes forward, in ticks: the client's world time is set back and forth by the server's. */
+    private static double clientTicks() { return net.minecraft.util.Util.getMillis() / 50.0; }
+    /**
+     * The time the client draws the crank at, on the crank's own clock: the server's time of the last turn, plus how
+     * long ago the client heard of it by its steady clock. A server that lags, or sets the client's world time back,
+     * does not stop the crank or turn it back.
+     */
+    public double drawTime() { return crank.turnedAt() + Math.max(0, clientTicks() - clientStart); }
     /** Whether the last turn is still going: a click now, with or without a material in hand, is not taken. */
     public boolean busy() { return level != null && crank.busy(level.getGameTime()); }
 
@@ -223,11 +233,15 @@ public final class HandMachineBlockEntity extends BlockEntity implements Worldly
         // The client times a new turn it is told of by its own clock, from when it hears of it: the server's clock
         // runs apart from it when the server lags, and the crank would jump. What it hears first (the chunk as it
         // comes) keeps the server's time, so a turn already done is not played again.
-        long started = turnedAt;
-        if (level != null && level.isClientSide() && heard) started = turnedAt == heardTurnedAt ? crank.turnedAt() : level.getGameTime();
+        if (level != null && level.isClientSide() && heard) {
+            if (turnedAt != heardTurnedAt) clientStart = clientTicks();
+        } else if (!heard) {
+            // The chunk as it comes: the turn in it is as far along as the server's clock says, or long done.
+            clientStart = level != null ? clientTicks() - (level.getGameTime() - turnedAt) : Double.NEGATIVE_INFINITY;
+        }
         heardTurnedAt = turnedAt;
         heard = true;
-        crank.load(in.getIntOr("turns", 0), in.getIntOr("quarters", 0), started, in.getBooleanOr("finished", false));
+        crank.load(in.getIntOr("turns", 0), in.getIntOr("quarters", 0), turnedAt, in.getBooleanOr("finished", false));
         worked = in.read("worked", ItemStack.CODEC).orElse(items.get(MATERIAL).isEmpty() ? ItemStack.EMPTY : items.get(MATERIAL).copyWithCount(1));
     }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) { return saveCustomOnly(registries); }
