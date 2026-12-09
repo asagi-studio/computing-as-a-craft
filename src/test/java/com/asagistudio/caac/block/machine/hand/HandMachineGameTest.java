@@ -350,4 +350,47 @@ public final class HandMachineGameTest {
                 .thenExecute(() -> test.assertTrue(drawer.getItem(HandMachineBlockEntity.RESULT).isEmpty(), "and none is left or made twice"))
                 .thenSucceed();
     }
+
+    /** A material in the off hand goes in when the main hand is empty; while a turn goes, sneaking opens no screen. */
+    public static void offHandAndSneakingWait(GameTestHelper test) {
+        var drawer = place(test, ModBlocks.HAND_WIRE_DRAWER.get(), AT);
+        var player = player(test, AT);
+        player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.COPPER_PLATE.get(), 2));
+        var hit = new BlockHitResult(test.absoluteVec(AT.getCenter().add(0, 0.25, 0)), Direction.UP, test.absolutePos(AT), false);
+        // The client tries the main hand, then the off hand, as long as the main hand passes.
+        var main = player.gameMode.useItemOn(player, test.getLevel(), ItemStack.EMPTY, InteractionHand.MAIN_HAND, hit);
+        test.assertFalse(main.consumesAction(), "An empty main hand leaves the click to the off hand: " + main);
+        player.gameMode.useItemOn(player, test.getLevel(), player.getOffhandItem(), InteractionHand.OFF_HAND, hit);
+        test.assertTrue(drawer.getItem(HandMachineBlockEntity.MATERIAL).getCount() == 2 && player.getOffhandItem().isEmpty(), "The plates go in from the off hand");
+        drawer.turn(player);
+        player.setShiftKeyDown(true);
+        click(test, player, AT);
+        test.assertFalse(player.containerMenu instanceof HandMachineMenu, "While it turns, sneaking opens no screen");
+        test.startSequence().thenExecuteAfter(HandCrank.COOLDOWN, () -> {
+            click(test, player, AT);
+            test.assertTrue(player.containerMenu instanceof HandMachineMenu, "Once the turn is done, it does");
+        }).thenSucceed();
+    }
+
+    /** Saved right after the turn that works a plate: one plate less and three wires more, once, and the result full lamp with nothing to work. */
+    public static void savedRightAfterTheLastTurn(GameTestHelper test) {
+        var drawer = place(test, ModBlocks.HAND_WIRE_DRAWER.get(), AT);
+        var player = player(test, AT);
+        drawer.setItem(HandMachineBlockEntity.MATERIAL, new ItemStack(ModItems.COPPER_PLATE.get(), 2));
+        var registries = test.getLevel().registryAccess();
+        var sequence = test.startSequence();
+        for (int i = 0; i < HandWork.WIRE_DRAWER.turns(); i++) sequence = sequence.thenExecuteAfter(HandCrank.COOLDOWN, () -> drawer.turn(player));
+        sequence.thenExecute(() -> {
+            var tag = drawer.saveWithFullMetadata(registries);
+            drawer.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registries, tag));
+            test.assertTrue(drawer.getItem(HandMachineBlockEntity.MATERIAL).getCount() == 1 && drawer.getItem(HandMachineBlockEntity.RESULT).getCount() == 3,
+                    "One plate less, three wires more: " + drawer.getItem(0) + ", " + drawer.getItem(1));
+            test.assertTrue(drawer.busy(), "The turn still goes after loading");
+            test.assertTrue(drawer.crank().turns() == 0 && drawer.worked().is(ModItems.COPPER_PLATE.get()), "and the plate being drawn comes back too");
+            test.assertTrue(HandMachineBlockEntity.wouldTurn(HandWork.WIRE_DRAWER, ItemStack.EMPTY, new ItemStack(ModItems.COPPER_WIRE.get(), 64)) == HandCrank.Turn.FULL,
+                    "With nothing left, a full result slot still shows full");
+            test.assertTrue(HandMachineBlockEntity.wouldTurn(HandWork.WIRE_DRAWER, ItemStack.EMPTY, new ItemStack(ModItems.COPPER_WIRE.get(), 3)) == HandCrank.Turn.NOTHING,
+                    "and with room, nothing to draw");
+        }).thenSucceed();
+    }
 }

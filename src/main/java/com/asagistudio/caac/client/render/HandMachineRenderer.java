@@ -93,7 +93,7 @@ public final class HandMachineRenderer implements BlockEntityRenderer<HandMachin
         state.depth = crank.depth(time);
         int seed = (int) machine.getBlockPos().asLong();
         ItemStack material = machine.getItem(HandMachineBlockEntity.MATERIAL), result = machine.getItem(HandMachineBlockEntity.RESULT);
-        var shown = switch (lying(machine.work(), !material.isEmpty(), !machine.worked().isEmpty(), crank.finished(), crank.progress(time))) {
+        var shown = switch (lying(machine.work(), !material.isEmpty(), !result.isEmpty(), !machine.worked().isEmpty(), crank.finished(), crank.progress(time))) {
             case MATERIAL -> material;
             case WORKED -> machine.worked();
             case RESULT -> result;
@@ -107,11 +107,13 @@ public final class HandMachineRenderer implements BlockEntityRenderer<HandMachin
     /**
      * What lies on a press's bed or a wire drawer's die. The turn that finishes has already taken the material and
      * made the result, so while it goes, the material it worked ({@code worked}) is drawn: on a press until its head
-     * reaches the bottom, on a wire drawer until the turn ends. A press shows what it made once nothing is left to press.
+     * reaches the bottom, on a wire drawer until the turn ends. A press shows what it made as its head goes back up, and
+     * after that while nothing is left to press.
      */
-    static Lying lying(HandWork work, boolean material, boolean worked, boolean finished, float progress) {
+    static Lying lying(HandWork work, boolean material, boolean result, boolean worked, boolean finished, float progress) {
         boolean working = finished && worked && progress < (work == HandWork.PRESS ? 0.5F : 1F);
         if (work == HandWork.PRESS && working) return Lying.WORKED;
+        if (work == HandWork.PRESS && finished && result && progress < 1) return Lying.RESULT;
         if (material) return Lying.MATERIAL;
         if (working) return Lying.WORKED;
         return work == HandWork.PRESS ? Lying.RESULT : Lying.NOTHING;

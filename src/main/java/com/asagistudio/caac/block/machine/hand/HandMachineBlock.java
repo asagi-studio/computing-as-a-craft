@@ -84,7 +84,11 @@ public final class HandMachineBlock extends BaseEntityBlock {
     }
     /** A turn of the crank, or with sneaking the screen. */
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        // A material in the off hand goes in: leave the click to the off hand.
+        if (!work.made(player.getOffhandItem()).isEmpty()) return InteractionResult.PASS;
         if (player instanceof ServerPlayer server && level.getBlockEntity(pos) instanceof HandMachineBlockEntity machine) {
+            // While a turn goes, a click is not taken: not the screen either.
+            if (machine.busy()) return InteractionResult.SUCCESS;
             if (player.isShiftKeyDown()) machine.open(server);
             else machine.turn(player);
         }

@@ -25,20 +25,22 @@ public class HandMachineRendererTest {
     /** The last ingot is taken as its turn begins: the press still shows it until its head is down, then the plate. */
     @Test
     public void thePressShowsTheLastIngotUntilItsHeadIsDown() {
-        assertEquals(WORKED, HandMachineRenderer.lying(HandWork.PRESS, false, true, true, 0.2F));
-        assertEquals(RESULT, HandMachineRenderer.lying(HandWork.PRESS, false, true, true, 0.6F));
-        assertEquals(RESULT, HandMachineRenderer.lying(HandWork.PRESS, false, true, true, 1F));
-        // With ingots left, the next one lies there once the head is up again.
-        assertEquals(MATERIAL, HandMachineRenderer.lying(HandWork.PRESS, true, true, true, 0.6F));
-        assertEquals(MATERIAL, HandMachineRenderer.lying(HandWork.PRESS, true, true, false, 0.2F));
+        assertEquals(WORKED, HandMachineRenderer.lying(HandWork.PRESS, false, true, true, true, 0.2F));
+        assertEquals(RESULT, HandMachineRenderer.lying(HandWork.PRESS, false, true, true, true, 0.6F));
+        assertEquals(RESULT, HandMachineRenderer.lying(HandWork.PRESS, false, true, true, true, 1F));
+        // With ingots left, the plate shows as the head goes back up, and the next ingot once it is up.
+        assertEquals(WORKED, HandMachineRenderer.lying(HandWork.PRESS, true, true, true, true, 0.2F));
+        assertEquals(RESULT, HandMachineRenderer.lying(HandWork.PRESS, true, true, true, true, 0.6F));
+        assertEquals(MATERIAL, HandMachineRenderer.lying(HandWork.PRESS, true, true, true, true, 1F));
+        assertEquals(MATERIAL, HandMachineRenderer.lying(HandWork.PRESS, true, true, true, false, 0.2F));
     }
 
     /** The wire drawer shows the last plate until its turn ends, and nothing once it is drawn. */
     @Test
     public void theWireDrawerShowsTheLastPlateUntilTheTurnEnds() {
-        assertEquals(WORKED, HandMachineRenderer.lying(HandWork.WIRE_DRAWER, false, true, true, 0.9F));
-        assertEquals(NOTHING, HandMachineRenderer.lying(HandWork.WIRE_DRAWER, false, true, true, 1F));
-        assertEquals(NOTHING, HandMachineRenderer.lying(HandWork.WIRE_DRAWER, false, false, false, 1F));
-        assertEquals(MATERIAL, HandMachineRenderer.lying(HandWork.WIRE_DRAWER, true, true, false, 0.5F));
+        assertEquals(WORKED, HandMachineRenderer.lying(HandWork.WIRE_DRAWER, false, true, true, true, 0.9F));
+        assertEquals(NOTHING, HandMachineRenderer.lying(HandWork.WIRE_DRAWER, false, true, true, true, 1F));
+        assertEquals(NOTHING, HandMachineRenderer.lying(HandWork.WIRE_DRAWER, false, true, false, false, 1F));
+        assertEquals(MATERIAL, HandMachineRenderer.lying(HandWork.WIRE_DRAWER, true, true, true, false, 0.5F));
     }
 }

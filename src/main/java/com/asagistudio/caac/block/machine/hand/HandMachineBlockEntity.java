@@ -47,6 +47,8 @@ public final class HandMachineBlockEntity extends BlockEntity implements Worldly
     private final HandCrank crank;
     /** One of the material the turns so far are for; kept after the last one is worked, so the client draws it being worked. */
     private ItemStack worked = ItemStack.EMPTY;
+    /** On the client: the server's time of the last turn it was told of. */
+    private long heardTurnedAt = Long.MIN_VALUE / 2;
 
     public HandMachineBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlocks.HAND_MACHINE_ENTITY.get(), pos, state);
@@ -70,7 +72,8 @@ public final class HandMachineBlockEntity extends BlockEntity implements Worldly
     /** What one turn now would do with these slots, leaving the time aside: for the screen. */
     public static HandCrank.Turn wouldTurn(HandWork work, ItemStack material, ItemStack result) {
         var made = work.made(material);
-        if (made.isEmpty()) return HandCrank.Turn.NOTHING;
+        // With nothing left to work, a full result slot is still what stops it next.
+        if (made.isEmpty()) return result.getCount() >= result.getMaxStackSize() && !result.isEmpty() ? HandCrank.Turn.FULL : HandCrank.Turn.NOTHING;
         return fits(result, made) ? HandCrank.Turn.TURNED : HandCrank.Turn.FULL;
     }
 
@@ -138,8 +141,10 @@ public final class HandMachineBlockEntity extends BlockEntity implements Worldly
     }
 
     /** Saved, and sent to the client so it draws what is in it now. */
-    private void changed() {
-        setChanged();
+    private void changed() { setChanged(); }
+    /** Every change, a screen's slot changed in place too, is sent to the client: the coil and the bed show what is in it. */
+    @Override public void setChanged() {
+        super.setChanged();
         if (level != null && !level.isClientSide()) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
     }
 
@@ -174,11 +179,13 @@ public final class HandMachineBlockEntity extends BlockEntity implements Worldly
      */
     private void noteMaterial() {
         var now = items.get(MATERIAL);
+        // While the turn that worked the last one goes, the client still draws it: keep it until the turn is done.
+        boolean showing = crank.finished() && busy();
         if (now.isEmpty()) {
-            if (!worked.isEmpty()) { crank.reset(); worked = ItemStack.EMPTY; }
+            if (!worked.isEmpty()) { crank.reset(); if (!showing) worked = ItemStack.EMPTY; }
         } else if (!ItemStack.isSameItemSameComponents(now, worked)) {
             crank.reset();
-            worked = now.copyWithCount(1);
+            if (!showing) worked = now.copyWithCount(1);
         }
     }
     @Override public boolean canPlaceItem(int slot, ItemStack stack) { return slot == MATERIAL && !work.made(stack).isEmpty(); }
@@ -206,7 +213,13 @@ public final class HandMachineBlockEntity extends BlockEntity implements Worldly
         super.loadAdditional(in);
         items.clear();
         ContainerHelper.loadAllItems(in.childOrEmpty("items"), items);
-        crank.load(in.getIntOr("turns", 0), in.getIntOr("quarters", 0), in.getLongOr("turned_at", Long.MIN_VALUE / 2), in.getBooleanOr("finished", false));
+        long turnedAt = in.getLongOr("turned_at", Long.MIN_VALUE / 2);
+        // The client times a turn it is told of by its own clock, from when it hears of it: the server's clock runs
+        // apart from it when the server lags, and the crank would jump.
+        long started = turnedAt;
+        if (level != null && level.isClientSide()) started = turnedAt == heardTurnedAt ? crank.turnedAt() : level.getGameTime();
+        heardTurnedAt = turnedAt;
+        crank.load(in.getIntOr("turns", 0), in.getIntOr("quarters", 0), started, in.getBooleanOr("finished", false));
         worked = in.read("worked", ItemStack.CODEC).orElse(items.get(MATERIAL).isEmpty() ? ItemStack.EMPTY : items.get(MATERIAL).copyWithCount(1));
     }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) { return saveCustomOnly(registries); }

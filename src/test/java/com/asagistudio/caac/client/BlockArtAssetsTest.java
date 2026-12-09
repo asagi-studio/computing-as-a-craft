@@ -168,6 +168,13 @@ public class BlockArtAssetsTest {
                 }
         }
         for (int stage = 1; stage <= 3; stage++) assertTrue(Files.exists(ASSETS.resolve("models/block/hand_wire_drawer_coil_" + stage + ".json")));
+        // Every part stays inside its block: the cursor reaches a block only through its own space.
+        for (var part : List.of("hand_crusher", "hand_crusher_crank", "hand_press", "hand_press_crank", "hand_press_head", "hand_wire_drawer",
+                "hand_wire_drawer_drum", "hand_wire_drawer_strand"))
+            for (var element : read(ASSETS.resolve("models/block/" + part + ".json")).getAsJsonArray("elements"))
+                for (var corner : List.of("from", "to"))
+                    for (var value : element.getAsJsonObject().getAsJsonArray(corner))
+                        assertTrue(part + " " + element.getAsJsonObject().get(corner) + " inside the block", value.getAsDouble() >= 0 && value.getAsDouble() <= 16);
     }
     /**
      * A wire drawer's drum, its coil and its crank turn about the drum's axis (x 11.5, y 7.5): every corner stays above
