@@ -1,0 +1,18 @@
+{
+  "type": "caac:crafting_shaped_tools_used",
+  "category": "misc",
+  "pattern": [
+    " S ",
+    "CTC",
+    "CCC"
+  ],
+  "key": {
+    "S": "minecraft:stick",
+    "T": "caac:forge_hammer",
+    "C": "minecraft:cobblestone"
+  },
+  "result": {
+    "id": "caac:hand_press",
+    "count": 1
+  }
+}

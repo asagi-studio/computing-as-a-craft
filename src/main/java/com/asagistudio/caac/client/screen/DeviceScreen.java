@@ -67,7 +67,7 @@ public final class DeviceScreen extends AbstractContainerScreen<DeviceMenu> {
         event.register(DeviceMenu.BATTERY.get(), BatteryScreen::new);
         event.register(DeviceMenu.LIQUID_STORAGE.get(), LiquidStorageScreen::new);
         event.register(DeviceMenu.MACHINE.get(), MachineScreen::new);
-        event.register(DeviceMenu.HAND_CRUSHER.get(), HandCrusherScreen::new);
+        event.register(DeviceMenu.HAND_MACHINE.get(), HandMachineScreen::new);
         event.register(DeviceMenu.TYPE.get(), DeviceScreen::new);
     }
     DeviceScreen(DeviceMenu menu, Inventory inventory, Component title) {

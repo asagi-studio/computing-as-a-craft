@@ -1,38 +1,95 @@
 package com.asagistudio.caac.block.machine.hand;
 
 /**
- * How far a Hand Crusher has been turned: {@link #TURNS} turns crush one material into its two dusts. A turn needs a
- * material to crush and room for the whole result; otherwise the crank does not move and nothing is counted.
+ * How far a hand machine has been turned: {@link #needed()} turns work one material. A turn needs a material and room
+ * for the whole result; otherwise the crank does not move and nothing is counted. A turn takes {@link #COOLDOWN} ticks
+ * for the crank to go a quarter round, and the crank takes no other turn until then.
+ *
+ * <p>It also says how the moving parts stand, for the client to draw: the crank's angle, and how far down a press's
+ * head is.
  */
 public final class HandCrank {
-    /** Turns that crush one material. */
-    public static final int TURNS = 8;
+    /** Ticks a turn takes; right-clicks before then are not taken. */
+    public static final int COOLDOWN = 10;
 
     /** What one turn did. */
     public enum Turn {
-        /** The crank moved; the material is not crushed yet. */
+        /** The crank moved; the material is not worked yet. */
         TURNED,
-        /** The crank moved and this turn crushed the material. */
+        /** The crank moved and this turn finished the material. */
         FINISHED,
-        /** Nothing to crush: the crank did not move. */
+        /** Nothing to work: the crank did not move. */
         NOTHING,
         /** The result would not fit: the crank did not move. */
-        FULL
+        FULL,
+        /** The last turn is still going: this click is not taken. */
+        BUSY
     }
 
+    private final int needed;
     private int turns;
+    /** Quarters the crank has gone round, counted on for ever (kept 0 to 3). */
+    private int quarters;
+    /** The game time the last turn started, or none. */
+    private long turnedAt = Long.MIN_VALUE / 2;
+    /** Whether the last turn finished a material. */
+    private boolean finished;
 
-    /** One turn by a player, with {@code material} to crush and room for the result or not. */
-    public Turn turn(boolean material, boolean fits) {
+    public HandCrank(int needed) { this.needed = needed; }
+
+    /** Turns that work one material. */
+    public int needed() { return needed; }
+
+    /** One turn by a player at {@code now}, with a material to work and room for the result or not. */
+    public Turn turn(boolean material, boolean fits, long now) {
+        if (now < turnedAt + COOLDOWN) return Turn.BUSY;
         if (!material) return Turn.NOTHING;
         if (!fits) return Turn.FULL;
-        if (++turns < TURNS) return Turn.TURNED;
-        turns = 0;
-        return Turn.FINISHED;
+        turnedAt = now;
+        quarters = (quarters + 1) & 3;
+        finished = ++turns >= needed;
+        if (finished) turns = 0;
+        return finished ? Turn.FINISHED : Turn.TURNED;
     }
-    /** The turns so far on the material in it, 0 to {@link #TURNS} - 1. */
+    /** The turns so far on the material in it, 0 to {@link #needed()} - 1. */
     public int turns() { return turns; }
     /** A new material (or none) starts from nothing. */
     public void reset() { turns = 0; }
-    public void load(int saved) { turns = Math.clamp(saved, 0, TURNS - 1); }
+
+    /** How far the last turn has gone at {@code time} (game time and part of a tick), 0 to 1; 1 once it is done. */
+    public float progress(double time) {
+        double gone = (time - turnedAt) / COOLDOWN;
+        return (float) Math.clamp(gone, 0, 1);
+    }
+    /** The crank's angle in degrees at {@code time}: a quarter for each turn, eased in and out as it goes round. */
+    public float angle(double time) {
+        float p = progress(time);
+        float eased = p * p * (3 - 2 * p);
+        return ((quarters - 1 + eased) * 90 + 360) % 360;
+    }
+    /**
+     * How far down a press's head is at {@code time}, 0 (up) to 1 (on the material). Each turn takes it a step further
+     * down; the turn that finishes takes it the rest of the way and back up.
+     */
+    public float depth(double time) {
+        float p = progress(time);
+        if (finished) {
+            if (p >= 1) return 0;
+            float before = (needed - 1F) / needed;
+            return p < 0.5F ? before + (1 - before) * p * 2 : 1 - (p - 0.5F) * 2;
+        }
+        return Math.max(0, turns - 1 + p) / needed;
+    }
+
+    // ---- Saving, and what the client is sent ----
+
+    public int quarters() { return quarters; }
+    public long turnedAt() { return turnedAt; }
+    public boolean finished() { return finished; }
+    public void load(int savedTurns, int savedQuarters, long savedTurnedAt, boolean savedFinished) {
+        turns = Math.clamp(savedTurns, 0, needed - 1);
+        quarters = savedQuarters & 3;
+        turnedAt = savedTurnedAt;
+        finished = savedFinished;
+    }
 }

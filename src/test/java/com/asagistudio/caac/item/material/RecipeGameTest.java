@@ -24,6 +24,7 @@ public final class RecipeGameTest {
 
     /** The grid a player fills to make the recipe, with the first item each ingredient takes. */
     private static CraftingInput laidOut(CraftingRecipe recipe) {
+        if (recipe instanceof ToolConsumingRecipe consuming) recipe = consuming.shaped();
         if (recipe instanceof ShapedRecipe shaped) {
             return CraftingInput.of(shaped.getWidth(), shaped.getHeight(), shaped.getIngredients().stream().map(RecipeGameTest::first).toList());
         }
@@ -86,6 +87,42 @@ public final class RecipeGameTest {
             left = worn(test.getLevel(), recipe, (ItemStack) made[1], last);
             test.assertTrue(left.isEmpty(), made[0] + ": the last use breaks the tool: " + left);
         }
+        test.succeed();
+    }
+
+    /** The Hand Press and the Hand Wire Drawer take a Forge Hammer and a Wire Cutter, and use them up: nothing stays in the grid. */
+    public static void handMachinesUseTheirToolsUp(GameTestHelper test) {
+        var manager = test.getLevel().getServer().getRecipeManager();
+        for (var made : List.of(new Object[] {"hand_press", ModItems.FORGE_HAMMER.get(), com.asagistudio.caac.block.ModBlocks.HAND_PRESS.get()},
+                new Object[] {"hand_wire_drawer", ModItems.WIRE_CUTTER.get(), com.asagistudio.caac.block.ModBlocks.HAND_WIRE_DRAWER.get()})) {
+            var recipe = (CraftingRecipe) manager.getRecipes().stream()
+                    .filter(h -> h.id().identifier().getNamespace().equals(CaaC.MOD_ID) && h.id().identifier().getPath().equals(made[0]))
+                    .findFirst().orElseThrow().value();
+            var stick = new ItemStack(Items.STICK);
+            var cobble = new ItemStack(Items.COBBLESTONE);
+            var tool = new ItemStack((net.minecraft.world.item.Item) made[1]);
+            var input = CraftingInput.of(3, 3, List.of(ItemStack.EMPTY, stick, ItemStack.EMPTY, cobble, tool, cobble.copy(), cobble.copy(), cobble.copy(), cobble.copy()));
+            test.assertTrue(recipe.matches(input, test.getLevel()), made[0] + " takes a stick, its tool and five cobblestone");
+            test.assertTrue(recipe.assemble(input).is(((net.minecraft.world.level.block.Block) made[2]).asItem()), made[0] + " makes its machine");
+            test.assertTrue(recipe.getRemainingItems(input).stream().allMatch(ItemStack::isEmpty), made[0] + ": the tool is used up");
+        }
+        test.succeed();
+    }
+
+    /** The CaaC tab in the creative inventory holds every CaaC block and item (the filter's liquid sample aside). */
+    public static void creativeTabHoldsEverything(GameTestHelper test) {
+        var level = test.getLevel();
+        net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(level.enabledFeatures(), true, level.registryAccess());
+        var tab = ModItems.TAB.get();
+        int checked = 0;
+        for (var item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
+            if (!id.getNamespace().equals(CaaC.MOD_ID) || item == ModItems.LIQUID_SAMPLE.get()) continue;
+            test.assertTrue(tab.contains(new ItemStack(item)), id + " is in the CaaC tab");
+            checked++;
+        }
+        test.assertTrue(checked >= 50, "CaaC's items are all checked: " + checked);
+        test.assertTrue(tab.contains(new ItemStack(com.asagistudio.caac.block.ModBlocks.HAND_PRESS.get())), "the Hand Press is there");
         test.succeed();
     }
 }

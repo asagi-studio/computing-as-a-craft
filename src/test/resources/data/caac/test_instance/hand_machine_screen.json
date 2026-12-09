@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "environment": "minecraft:default",
-  "function": "caac:hand_crusher_screen_button",
+  "function": "caac:hand_machine_screen",
   "max_ticks": 100,
   "structure": "minecraft:empty"
 }

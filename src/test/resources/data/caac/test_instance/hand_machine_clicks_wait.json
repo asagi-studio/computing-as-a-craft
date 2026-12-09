@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "environment": "minecraft:default",
-  "function": "caac:hand_crusher_hoppers",
-  "max_ticks": 400,
+  "function": "caac:hand_machine_clicks_wait",
+  "max_ticks": 100,
   "structure": "minecraft:empty"
 }

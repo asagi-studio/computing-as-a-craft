@@ -53,7 +53,7 @@ public final class DeviceMenu extends AbstractContainerMenu implements SavedFiel
     public static final Supplier<MenuType<BatteryMenu>> BATTERY = MENUS.register("battery", () -> IMenuTypeExtension.create(BatteryMenu::new));
     public static final Supplier<MenuType<LiquidStorageMenu>> LIQUID_STORAGE = MENUS.register("terminal_liquid_storage", () -> IMenuTypeExtension.create(LiquidStorageMenu::new));
     public static final Supplier<MenuType<MachineMenu>> MACHINE = MENUS.register("machine", () -> IMenuTypeExtension.create(MachineMenu::new));
-    public static final Supplier<MenuType<HandCrusherMenu>> HAND_CRUSHER = MENUS.register("hand_crusher", () -> IMenuTypeExtension.create(HandCrusherMenu::new));
+    public static final Supplier<MenuType<HandMachineMenu>> HAND_MACHINE = MENUS.register("hand_machine", () -> IMenuTypeExtension.create(HandMachineMenu::new));
     private static ChestMenu clientStorage(int id, Inventory inventory) {
         return new ChestMenu(STORAGE.get(), id, inventory, new SimpleContainer(54), 6);
     }

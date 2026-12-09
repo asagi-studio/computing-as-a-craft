@@ -1,16 +1,19 @@
 package com.asagistudio.caac.block.machine.hand;
 
 import com.asagistudio.caac.block.ModBlocks;
-import com.asagistudio.caac.block.machine.crusher.CrusherBlockEntity;
-import com.asagistudio.caac.menu.HandCrusherMenu;
+import com.asagistudio.caac.menu.HandMachineMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Container;
@@ -28,19 +31,28 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
 /**
- * The Hand Crusher: one material slot and one result slot. A player turns it, by right-clicking the block or with the
- * screen's Turn button; {@link HandCrank#TURNS} turns crush one raw iron, copper or gold (or its ore) into two dusts,
- * as the Simple Crusher does. It needs no power and no address. Hoppers put materials in from above or the sides and
- * take the dust out from below, but they never turn it.
+ * A hand machine: one material slot and one result slot. A player turns it by right-clicking the block;
+ * {@link HandWork#turns()} turns work one material into what its powered machine makes. A turn takes
+ * {@link HandCrank#COOLDOWN} ticks, and clicks before then are not taken. It needs no power and no address. Hoppers
+ * put materials in from above or the sides and take the result out from below, but they never turn it.
+ *
+ * <p>The client is sent the slots and the crank so its renderer can draw the material, the result and the moving
+ * parts.
  */
-public final class HandCrusherBlockEntity extends BlockEntity implements WorldlyContainer {
+public final class HandMachineBlockEntity extends BlockEntity implements WorldlyContainer {
     public static final int MATERIAL = 0, RESULT = 1;
     private static final int[] IN = {MATERIAL}, OUT = {RESULT};
     private final NonNullList<ItemStack> items = NonNullList.withSize(2, ItemStack.EMPTY);
-    private final HandCrank crank = new HandCrank();
+    private final HandWork work;
+    private final HandCrank crank;
 
-    public HandCrusherBlockEntity(BlockPos pos, BlockState state) { super(ModBlocks.HAND_CRUSHER_ENTITY.get(), pos, state); }
+    public HandMachineBlockEntity(BlockPos pos, BlockState state) {
+        super(ModBlocks.HAND_MACHINE_ENTITY.get(), pos, state);
+        work = state.getBlock() instanceof HandMachineBlock block ? block.work() : HandWork.CRUSHER;
+        crank = new HandCrank(work.turns());
+    }
 
+    public HandWork work() { return work; }
     public HandCrank crank() { return crank; }
 
     /** Whether {@code made} goes whole into a result slot holding {@code result}. */
@@ -49,31 +61,34 @@ public final class HandCrusherBlockEntity extends BlockEntity implements Worldly
         if (result.isEmpty()) return true;
         return ItemStack.isSameItemSameComponents(result, made) && result.getCount() + made.getCount() <= result.getMaxStackSize();
     }
-    /** What one turn now would do, without turning: for the screen and the message. */
-    public static HandCrank.Turn wouldTurn(ItemStack material, ItemStack result) {
-        var made = CrusherBlockEntity.crushed(material);
+    /** What one turn now would do with these slots, leaving the time aside: for the screen. */
+    public static HandCrank.Turn wouldTurn(HandWork work, ItemStack material, ItemStack result) {
+        var made = work.made(material);
         if (made.isEmpty()) return HandCrank.Turn.NOTHING;
         return fits(result, made) ? HandCrank.Turn.TURNED : HandCrank.Turn.FULL;
     }
 
     /**
-     * One turn by {@code player}: the arm moves a quarter, with the grindstone's sound and a little stone dust, and the
-     * eighth turn crushes the material. A turn that cannot crush tells the player why on the action bar instead.
+     * One turn by {@code player}: the crank goes a quarter round, with the machine's sound and a little stone dust,
+     * and the last turn works the material. A turn that cannot work tells the player why on the action bar instead; a
+     * click while the last turn is still going is not taken, and says nothing.
      */
     public HandCrank.Turn turn(Player player) {
-        var made = CrusherBlockEntity.crushed(items.get(MATERIAL));
-        var turn = crank.turn(!made.isEmpty(), fits(items.get(RESULT), made));
+        var made = work.made(items.get(MATERIAL));
+        long now = level == null ? 0 : level.getGameTime();
+        var turn = crank.turn(!made.isEmpty(), fits(items.get(RESULT), made), now);
         switch (turn) {
-            case NOTHING -> tell(player, "caac.hand_crusher.empty");
-            case FULL -> tell(player, "caac.hand_crusher.full");
+            case BUSY -> {}
+            case NOTHING -> tell(player, "caac." + work.id() + ".empty");
+            case FULL -> tell(player, "caac.hand_machine.full");
             case TURNED, FINISHED -> {
                 if (turn == HandCrank.Turn.FINISHED) {
                     items.get(MATERIAL).shrink(1);
                     if (items.get(RESULT).isEmpty()) items.set(RESULT, made);
                     else items.get(RESULT).grow(made.getCount());
                 }
-                moved();
-                setChanged();
+                moved(turn == HandCrank.Turn.FINISHED);
+                changed();
             }
         }
         return turn;
@@ -81,33 +96,43 @@ public final class HandCrusherBlockEntity extends BlockEntity implements Worldly
     private static void tell(Player player, String key) {
         if (player instanceof ServerPlayer server) server.sendOverlayMessage(Component.translatable(key));
     }
-    /** The arm a quarter on, and the sound and dust of the stones. */
-    private void moved() {
+    /** The sound and the dust of a turn. */
+    private void moved(boolean finished) {
         if (!(level instanceof ServerLevel server)) return;
-        var state = getBlockState();
-        if (state.hasProperty(HandCrusherBlock.TURN))
-            server.setBlock(worldPosition, state.setValue(HandCrusherBlock.TURN, (state.getValue(HandCrusherBlock.TURN) + 1) % 4), Block.UPDATE_CLIENTS);
-        server.playSound(null, worldPosition, SoundEvents.GRINDSTONE_USE, SoundSource.BLOCKS, 0.5F, 0.9F + server.getRandom().nextFloat() * 0.2F);
+        SoundEvent sound = switch (work) {
+            case CRUSHER -> SoundEvents.GRINDSTONE_USE;
+            case PRESS -> finished ? SoundEvents.ANVIL_LAND : SoundEvents.WOOD_HIT;
+            case WIRE_DRAWER -> finished ? SoundEvents.CHAIN_PLACE : SoundEvents.WOOD_HIT;
+        };
+        float volume = work == HandWork.CRUSHER ? 0.5F : finished ? 0.3F : 0.6F;
+        server.playSound(null, worldPosition, sound, SoundSource.BLOCKS, volume, 0.9F + server.getRandom().nextFloat() * 0.2F);
         var center = worldPosition.getCenter();
         server.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SMOOTH_STONE.defaultBlockState()),
-                center.x, worldPosition.getY() + 0.55, center.z, 4, 0.3, 0.02, 0.3, 0.0);
+                center.x, worldPosition.getY() + 0.45, center.z, 4, 0.3, 0.02, 0.3, 0.0);
     }
 
     /** A player with a material in hand puts as much of it as fits into the material slot; what is left stays in hand. */
     public boolean insert(ItemStack held) {
-        if (CrusherBlockEntity.crushed(held).isEmpty()) return false;
+        if (work.made(held).isEmpty()) return false;
         var slot = items.get(MATERIAL);
         if (!slot.isEmpty() && !ItemStack.isSameItemSameComponents(slot, held)) return false;
         int room = (slot.isEmpty() ? held.getMaxStackSize() : slot.getMaxStackSize() - slot.getCount());
         int moved = Math.min(room, held.getCount());
         if (moved <= 0) return false;
         if (slot.isEmpty()) setItem(MATERIAL, held.split(moved));
-        else { slot.grow(moved); held.shrink(moved); setChanged(); }
+        else { slot.grow(moved); held.shrink(moved); changed(); }
         return true;
     }
 
     public void open(ServerPlayer player) {
-        player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new HandCrusherMenu(id, inventory, this), getBlockState().getBlock().getName()));
+        player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new HandMachineMenu(id, inventory, this), getBlockState().getBlock().getName()),
+                buf -> buf.writeEnum(work));
+    }
+
+    /** Saved, and sent to the client so it draws what is in it now. */
+    private void changed() {
+        setChanged();
+        if (level != null && !level.isClientSide()) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
     }
 
     // ---- Slots: players and hoppers ----
@@ -120,7 +145,7 @@ public final class HandCrusherBlockEntity extends BlockEntity implements Worldly
         if (taken.isEmpty()) return taken;
         // Taking some of the same material keeps the turns; taking it all starts again.
         if (items.get(slot).isEmpty()) materialChanged(slot);
-        setChanged();
+        changed();
         return taken;
     }
     @Override public ItemStack removeItemNoUpdate(int slot) {
@@ -134,35 +159,40 @@ public final class HandCrusherBlockEntity extends BlockEntity implements Worldly
         items.set(slot, stack);
         stack.limitSize(getMaxStackSize(stack));
         if (!same) materialChanged(slot);
-        setChanged();
+        changed();
     }
     /** Another material, or none, starts the turns again: the turns were for the material that was there. */
     private void materialChanged(int slot) {
         if (slot == MATERIAL) crank.reset();
     }
-    @Override public boolean canPlaceItem(int slot, ItemStack stack) { return slot == MATERIAL && !CrusherBlockEntity.crushed(stack).isEmpty(); }
+    @Override public boolean canPlaceItem(int slot, ItemStack stack) { return slot == MATERIAL && !work.made(stack).isEmpty(); }
     @Override public boolean stillValid(Player player) { return Container.stillValidBlockEntity(this, player); }
     @Override public void clearContent() { items.clear(); crank.reset(); }
-    /** Materials go in from above and the sides; dust comes out below. */
+    /** Materials go in from above and the sides; the result comes out below. */
     @Override public int[] getSlotsForFace(Direction side) { return side == Direction.DOWN ? OUT : IN; }
     @Override public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction side) { return side != Direction.DOWN && canPlaceItem(slot, stack); }
     @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) { return slot == RESULT && side == Direction.DOWN; }
     /** What pipes see: a pipe that names no face is treated as one above it. */
-    public static net.neoforged.neoforge.transfer.ResourceHandler<net.neoforged.neoforge.transfer.item.ItemResource> pipes(HandCrusherBlockEntity crusher, Direction side) {
-        return new net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper(crusher, side == null ? Direction.UP : side);
+    public static net.neoforged.neoforge.transfer.ResourceHandler<net.neoforged.neoforge.transfer.item.ItemResource> pipes(HandMachineBlockEntity machine, Direction side) {
+        return new net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper(machine, side == null ? Direction.UP : side);
     }
 
     @Override protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
         ContainerHelper.saveAllItems(out.child("items"), items);
         out.putInt("turns", crank.turns());
+        out.putInt("quarters", crank.quarters());
+        out.putLong("turned_at", crank.turnedAt());
+        out.putBoolean("finished", crank.finished());
     }
     @Override protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
         items.clear();
         ContainerHelper.loadAllItems(in.childOrEmpty("items"), items);
-        crank.load(in.getIntOr("turns", 0));
+        crank.load(in.getIntOr("turns", 0), in.getIntOr("quarters", 0), in.getLongOr("turned_at", Long.MIN_VALUE / 2), in.getBooleanOr("finished", false));
     }
+    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) { return saveCustomOnly(registries); }
+    @Override public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }
     @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);
         Containers.dropContents(level, pos, this);

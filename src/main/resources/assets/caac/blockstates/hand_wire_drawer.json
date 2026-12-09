@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "caac:block/hand_wire_drawer"
+    },
+    "facing=east": {
+      "model": "caac:block/hand_wire_drawer",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "caac:block/hand_wire_drawer",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "caac:block/hand_wire_drawer",
+      "y": 270
+    }
+  }
+}

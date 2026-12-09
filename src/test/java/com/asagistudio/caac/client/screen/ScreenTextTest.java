@@ -1,6 +1,6 @@
 package com.asagistudio.caac.client.screen;
 
-import com.asagistudio.caac.menu.HandCrusherMenu;
+import com.asagistudio.caac.menu.HandMachineMenu;
 import com.asagistudio.caac.menu.ConsumerMenu;
 import com.asagistudio.caac.menu.SlotLayout;
 import com.asagistudio.caac.menu.TransporterMenu;
@@ -349,34 +349,32 @@ public final class ScreenTextTest {
         }
     }
 
-    /** The Hand Crusher's screen: its words fit where they are drawn, the parts do not overlap, and it fits a 240-pixel-high window. */
+    /** The hand machines' screen: its words fit where they are drawn, the parts do not overlap, and it fits a 240-pixel-high window. */
     @Test
-    public void handCrusherScreenFits() {
-        // Material, arrow, dust along one row inside the well; the column on the right after the dust.
-        assertTrue(HandCrusherMenu.MATERIAL_X + 18 <= HandCrusherMenu.ARROW_X);
-        assertTrue(HandCrusherMenu.ARROW_X + 24 < HandCrusherMenu.RESULT_X);
-        assertTrue(HandCrusherMenu.RESULT_X + 18 < HandCrusherMenu.COLUMN_X);
-        assertTrue(HandCrusherMenu.WELL_TOP + 4 + 9 < HandCrusherMenu.SLOT_Y);
-        assertTrue(HandCrusherMenu.SLOT_Y + 17 < HandCrusherMenu.WELL_BOTTOM);
-        // The turns, the Turn button and "or right-click" one under another, inside the well.
-        assertTrue(HandCrusherMenu.WELL_TOP < HandCrusherMenu.TURNS_Y && HandCrusherMenu.TURNS_Y + 9 < HandCrusherMenu.TURN_Y);
-        assertTrue(HandCrusherMenu.TURN_Y + 18 < HandCrusherMenu.OR_Y && HandCrusherMenu.OR_Y + 9 < HandCrusherMenu.WELL_BOTTOM);
-        assertTrue(HandCrusherMenu.COLUMN_X + HandCrusherMenu.TURN_W <= CaacGui.RIGHT);
-        // The full lamp's two lines take the place of the button and "or right-click".
-        assertTrue(HandCrusherMenu.TURN_Y + 5 + 2 * 10 < HandCrusherMenu.WELL_BOTTOM);
+    public void handMachineScreenFits() {
+        // Material, arrow, result along one row inside the well; the column on the right after the result.
+        assertTrue(HandMachineMenu.MATERIAL_X + 18 <= HandMachineMenu.ARROW_X);
+        assertTrue(HandMachineMenu.ARROW_X + 24 < HandMachineMenu.RESULT_X);
+        assertTrue(HandMachineMenu.RESULT_X + 18 < HandMachineMenu.COLUMN_X);
+        assertTrue(HandMachineMenu.WELL_TOP + 4 + 9 < HandMachineMenu.SLOT_Y);
+        assertTrue(HandMachineMenu.SLOT_Y + 17 < HandMachineMenu.WELL_BOTTOM);
+        // The turns, then "close and right-click" (or "Result full") on two lines, inside the well.
+        assertTrue(HandMachineMenu.WELL_TOP < HandMachineMenu.TURNS_Y && HandMachineMenu.TURNS_Y + 9 < HandMachineMenu.CLICK_Y);
+        assertTrue(HandMachineMenu.CLICK_Y + 2 * 10 < HandMachineMenu.WELL_BOTTOM);
         // The note's two lines under the well, above the inventory's label.
-        assertTrue(HandCrusherMenu.WELL_BOTTOM < HandCrusherMenu.NOTE_Y && HandCrusherMenu.NOTE_Y + 2 * 10 <= HandCrusherMenu.INVENTORY_Y - 11);
-        assertTrue(HandCrusherScreen.HEIGHT <= 240);
-        int column = CaacGui.RIGHT - HandCrusherMenu.COLUMN_X;
+        assertTrue(HandMachineMenu.WELL_BOTTOM < HandMachineMenu.NOTE_Y && HandMachineMenu.NOTE_Y + 2 * 10 <= HandMachineMenu.INVENTORY_Y - 11);
+        assertTrue(HandMachineScreen.HEIGHT <= 240);
+        int column = CaacGui.RIGHT - HandMachineMenu.COLUMN_X;
         for (var name : LANGS) {
             var words = lang(name);
-            assertTrue(name + " title row", 8 + width(words.get("block.caac.hand_crusher")) + 4 + width(words.get("caac.hand_crusher.no_power")) <= CaacGui.TITLE_RIGHT);
-            fits(name, "caac.hand_crusher.turns", words.get("caac.hand_crusher.turns").replace("%s", "8"), column);
-            fits(name, "caac.hand_crusher.turn", words.get("caac.hand_crusher.turn"), HandCrusherMenu.TURN_W - 8);
-            fits(name, "caac.hand_crusher.or_click", words.get("caac.hand_crusher.or_click"), column);
-            fits(name, "caac.hand_crusher.crush", words.get("caac.hand_crusher.crush"), HandCrusherMenu.RESULT_X + 18 - 11);
-            assertTrue(name + " caac.hand_crusher.full", lines(words.get("caac.hand_crusher.full"), column - 8) <= 2);
-            assertTrue(name + " caac.hand_crusher.note", lines(words.get("caac.hand_crusher.note"), CaacGui.RIGHT - 8) <= 2);
+            for (var machine : List.of("hand_crusher", "hand_press", "hand_wire_drawer")) {
+                assertTrue(name + " " + machine + " title row", 8 + width(words.get("block.caac." + machine)) + 4 + width(words.get("caac.hand_machine.no_power")) <= CaacGui.TITLE_RIGHT);
+                fits(name, "caac." + machine + ".verb", words.get("caac." + machine + ".verb"), HandMachineMenu.RESULT_X + 18 - 11);
+            }
+            fits(name, "caac.hand_machine.turns", words.get("caac.hand_machine.turns").replace("%s", "8"), column);
+            assertTrue(name + " caac.hand_machine.click", lines(words.get("caac.hand_machine.click"), column) <= 2);
+            assertTrue(name + " caac.hand_machine.full", lines(words.get("caac.hand_machine.full"), column) <= 2);
+            assertTrue(name + " caac.hand_machine.note", lines(words.get("caac.hand_machine.note"), CaacGui.RIGHT - 8) <= 2);
         }
     }
 

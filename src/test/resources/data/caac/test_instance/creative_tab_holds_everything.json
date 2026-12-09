@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:creative_tab_holds_everything",
+  "max_ticks": 100,
+  "structure": "minecraft:empty"
+}

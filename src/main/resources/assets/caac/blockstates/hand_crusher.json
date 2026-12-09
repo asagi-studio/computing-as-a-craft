@@ -1,17 +1,17 @@
 {
   "variants": {
-    "turn=0": {
+    "facing=north": {
       "model": "caac:block/hand_crusher"
     },
-    "turn=1": {
+    "facing=east": {
       "model": "caac:block/hand_crusher",
       "y": 90
     },
-    "turn=2": {
+    "facing=south": {
       "model": "caac:block/hand_crusher",
       "y": 180
     },
-    "turn=3": {
+    "facing=west": {
       "model": "caac:block/hand_crusher",
       "y": 270
     }

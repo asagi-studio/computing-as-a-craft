@@ -126,35 +126,59 @@ public class BlockArtAssetsTest {
      * The Hand Crusher is a workstation, not a CaaC case: a low millstone of stone with wood only in its spindle and
      * crank, as its recipe has a stick and no planks. Each turn of the crank turns the model a quarter.
      */
+    /**
+     * The hand machines are low stone workstations, not CaaC cases: a cobblestone base, stone on it, and wood only in the
+     * parts the renderer moves (the crank, a press's screw, a wire drawer's drum). Placed, they face the player.
+     */
     @Test
-    public void handCrusherIsAStoneMillstone() {
-        var variants = read(ASSETS.resolve("blockstates/hand_crusher.json")).getAsJsonObject("variants");
-        assertEquals("one model for each quarter of the crank", 4, variants.size());
-        for (int quarter = 0; quarter < 4; quarter++) {
-            var variant = variants.getAsJsonObject("turn=" + quarter);
-            assertEquals("caac:block/hand_crusher", variant.get("model").getAsString());
-            assertEquals(quarter * 90, variant.has("y") ? variant.get("y").getAsInt() : 0);
-        }
-        var model = read(ASSETS.resolve("models/block/hand_crusher.json"));
-        assertFalse("not a case with a front", model.get("parent").getAsString().endsWith("orientable"));
-        var textures = model.getAsJsonObject("textures");
-        var elements = model.getAsJsonArray("elements");
-        assertEquals("base, two stones, spindle, arm, handle", 6, elements.size());
-        for (int i = 0; i < elements.size(); i++) {
-            var faces = elements.get(i).getAsJsonObject().getAsJsonObject("faces");
-            for (var face : faces.entrySet()) {
-                String ref = face.getValue().getAsJsonObject().get("texture").getAsString().substring(1);
-                String texture = textures.get(ref).getAsString();
-                assertFalse("no planks: element " + i + " " + face.getKey(), texture.contains("planks"));
-                boolean wood = texture.contains("log");
-                assertEquals("wood only in the spindle and the crank: element " + i + " " + face.getKey() + " " + texture, i >= 3, wood);
-                assertFalse("no CaaC case: " + texture, texture.startsWith("caac:block/case"));
+    public void handMachinesAreStoneWorkstations() {
+        Map<String, List<String>> moving = Map.of("hand_crusher", List.of("hand_crusher_crank"),
+                "hand_press", List.of("hand_press_crank", "hand_press_head"), "hand_wire_drawer", List.of("hand_wire_drawer_drum"));
+        for (var machine : moving.entrySet()) {
+            var name = machine.getKey();
+            var variants = read(ASSETS.resolve("blockstates/" + name + ".json")).getAsJsonObject("variants");
+            assertEquals(name + ": one variant for each way it faces", 4, variants.size());
+            var turns = Map.of("north", 0, "east", 90, "south", 180, "west", 270);
+            for (var facing : turns.entrySet()) {
+                var variant = variants.getAsJsonObject("facing=" + facing.getKey());
+                assertEquals("caac:block/" + name, variant.get("model").getAsString());
+                assertEquals(name + " " + facing.getKey(), (int) facing.getValue(), variant.has("y") ? variant.get("y").getAsInt() : 0);
             }
+            var still = read(ASSETS.resolve("models/block/" + name + ".json"));
+            assertFalse("not a case with a front", still.get("parent").getAsString().endsWith("orientable"));
+            assertEquals(name + ": the still parts have no wood", List.of(), textures(still, "log"));
+            var base = still.getAsJsonArray("elements").get(0).getAsJsonObject();
+            assertEquals("[0,0,0]", base.get("from").toString().replace(" ", "").replace(".0", ""));
+            assertEquals("[16,4,16]", base.get("to").toString().replace(" ", "").replace(".0", ""));
+            assertEquals("minecraft:block/cobblestone", still.getAsJsonObject("textures").get("base").getAsString());
+            int elements = still.getAsJsonArray("elements").size();
+            for (var part : machine.getValue()) {
+                var model = read(ASSETS.resolve("models/block/" + part + ".json"));
+                assertFalse(part + " has wood", textures(model, "log").isEmpty());
+                elements += model.getAsJsonArray("elements").size();
+            }
+            // In the hand, the item shows the whole machine: the still parts and the moving ones.
+            var item = read(ASSETS.resolve("items/" + name + ".json"));
+            assertEquals("caac:item/" + name, item.getAsJsonObject("model").get("model").getAsString());
+            assertEquals(name + " item: all its parts", elements, read(ASSETS.resolve("models/item/" + name + ".json")).getAsJsonArray("elements").size());
+            for (var model : List.of(still, read(ASSETS.resolve("models/item/" + name + ".json"))))
+                for (var texture : model.getAsJsonObject("textures").entrySet()) {
+                    assertFalse("no planks: " + texture, texture.getValue().getAsString().contains("planks"));
+                    assertFalse("no CaaC case: " + texture, texture.getValue().getAsString().startsWith("caac:block/case"));
+                }
         }
-        // The base is the full block, the stones sit on it, the crank on top.
-        var base = elements.get(0).getAsJsonObject();
-        assertEquals("[0,0,0]", base.get("from").toString().replace(" ", "").replace(".0", ""));
-        assertEquals("[16,4,16]", base.get("to").toString().replace(" ", "").replace(".0", ""));
+        for (int stage = 1; stage <= 3; stage++) assertTrue(Files.exists(ASSETS.resolve("models/block/hand_wire_drawer_coil_" + stage + ".json")));
+    }
+    /** The textures a model's faces use whose name holds {@code word}. */
+    private static List<String> textures(JsonObject model, String word) {
+        var found = new ArrayList<String>();
+        var textures = model.getAsJsonObject("textures");
+        for (var element : model.getAsJsonArray("elements"))
+            for (var face : element.getAsJsonObject().getAsJsonObject("faces").entrySet()) {
+                String texture = textures.get(face.getValue().getAsJsonObject().get("texture").getAsString().substring(1)).getAsString();
+                if (texture.contains(word)) found.add(texture);
+            }
+        return found;
     }
 
     @Test

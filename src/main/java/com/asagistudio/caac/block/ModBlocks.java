@@ -26,6 +26,9 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.*;
 import java.util.function.Supplier;
+import com.asagistudio.caac.block.machine.hand.HandMachineBlock;
+import com.asagistudio.caac.block.machine.hand.HandMachineBlockEntity;
+import com.asagistudio.caac.block.machine.hand.HandWork;
 
 public final class ModBlocks {
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(CaaC.MOD_ID);
@@ -90,11 +93,16 @@ public final class ModBlocks {
     public static final Supplier<BlockEntityType<com.asagistudio.caac.block.machine.exposure.ExposureBlockEntity>> EXPOSURE_ENTITY = ENTITIES.register("simple_exposure_machine",
             () -> new BlockEntityType<>(com.asagistudio.caac.block.machine.exposure.ExposureBlockEntity::new, EXPOSURE.get()));
 
-    /** The Hand Crusher: no power and no network, turned by a player. */
-    public static final DeferredBlock<com.asagistudio.caac.block.machine.hand.HandCrusherBlock> HAND_CRUSHER = BLOCKS.registerBlock("hand_crusher",
-            com.asagistudio.caac.block.machine.hand.HandCrusherBlock::new, p -> p.strength(2.5F).noOcclusion().sound(net.minecraft.world.level.block.SoundType.STONE));
-    public static final Supplier<BlockEntityType<com.asagistudio.caac.block.machine.hand.HandCrusherBlockEntity>> HAND_CRUSHER_ENTITY = ENTITIES.register("hand_crusher",
-            () -> new BlockEntityType<>(com.asagistudio.caac.block.machine.hand.HandCrusherBlockEntity::new, HAND_CRUSHER.get()));
+    /** The hand machines: no power and no network, turned by a player. */
+    public static final DeferredBlock<HandMachineBlock> HAND_CRUSHER = hand("hand_crusher", HandWork.CRUSHER);
+    public static final DeferredBlock<HandMachineBlock> HAND_PRESS = hand("hand_press", HandWork.PRESS);
+    public static final DeferredBlock<HandMachineBlock> HAND_WIRE_DRAWER = hand("hand_wire_drawer", HandWork.WIRE_DRAWER);
+    public static final Supplier<BlockEntityType<HandMachineBlockEntity>> HAND_MACHINE_ENTITY = ENTITIES.register("hand_machine",
+            () -> new BlockEntityType<>(HandMachineBlockEntity::new, HAND_CRUSHER.get(), HAND_PRESS.get(), HAND_WIRE_DRAWER.get()));
+    private static DeferredBlock<HandMachineBlock> hand(String name, HandWork work) {
+        return BLOCKS.registerBlock(name, p -> new HandMachineBlock(work, p),
+                p -> p.strength(2.5F).noOcclusion().sound(net.minecraft.world.level.block.SoundType.STONE));
+    }
 
     public static void register(IEventBus bus) {
         BLOCKS.register(bus);

@@ -1,0 +1,18 @@
+{
+  "type": "caac:crafting_shaped_tools_used",
+  "category": "misc",
+  "pattern": [
+    " S ",
+    "CTC",
+    "CCC"
+  ],
+  "key": {
+    "S": "minecraft:stick",
+    "T": "caac:wire_cutter",
+    "C": "minecraft:cobblestone"
+  },
+  "result": {
+    "id": "caac:hand_wire_drawer",
+    "count": 1
+  }
+}
