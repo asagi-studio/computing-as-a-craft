@@ -45,19 +45,25 @@ public final class HandMachineGameTest {
         var hit = new BlockHitResult(test.absoluteVec(at.getCenter().add(0, 0.25, 0)), Direction.UP, test.absolutePos(at), false);
         player.gameMode.useItemOn(player, test.getLevel(), player.getItemInHand(InteractionHand.MAIN_HAND), InteractionHand.MAIN_HAND, hit);
     }
-    /** {@code times} right-clicks, one each turn's length apart, checking after each. */
+    /** The player right-clicks the top of the block while sneaking: a turn of the crank. */
+    static void turnClick(GameTestHelper test, ServerPlayer player, BlockPos at) {
+        player.setShiftKeyDown(true);
+        click(test, player, at);
+        player.setShiftKeyDown(false);
+    }
+    /** {@code times} sneaking right-clicks, one each turn's length apart, checking after each. */
     static GameTestSequence clicks(GameTestSequence sequence, GameTestHelper test, ServerPlayer player, int times, java.util.function.IntConsumer after) {
         for (int i = 1; i <= times; i++) {
             int done = i;
             sequence = sequence.thenExecuteAfter(HandCrank.COOLDOWN, () -> {
-                click(test, player, AT);
+                turnClick(test, player, AT);
                 after.accept(done);
             });
         }
         return sequence;
     }
 
-    /** AT: raw iron in hand goes in; seven right-clicks turn it, the eighth makes two iron dusts. */
+    /** AT: raw iron in hand goes in; seven sneaking right-clicks turn it, the eighth makes two iron dusts. */
     public static void playerCrushesRawIron(GameTestHelper test) {
         var crusher = place(test, ModBlocks.HAND_CRUSHER.get(), AT);
         var player = player(test, AT);
@@ -79,23 +85,39 @@ public final class HandMachineGameTest {
         }).thenSucceed();
     }
 
-    /** IT: holding the button clicks every 4 ticks; clicks while a turn is going are not taken. */
+    /**
+     * IT: clicks while a turn goes are not taken, except one in its last {@link HandCrank#QUEUE} ticks, which turns it
+     * again as the turn ends; a player who walked away by then does not turn it.
+     */
     public static void clicksWaitForTheTurn(GameTestHelper test) {
         var press = place(test, ModBlocks.HAND_PRESS.get(), AT);
         var player = player(test, AT);
         press.setItem(HandMachineBlockEntity.MATERIAL, new ItemStack(Items.IRON_INGOT));
-        click(test, player, AT);
-        click(test, player, AT);
+        turnClick(test, player, AT);
+        turnClick(test, player, AT);
         test.assertTrue(press.crank().turns() == 1, "Two clicks in one tick turn it once: " + press.crank().turns());
+        long[] started = {press.crank().turnedAt()};
         test.startSequence()
-                .thenExecuteAfter(4, () -> {
-                    click(test, player, AT);
-                    test.assertTrue(press.crank().turns() == 1, "Still turning after 4 ticks");
+                .thenExecuteAfter(HandCrank.COOLDOWN - HandCrank.QUEUE - 1, () -> {
+                    turnClick(test, player, AT);
+                    test.assertFalse(press.queued(), "A click early in the turn is not kept");
                 })
-                .thenExecuteAfter(HandCrank.COOLDOWN - 4, () -> {
-                    click(test, player, AT);
-                    test.assertTrue(press.crank().turns() == 2, "After half a second it turns again: " + press.crank().turns());
+                .thenExecuteAfter(1, () -> {
+                    turnClick(test, player, AT);
+                    turnClick(test, player, AT);
+                    test.assertTrue(press.queued() && press.crank().turns() == 1, "A click near the end is kept");
                 })
+                .thenExecuteAfter(HandCrank.QUEUE, () -> {
+                    test.assertTrue(press.crank().turns() == 2, "The kept click turns it as the turn ends, once: " + press.crank().turns());
+                    test.assertTrue(press.crank().turnedAt() == started[0] + HandCrank.COOLDOWN, "with no stop between the turns");
+                })
+                .thenExecuteAfter(HandCrank.COOLDOWN - 2, () -> {
+                    turnClick(test, player, AT);
+                    test.assertTrue(press.queued(), "Kept again");
+                    player.setPos(test.absoluteVec(AT.getCenter().add(0, 0, 20)));
+                })
+                .thenExecuteAfter(3, () -> test.assertTrue(press.crank().turns() == 2 && !press.queued(),
+                        "The player walked away: the kept click does not turn it: " + press.crank().turns()))
                 .thenSucceed();
     }
 
@@ -137,7 +159,7 @@ public final class HandMachineGameTest {
             test.assertTrue(wire.is(ModItems.COPPER_WIRE.get()) && wire.getCount() == 3, "Three copper wires: " + wire);
             drawer.setItem(HandMachineBlockEntity.RESULT, new ItemStack(ModItems.COPPER_WIRE.get(), 62));
         }).thenExecuteAfter(HandCrank.COOLDOWN, () -> {
-            click(test, player, AT);
+            turnClick(test, player, AT);
             test.assertTrue(drawer.crank().turns() == 0, "Three more wires do not fit: it does not turn");
             test.assertTrue(HandMachineBlockEntity.wouldTurn(HandWork.WIRE_DRAWER, drawer.getItem(0), drawer.getItem(1)) == HandCrank.Turn.FULL, "The screen shows full");
         }).thenSucceed();
@@ -149,14 +171,14 @@ public final class HandMachineGameTest {
         var player = player(test, AT);
         crusher.setItem(HandMachineBlockEntity.MATERIAL, new ItemStack(Items.RAW_IRON));
         crusher.setItem(HandMachineBlockEntity.RESULT, new ItemStack(ModItems.IRON_DUST.get(), 63));
-        click(test, player, AT);
+        turnClick(test, player, AT);
         test.assertTrue(crusher.crank().turns() == 0 && crusher.crank().quarters() == 0, "Nothing turns");
         crusher.setItem(HandMachineBlockEntity.RESULT, new ItemStack(ModItems.COPPER_DUST.get()));
-        click(test, player, AT);
+        turnClick(test, player, AT);
         test.assertTrue(crusher.crank().turns() == 0, "Another dust in the way stops it too");
         crusher.setItem(HandMachineBlockEntity.MATERIAL, ItemStack.EMPTY);
         crusher.setItem(HandMachineBlockEntity.RESULT, ItemStack.EMPTY);
-        click(test, player, AT);
+        turnClick(test, player, AT);
         test.assertTrue(crusher.crank().turns() == 0, "Nothing to crush");
         test.succeed();
     }
@@ -201,14 +223,13 @@ public final class HandMachineGameTest {
                 .thenSucceed();
     }
 
-    /** IT: sneaking with an empty hand opens the screen; it holds the slots and has no button to turn the crank. */
+    /** IT: a right-click with an empty hand opens the screen; it holds the slots and has no button to turn the crank. */
     public static void screenOnlyHoldsTheSlots(GameTestHelper test) {
         var press = place(test, ModBlocks.HAND_PRESS.get(), AT);
         var player = player(test, AT);
         press.setItem(HandMachineBlockEntity.MATERIAL, new ItemStack(Items.IRON_INGOT));
-        player.setShiftKeyDown(true);
         click(test, player, AT);
-        test.assertTrue(player.containerMenu instanceof HandMachineMenu, "Sneaking opens the screen: " + player.containerMenu);
+        test.assertTrue(player.containerMenu instanceof HandMachineMenu, "A right-click opens the screen: " + player.containerMenu);
         var menu = (HandMachineMenu) player.containerMenu;
         test.assertTrue(menu.work() == HandWork.PRESS, "It is the press's screen");
         test.assertTrue(press.crank().turns() == 0, "Opening the screen does not turn it");
@@ -251,34 +272,43 @@ public final class HandMachineGameTest {
         }).thenSucceed();
     }
 
-    /** While a turn goes, a click with a material in hand puts nothing in either; held down, the button turns it every 12 ticks. */
+    /**
+     * Held down while sneaking (a click every 4 ticks), the button turns it every {@link HandCrank#COOLDOWN} ticks with
+     * no stop, the ingots staying in hand. A plain click with ingots puts them in, opens the screen when none fit, and
+     * does nothing while a turn goes.
+     */
     public static void materialWaitsForTheTurn(GameTestHelper test) {
         var press = place(test, ModBlocks.HAND_PRESS.get(), AT);
         var player = player(test, AT);
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_INGOT, 64));
-        press.setItem(HandMachineBlockEntity.MATERIAL, new ItemStack(Items.IRON_INGOT, 64));
-        // The slot is full: the click turns it. Clicks every 4 ticks, as a held button gives, turn it at 0 and 12.
-        var sequence = test.startSequence();
-        int[] turnsAt = {1, 1, 1, 2, 2, 2, 3};
-        for (int i = 0; i < turnsAt.length; i++) {
-            int expected = turnsAt[i];
-            sequence = sequence.thenExecuteAfter(i == 0 ? 1 : 4, () -> {
-                click(test, player, AT);
-                test.assertTrue(press.crank().turns() == expected, "Held down: " + expected + " turns, not " + press.crank().turns());
-            });
-        }
-        sequence.thenExecuteAfter(HandCrank.COOLDOWN, () -> {
-            press.setItem(HandMachineBlockEntity.MATERIAL, new ItemStack(Items.IRON_INGOT, 1));
-            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_INGOT, 3));
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_INGOT, 3));
+        press.setItem(HandMachineBlockEntity.MATERIAL, new ItemStack(Items.IRON_INGOT, 1));
+        long[] started = new long[1];
+        var sequence = test.startSequence().thenExecute(() -> {
+            turnClick(test, player, AT);
+            started[0] = press.crank().turnedAt();
+        });
+        // Clicks at 4, 8, ... 28 ticks: without kept clicks they would turn it at 0, 12, 24 only.
+        for (int i = 1; i <= 7; i++) sequence = sequence.thenExecuteAfter(4, () -> turnClick(test, player, AT));
+        sequence.thenExecuteAfter(4, () -> {
+            test.assertTrue(press.crank().turnedAt() == started[0] + 3L * HandCrank.COOLDOWN,
+                    "Four turns, each as the last ends: " + (press.crank().turnedAt() - started[0]));
+            test.assertTrue(press.getItem(HandMachineBlockEntity.RESULT).is(ModItems.IRON_PLATE.get()) && player.getMainHandItem().getCount() == 3,
+                    "The fourth makes a plate; the ingots in hand stay there: " + player.getMainHandItem());
+        }).thenExecuteAfter(HandCrank.COOLDOWN, () -> {
+            press.setItem(HandMachineBlockEntity.RESULT, ItemStack.EMPTY);
             click(test, player, AT);
-            test.assertTrue(press.getItem(HandMachineBlockEntity.MATERIAL).getCount() == 4 && player.getItemInHand(InteractionHand.MAIN_HAND).isEmpty(),
-                    "Room in the slot: the ingots go in, and it does not turn");
-            test.assertTrue(press.turn(player) == HandCrank.Turn.FINISHED, "The fourth turn presses a plate");
+            test.assertTrue(press.getItem(HandMachineBlockEntity.MATERIAL).getCount() == 3 && player.getMainHandItem().isEmpty()
+                    && press.crank().turns() == 0, "A plain click puts the ingots in, and does not turn it");
+            test.assertFalse(player.containerMenu instanceof HandMachineMenu, "nor opens the screen");
+            press.setItem(HandMachineBlockEntity.MATERIAL, new ItemStack(Items.IRON_INGOT, 64));
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_INGOT, 3));
+            turnClick(test, player, AT);
             click(test, player, AT);
-            test.assertTrue(press.getItem(HandMachineBlockEntity.MATERIAL).getCount() == 3 && player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 3,
-                    "While it turns, the ingots stay in hand: " + press.getItem(0) + ", " + player.getItemInHand(InteractionHand.MAIN_HAND));
-            test.assertTrue(press.crank().turns() == 0, "and it does not turn");
+            test.assertFalse(player.containerMenu instanceof HandMachineMenu, "While it turns, a plain click opens no screen");
+        }).thenExecuteAfter(HandCrank.COOLDOWN, () -> {
+            click(test, player, AT);
+            test.assertTrue(player.containerMenu instanceof HandMachineMenu && player.getMainHandItem().getCount() == 3,
+                    "The slot is full: the click opens the screen, and the ingots stay in hand");
         }).thenSucceed();
     }
 
@@ -351,31 +381,21 @@ public final class HandMachineGameTest {
                 .thenSucceed();
     }
 
-    /** A material in the off hand goes in when the main hand is empty; while a turn goes, sneaking opens no screen. */
-    public static void offHandAndSneakingWait(GameTestHelper test) {
+    /** Sneaking, a block or a material in either hand turns it: no block is placed and nothing goes in. */
+    public static void sneakingTurnsWithAnythingInHand(GameTestHelper test) {
         var drawer = place(test, ModBlocks.HAND_WIRE_DRAWER.get(), AT);
         var player = player(test, AT);
-        player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.COPPER_PLATE.get(), 2));
-        var hit = new BlockHitResult(test.absoluteVec(AT.getCenter().add(0, 0.25, 0)), Direction.UP, test.absolutePos(AT), false);
-        // The client tries the main hand, then the off hand, as long as the main hand passes.
-        var main = player.gameMode.useItemOn(player, test.getLevel(), ItemStack.EMPTY, InteractionHand.MAIN_HAND, hit);
-        test.assertFalse(main.consumesAction(), "An empty main hand leaves the click to the off hand: " + main);
-        player.gameMode.useItemOn(player, test.getLevel(), player.getOffhandItem(), InteractionHand.OFF_HAND, hit);
-        test.assertTrue(drawer.getItem(HandMachineBlockEntity.MATERIAL).getCount() == 2 && player.getOffhandItem().isEmpty(), "The plates go in from the off hand");
-        // Cobblestone in the main hand and plates in the off hand: the click turns the crank and places no cobblestone.
+        drawer.setItem(HandMachineBlockEntity.MATERIAL, new ItemStack(ModItems.COPPER_PLATE.get()));
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.COBBLESTONE));
         player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.COPPER_PLATE.get()));
-        var withBlock = player.gameMode.useItemOn(player, test.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
-        test.assertTrue(withBlock.consumesAction() && drawer.crank().turns() == 1, "A block in the main hand turns it: " + withBlock);
-        test.assertTrue(player.getMainHandItem().getCount() == 1, "and the cobblestone stays in hand");
-        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
-        player.setShiftKeyDown(true);
-        click(test, player, AT);
-        test.assertFalse(player.containerMenu instanceof HandMachineMenu, "While it turns, sneaking opens no screen");
+        turnClick(test, player, AT);
+        test.assertTrue(drawer.crank().turns() == 1, "A block in the main hand turns it: " + drawer.crank().turns());
+        test.assertTrue(player.getMainHandItem().getCount() == 1 && test.getBlockState(AT.above()).isAir(), "and no cobblestone is placed");
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.COPPER_PLATE.get(), 2));
         test.startSequence().thenExecuteAfter(HandCrank.COOLDOWN, () -> {
-            click(test, player, AT);
-            test.assertTrue(player.containerMenu instanceof HandMachineMenu, "Once the turn is done, it does");
+            turnClick(test, player, AT);
+            test.assertTrue(drawer.crank().turns() == 2 && drawer.getItem(HandMachineBlockEntity.MATERIAL).getCount() == 1
+                    && player.getMainHandItem().getCount() == 2, "Plates in hand: it turns, and they stay in hand");
         }).thenSucceed();
     }
 

@@ -9,8 +9,13 @@ package com.asagistudio.caac.block.machine.hand;
  * head is.
  */
 public final class HandCrank {
-    /** Ticks a turn takes; right-clicks before then are not taken. */
+    /** Ticks a turn takes; right-clicks before then are not taken, except in its last {@link #QUEUE} ticks. */
     public static final int COOLDOWN = 10;
+    /**
+     * The last ticks of a turn in which a click is kept for the next turn, which then starts as this one ends: holding
+     * the button (a click every 4 ticks) or clicking fast keeps the crank going without a stop between turns.
+     */
+    public static final int QUEUE = 5;
 
     /** What one turn did. */
     public enum Turn {
@@ -23,7 +28,9 @@ public final class HandCrank {
         /** The result would not fit: the crank did not move. */
         FULL,
         /** The last turn is still going: this click is not taken. */
-        BUSY
+        BUSY,
+        /** The last turn is near its end: the next turn starts as it ends. */
+        QUEUED
     }
 
     private final int needed;
@@ -53,6 +60,10 @@ public final class HandCrank {
     }
     /** Whether the last turn is still going at {@code now}: a click now is not taken. */
     public boolean busy(long now) { return now < turnedAt + COOLDOWN; }
+    /** Whether a click at {@code now} comes in the last {@link #QUEUE} ticks of a turn: it is kept for the next turn. */
+    public boolean queueable(long now) { return busy(now) && now >= turnedAt + COOLDOWN - QUEUE; }
+    /** The game time the last turn ends, and a kept click turns it again. */
+    public long endsAt() { return turnedAt + COOLDOWN; }
     /** The turns so far on the material in it, 0 to {@link #needed()} - 1. */
     public int turns() { return turns; }
     /** A new material (or none) starts from nothing. */

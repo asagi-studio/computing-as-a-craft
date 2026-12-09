@@ -52,7 +52,7 @@ public final class TestFunctions {
             registry.register(Identifier.fromNamespaceAndPath("caac", "hand_machine_parts_catch_cursor"), com.asagistudio.caac.block.machine.hand.HandMachineGameTest::movingPartsCatchTheCursor);
             registry.register(Identifier.fromNamespaceAndPath("caac", "hand_machine_saved_and_broken"), com.asagistudio.caac.block.machine.hand.HandMachineGameTest::savedHalfwayAndBroken);
             registry.register(Identifier.fromNamespaceAndPath("caac", "hand_machine_side_and_full_hoppers"), com.asagistudio.caac.block.machine.hand.HandMachineGameTest::sideHopperAndFullHopperBelow);
-            registry.register(Identifier.fromNamespaceAndPath("caac", "hand_machine_off_hand_and_sneaking"), com.asagistudio.caac.block.machine.hand.HandMachineGameTest::offHandAndSneakingWait);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "hand_machine_sneaking_turns"), com.asagistudio.caac.block.machine.hand.HandMachineGameTest::sneakingTurnsWithAnythingInHand);
             registry.register(Identifier.fromNamespaceAndPath("caac", "hand_machine_saved_after_last_turn"), com.asagistudio.caac.block.machine.hand.HandMachineGameTest::savedRightAfterTheLastTurn);
             registry.register(Identifier.fromNamespaceAndPath("caac", "recipes_hand_machines_use_tools_up"), com.asagistudio.caac.item.material.RecipeGameTest::handMachinesUseTheirToolsUp);
             registry.register(Identifier.fromNamespaceAndPath("caac", "creative_tab_holds_everything"), com.asagistudio.caac.item.material.RecipeGameTest::creativeTabHoldsEverything);

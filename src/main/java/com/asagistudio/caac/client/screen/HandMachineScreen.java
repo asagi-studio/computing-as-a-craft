@@ -13,7 +13,7 @@ import net.minecraft.world.entity.player.Inventory;
  * A hand machine's screen. These are not electronics, so it is drawn in the grey of the game's own screens, not in
  * CaaC's blue-green. It only puts the material in and takes the result out: there is no button to turn the crank. The
  * well holds the material, the arrow that fills one turn at a time, and the result; on its right, the turns so far and
- * "close this and right-click the block to turn it", or in red "Result full" when the result would not fit. Under the
+ * "close, then sneak and right-click to turn", or in red "Result full" when the result would not fit. Under the
  * well, a line on hoppers; then the player's inventory.
  */
 public final class HandMachineScreen extends AbstractContainerScreen<HandMachineMenu> {

@@ -1,6 +1,7 @@
 package com.asagistudio.caac.block.machine.hand;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -46,6 +47,19 @@ public class HandCrankTest {
         assertEquals(2, crank.turns());
         // A busy crank says nothing, even with nothing to work.
         assertEquals(HandCrank.Turn.BUSY, crank.turn(false, true, C + 1));
+    }
+
+    @Test
+    public void onlyTheEndOfATurnKeepsAClick() {
+        var crank = new HandCrank(8);
+        crank.turn(true, true, 0);
+        assertFalse(crank.queueable(C - HandCrank.QUEUE - 1));
+        assertTrue(crank.queueable(C - HandCrank.QUEUE));
+        assertTrue(crank.queueable(C - 1));
+        assertFalse("Done, a click turns it at once", crank.queueable(C));
+        assertEquals(C, crank.endsAt());
+        // Holding the button clicks every 4 ticks: one of them always comes in the last ticks of a turn.
+        assertTrue(HandCrank.QUEUE >= 4);
     }
 
     @Test

@@ -31,9 +31,10 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
 /**
- * A hand machine: one material slot and one result slot. A player turns it by right-clicking the block;
+ * A hand machine: one material slot and one result slot. A player turns it by right-clicking the block while sneaking;
  * {@link HandWork#turns()} turns work one material into what its powered machine makes. A turn takes
- * {@link HandCrank#COOLDOWN} ticks, and clicks before then are not taken. It needs no power and no address. Hoppers
+ * {@link HandCrank#COOLDOWN} ticks, and clicks before then are not taken, but one in its last {@link HandCrank#QUEUE}
+ * ticks turns it again as it ends. It needs no power and no address. Hoppers
  * put materials in from above or the sides and take the result out from below, but they never turn it.
  *
  * <p>The client is sent the slots and the crank so its renderer can draw the material, the result and the moving
@@ -52,6 +53,8 @@ public final class HandMachineBlockEntity extends BlockEntity implements Worldly
     private boolean heard;
     /** On the client: when, by its own steady clock ({@link #clientTicks()}), the last turn began. */
     private double clientStart = Double.NEGATIVE_INFINITY;
+    /** On the server: the player whose click came near the end of the last turn, to turn it again as it ends; not saved. */
+    private java.lang.ref.WeakReference<Player> queuedBy;
 
     public HandMachineBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlocks.HAND_MACHINE_ENTITY.get(), pos, state);
@@ -95,6 +98,11 @@ public final class HandMachineBlockEntity extends BlockEntity implements Worldly
      */
     public HandCrank.Turn turn(Player player) {
         long now = level == null ? 0 : level.getGameTime();
+        if (crank.queueable(now) && queuedBy == null && level instanceof ServerLevel server) {
+            queuedBy = new java.lang.ref.WeakReference<>(player);
+            server.scheduleTick(worldPosition, getBlockState().getBlock(), (int) (crank.endsAt() - now));
+            return HandCrank.Turn.QUEUED;
+        }
         if (crank.busy(now)) return HandCrank.Turn.BUSY;
         noteMaterial();
         var made = work.made(items.get(MATERIAL));
@@ -105,7 +113,7 @@ public final class HandMachineBlockEntity extends BlockEntity implements Worldly
         }
         var turn = crank.turn(!made.isEmpty(), fits(items.get(RESULT), made), now);
         switch (turn) {
-            case BUSY -> {}
+            case BUSY, QUEUED -> {}
             case NOTHING -> tell(player, "caac." + work.id() + ".empty");
             case FULL -> tell(player, "caac.hand_machine.full");
             case TURNED, FINISHED -> {
@@ -120,6 +128,15 @@ public final class HandMachineBlockEntity extends BlockEntity implements Worldly
         }
         return turn;
     }
+    /** As the last turn ends, the click kept near its end turns it again, if its player is still there. */
+    public void turnQueued() {
+        if (queuedBy == null) return;
+        var player = queuedBy.get();
+        queuedBy = null;
+        if (player != null && !player.isRemoved() && player.isAlive() && Container.stillValidBlockEntity(this, player)) turn(player);
+    }
+    /** Whether a click is kept to turn it again as the last turn ends. */
+    public boolean queued() { return queuedBy != null; }
     private static void tell(Player player, String key) {
         if (player instanceof ServerPlayer server) server.sendOverlayMessage(Component.translatable(key));
     }

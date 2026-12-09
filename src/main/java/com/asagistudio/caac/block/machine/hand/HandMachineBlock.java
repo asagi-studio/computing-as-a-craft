@@ -5,7 +5,10 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
+import net.minecraft.util.TriState;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -26,13 +29,18 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
  * A hand machine's block: a low workstation of stone on a cobblestone base, like the grindstone, not a CaaC case. Its
  * moving parts (the wooden crank, a press's head, a wire drawer's drum) are drawn by its block entity's renderer.
- * Right-clicking it with a material it takes puts the material in; with anything else it turns the crank once.
- * Sneaking with an empty hand opens its screen. Placed, its front (a wire drawer's crank) faces the player.
+ * Right-clicking it while sneaking turns the crank once, whatever is in hand. Right-clicking it with a material it takes
+ * puts the material in; with anything else (or when none of the material goes in) it opens its screen. Placed, its
+ * front (a wire drawer's crank) faces the player.
  */
+@EventBusSubscriber(modid = com.asagistudio.caac.CaaC.MOD_ID)
 public final class HandMachineBlock extends BaseEntityBlock {
     public static final MapCodec<HandMachineBlock> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             HandWork.CODEC.fieldOf("work").forGetter(HandMachineBlock::work), propertiesCodec()).apply(i, HandMachineBlock::new));
@@ -71,27 +79,40 @@ public final class HandMachineBlock extends BaseEntityBlock {
     @Override protected BlockState mirror(BlockState state, Mirror mirror) { return state.rotate(mirror.getRotation(state.getValue(FACING))); }
 
     /**
-     * A material it takes in hand goes into the material slot. When none of it goes in (the slot is full, or holds another
-     * material), the click turns the crank; anything else turns it as an empty hand does.
+     * Sneaking, the click turns the crank: vanilla leaves a block alone when a player sneaks with something in hand, so
+     * the hand machine asks to be used anyway (on both sides, so the client sends the click and swings the arm).
+     */
+    @SubscribeEvent
+    public static void sneakingTurns(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getEntity().isSecondaryUseActive() && event.getLevel().getBlockState(event.getPos()).getBlock() instanceof HandMachineBlock)
+            event.setUseBlock(TriState.TRUE);
+    }
+
+    /**
+     * Sneaking, a turn of the crank, whatever is in hand. Otherwise a material it takes goes into the material slot, and
+     * when none of it goes in (the slot is full, or holds another material) the screen opens; anything else opens it as
+     * an empty hand does.
      */
     @Override protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                                     InteractionHand hand, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof HandMachineBlockEntity machine)) return InteractionResult.PASS;
+        if (player.isSecondaryUseActive()) {
+            if (!level.isClientSide()) machine.turn(player);
+            return InteractionResult.SUCCESS;
+        }
         if (work.made(stack).isEmpty()) return InteractionResult.TRY_WITH_EMPTY_HAND;
-        // While a turn is going, a click is not taken: no material goes in either.
-        if (!level.isClientSide() && !machine.busy() && !machine.insert(stack)) machine.turn(player);
+        // While a turn goes, a plain click does nothing: letting go of sneak while clicking fast opens no screen.
+        if (player instanceof ServerPlayer server && !machine.busy() && !machine.insert(stack)) machine.open(server);
         return InteractionResult.SUCCESS;
     }
-    /** A turn of the crank, or with sneaking the screen. */
+    /** The screen; not while a turn goes. */
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        // An empty main hand and a material in the off hand: leave the click to the off hand, which puts it in.
-        if (player.getMainHandItem().isEmpty() && !work.made(player.getOffhandItem()).isEmpty()) return InteractionResult.PASS;
-        if (player instanceof ServerPlayer server && level.getBlockEntity(pos) instanceof HandMachineBlockEntity machine) {
-            // While a turn goes, a click is not taken: not the screen either.
-            if (machine.busy()) return InteractionResult.SUCCESS;
-            if (player.isShiftKeyDown()) machine.open(server);
-            else machine.turn(player);
-        }
+        if (player instanceof ServerPlayer server && level.getBlockEntity(pos) instanceof HandMachineBlockEntity machine && !machine.busy())
+            machine.open(server);
         return InteractionResult.SUCCESS;
+    }
+    /** The end of a turn with a click kept near its end: the next turn starts. */
+    @Override protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (level.getBlockEntity(pos) instanceof HandMachineBlockEntity machine) machine.turnQueued();
     }
 }

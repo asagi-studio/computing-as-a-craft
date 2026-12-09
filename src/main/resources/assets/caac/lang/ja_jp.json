@@ -397,7 +397,7 @@
   "block.caac.hand_wire_drawer": "手回し線引き機",
   "caac.hand_machine.no_power": "電力いらず",
   "caac.hand_machine.turns": "回した数 %s / %s",
-  "caac.hand_machine.click": "閉じてブロックを右クリックで回す",
+  "caac.hand_machine.click": "閉じてスニーク＋右クリックで回す",
   "caac.hand_machine.full": "結果が満杯：取り出してから回す",
   "caac.hand_machine.note": "ホッパーで出し入れできる。回すのはプレイヤーだけ。",
   "caac.hand_crusher.verb": "砕く",

@@ -397,7 +397,7 @@
   "block.caac.hand_wire_drawer": "Hand Wire Drawer",
   "caac.hand_machine.no_power": "No power needed",
   "caac.hand_machine.turns": "Turned %s / %s",
-  "caac.hand_machine.click": "Close this and right-click the block to turn it",
+  "caac.hand_machine.click": "Close, then sneak and right-click to turn",
   "caac.hand_machine.full": "Result full: take it out, then turn",
   "caac.hand_machine.note": "Hoppers can put in and take out. Only players turn it.",
   "caac.hand_crusher.verb": "Crush",
