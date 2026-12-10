@@ -51,12 +51,15 @@ public final class RoundRobinTest {
     }
 
     @Test
-    public void whenBothLeaveTheTurnStaysWhereItWas() {
+    public void whenBothLeaveTheTurnGoesToTheNextKindLeft() {
         var turn = new RoundRobin<String>();
         turn.served(List.of("charcoal", "oak_log", "coal"), 1);
-        // oak_log and coal both left; only charcoal and dirt remain: it starts where oak_log stood.
-        assertArrayEquals(new int[] {1, 0}, turn.order(List.of("charcoal", "dirt")));
-        // Fewer kinds than where it stood: it wraps round.
-        assertArrayEquals(new int[] {0}, turn.order(List.of("charcoal")));
+        // oak_log and coal both left; dirt came in at the end: after coal came charcoal again.
+        assertArrayEquals(new int[] {0, 1}, turn.order(List.of("charcoal", "dirt")));
+        // Something else took A, C and D after C was served: E is next, not F.
+        turn.served(List.of("A", "B", "C", "D", "E", "F"), 2);
+        assertArrayEquals(new int[] {1, 2, 0}, turn.order(List.of("B", "E", "F")));
+        // Every kind it knew left: it starts at the first.
+        assertArrayEquals(new int[] {0, 1}, turn.order(List.of("X", "Y")));
     }
 }

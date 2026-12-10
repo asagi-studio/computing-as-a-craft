@@ -145,11 +145,20 @@ abstract class KindGridScreen<M extends AppMenu> extends AppScreen<M> {
         } else if (mouse.over(StorageLayout.SORT_X, StorageLayout.SORT_Y, StorageLayout.SORT_W, StorageLayout.SORT_H)) {
             var now = Component.translatable(byName ? "caac.storage.sort.by_name" : "caac.storage.sort.most");
             var next = Component.translatable(byName ? "caac.storage.sort.most" : "caac.storage.sort.by_name");
+            List<Component> tip = List.of(Component.translatable("caac.storage.sort.now", now),
+                    Component.translatable("caac.storage.sort.click", next).withStyle(ChatFormatting.GRAY));
             // Above the button: a tooltip is drawn 12 to the right of and 12 above where it is asked for, and two
-            // lines stand about 24 tall with their frame.
-            g.setComponentTooltipForNextFrame(font, List.of(Component.translatable("caac.storage.sort.now", now),
-                    Component.translatable("caac.storage.sort.click", next).withStyle(ChatFormatting.GRAY)),
-                    leftPos + StorageLayout.SORT_X - 12, topPos + StorageLayout.SORT_Y - 28 + 12);
+            // lines stand about 24 tall with their frame. When the screen is too low for that (a GUI 240 tall puts
+            // the panel at the top edge, and a tooltip is not pushed back down), it stands to the left of the
+            // button, over the search field, so it still hides neither the figures nor the bar.
+            int tipX = leftPos + StorageLayout.SORT_X - 12, tipY = topPos + StorageLayout.SORT_Y - 28;
+            if (tipY < 2) {
+                int width = 0;
+                for (var line : tip) width = Math.max(width, font.width(line));
+                tipX = Math.max(0, leftPos + StorageLayout.SORT_X - 6 - width - 12);
+                tipY = topPos + StorageLayout.SORT_Y + 2;
+            }
+            g.setComponentTooltipForNextFrame(font, tip, tipX, tipY + 12);
         }
     }
 
