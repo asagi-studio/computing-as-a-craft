@@ -133,9 +133,9 @@ abstract class KindGridScreen<M extends AppMenu> extends AppScreen<M> {
             int sx = StorageLayout.GRID_X + slot % StorageLayout.COLUMNS * 18, sy = StorageLayout.GRID_Y + slot / StorageLayout.COLUMNS * 18;
             g.fill(sx, sy, sx + 16, sy + 16, 0x80FFFFFF);
             int kind = slot < shown.size() ? shown.get(slot) : -1;
-            if (!menu.getCarried().isEmpty()) {
-                var note = carriedNote();
-                if (!note.isEmpty()) g.setComponentTooltipForNextFrame(font, note, x, y);
+            var note = menu.getCarried().isEmpty() ? List.<Component>of() : carriedNote();
+            if (!note.isEmpty()) {
+                g.setComponentTooltipForNextFrame(font, note, x, y);
             } else if (kind >= 0) {
                 g.setComponentTooltipForNextFrame(font, kindTooltip(kind), x, y);
             }
@@ -157,9 +157,9 @@ abstract class KindGridScreen<M extends AppMenu> extends AppScreen<M> {
         int slot = StorageLayout.slotAt(event.x() - leftPos, event.y() - topPos);
         if (slot >= 0 && (event.button() == 0 || event.button() == 1)) {
             boolean onKind = slot < drawnItems.size();
-            boolean put = !menu.getCarried().isEmpty();
-            if (onKind || put) {
-                ClientPacketDistributor.sendToServer(new StorageClick(menu.containerId, event.button(), event.hasShiftDown(), put,
+            var cursor = menu.getCarried();
+            if (onKind || !cursor.isEmpty()) {
+                ClientPacketDistributor.sendToServer(new StorageClick(menu.containerId, event.button(), event.hasShiftDown(), cursor.copy(),
                         onKind ? drawnItems.get(slot) : ItemStack.EMPTY, onKind ? drawnLiquids.get(slot) : FluidStack.EMPTY));
             }
             return true;

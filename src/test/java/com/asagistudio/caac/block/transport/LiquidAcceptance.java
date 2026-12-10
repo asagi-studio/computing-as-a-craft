@@ -12,6 +12,7 @@ import com.asagistudio.caac.block.tank.LiquidTankBlockEntity;
 import com.asagistudio.caac.menu.LiquidStorageMenu;
 import com.asagistudio.caac.menu.TransporterMenu;
 import com.asagistudio.caac.network.payload.ConfigAction;
+import com.asagistudio.caac.network.payload.StorageClick;
 import com.asagistudio.caac.network.transfer.FilterMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -81,6 +82,17 @@ public final class LiquidAcceptance {
                             "The bucket pours 1,000 mB of water in");
                     after = click(player, menu, WATER, after);
                     test.assertTrue(after.is(Items.WATER_BUCKET) && storage.isEmpty(), "The empty bucket draws it back");
+
+                    // Two clicks with an empty bucket before the cursor comes back: the second (still sent with the
+                    // empty bucket the screen saw) does not pour the water just drawn back in.
+                    storage.set(WATER, 3_000);
+                    menu.setCarried(new ItemStack(Items.BUCKET));
+                    var seen = new ItemStack(Items.BUCKET);
+                    new StorageClick(menu.containerId, 0, false, seen, ItemStack.EMPTY, WATER.toStack(1)).apply(player);
+                    new StorageClick(menu.containerId, 0, false, seen, ItemStack.EMPTY, WATER.toStack(1)).apply(player);
+                    test.assertTrue(menu.getCarried().is(Items.WATER_BUCKET) && storage.amountOf(WATER) == 2_000,
+                            "The second click, meant to draw, is dropped: " + storage.amountOf(WATER));
+                    storage.set(WATER, 0);
 
                     // 64 B of lava: an empty bucket on it takes one bucket.
                     storage.set(LAVA, 64_000);

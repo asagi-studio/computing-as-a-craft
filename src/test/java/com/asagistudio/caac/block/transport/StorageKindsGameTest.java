@@ -237,36 +237,36 @@ public final class StorageKindsGameTest {
                     var rawIron = menu.shown().get(found.get(0)).kind();
 
                     // A click takes a stack (64), a right click half of a stack (the 32 left: 16).
-                    new StorageClick(menu.containerId, 0, false, false, rawIron, FluidStack.EMPTY).apply(player);
+                    new StorageClick(menu.containerId, 0, false, ItemStack.EMPTY, rawIron, FluidStack.EMPTY).apply(player);
                     test.assertTrue(menu.getCarried().is(Items.RAW_IRON) && menu.getCarried().getCount() == 64, "A click takes a stack");
                     // A second take sent before the cursor came back (the server already has raw iron in the cursor)
                     // is dropped: it neither puts the raw iron back nor takes more.
-                    new StorageClick(menu.containerId, 0, false, false, rawIron, FluidStack.EMPTY).apply(player);
+                    new StorageClick(menu.containerId, 0, false, ItemStack.EMPTY, rawIron, FluidStack.EMPTY).apply(player);
                     test.assertTrue(menu.getCarried().getCount() == 64 && storage.countOf(ItemResource.of(Items.RAW_IRON)) == 32,
                             "A click meant to take, with the cursor full on the server, does nothing");
                     // Clicking on the cobblestone with raw iron in the cursor puts it back with the raw iron.
-                    new StorageClick(menu.containerId, 0, false, true, menu.shown().get(0).kind(), FluidStack.EMPTY).apply(player);
+                    new StorageClick(menu.containerId, 0, false, menu.getCarried().copy(), menu.shown().get(0).kind(), FluidStack.EMPTY).apply(player);
                     test.assertTrue(menu.getCarried().isEmpty() && storage.countOf(ItemResource.of(Items.RAW_IRON)) == 96 && storage.kinds() == 3,
                             "Put back, it joins its own kind");
-                    new StorageClick(menu.containerId, 0, false, false, rawIron, FluidStack.EMPTY).apply(player);
-                    new StorageClick(menu.containerId, 1, false, true, ItemStack.EMPTY, FluidStack.EMPTY).apply(player);
+                    new StorageClick(menu.containerId, 0, false, ItemStack.EMPTY, rawIron, FluidStack.EMPTY).apply(player);
+                    new StorageClick(menu.containerId, 1, false, menu.getCarried().copy(), ItemStack.EMPTY, FluidStack.EMPTY).apply(player);
                     test.assertTrue(menu.getCarried().getCount() == 63 && storage.countOf(ItemResource.of(Items.RAW_IRON)) == 33,
                             "A right click with the cursor puts one in");
-                    new StorageClick(menu.containerId, 0, false, true, ItemStack.EMPTY, FluidStack.EMPTY).apply(player);
-                    new StorageClick(menu.containerId, 1, false, false, rawIron, FluidStack.EMPTY).apply(player);
+                    new StorageClick(menu.containerId, 0, false, menu.getCarried().copy(), ItemStack.EMPTY, FluidStack.EMPTY).apply(player);
+                    new StorageClick(menu.containerId, 1, false, ItemStack.EMPTY, rawIron, FluidStack.EMPTY).apply(player);
                     test.assertTrue(menu.getCarried().getCount() == 32 && storage.countOf(ItemResource.of(Items.RAW_IRON)) == 64,
                             "A right click takes half a stack: " + menu.getCarried().getCount());
-                    new StorageClick(menu.containerId, 0, false, true, ItemStack.EMPTY, FluidStack.EMPTY).apply(player);
+                    new StorageClick(menu.containerId, 0, false, menu.getCarried().copy(), ItemStack.EMPTY, FluidStack.EMPTY).apply(player);
 
                     // Shift and a click: a stack into the inventory.
-                    new StorageClick(menu.containerId, 0, true, false, rawIron, FluidStack.EMPTY).apply(player);
+                    new StorageClick(menu.containerId, 0, true, ItemStack.EMPTY, rawIron, FluidStack.EMPTY).apply(player);
                     test.assertTrue(storage.countOf(ItemResource.of(Items.RAW_IRON)) == 32 && player.getInventory().countItem(Items.RAW_IRON) == 64,
                             "Shift-click moves a stack to the inventory");
 
                     // Full: what is in the cursor stays there.
                     storage.insert(new ItemStack(Items.COBBLESTONE, TransferSettings.STORAGE_CAPACITY));
                     menu.setCarried(new ItemStack(Items.SAND, 16));
-                    new StorageClick(menu.containerId, 0, false, true, ItemStack.EMPTY, FluidStack.EMPTY).apply(player);
+                    new StorageClick(menu.containerId, 0, false, menu.getCarried().copy(), ItemStack.EMPTY, FluidStack.EMPTY).apply(player);
                     test.assertTrue(menu.getCarried().getCount() == 16 && storage.total() == TransferSettings.STORAGE_CAPACITY,
                             "A full storage leaves the sand in the cursor");
                     test.assertTrue(menu.clickMenuButton(player, 0) && !(player.containerMenu instanceof StorageMenu), "Back returns to the terminal");

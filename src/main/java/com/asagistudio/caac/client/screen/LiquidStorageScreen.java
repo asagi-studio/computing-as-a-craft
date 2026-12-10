@@ -42,7 +42,8 @@ final class LiquidStorageScreen extends KindGridScreen<LiquidStorageMenu> {
                 Component.translatable("caac.liquid_storage.amount", LiquidUnits.milli(liquid(kind).getAmount())).withStyle(ChatFormatting.GRAY));
     }
     @Override List<Component> carriedNote() {
-        if (!full()) return List.of();
+        // Only a container that would pour: an empty one still draws from a full storage, and its hover names the liquid.
+        if (!full() || LiquidStorageMenu.held(menu.getCarried()).isEmpty()) return List.of();
         return List.of(Component.translatable("caac.liquid_storage.full", LiquidUnits.buckets(menu.total()), LiquidUnits.buckets(LiquidStorage.CAPACITY_MB))
                 .withStyle(ChatFormatting.GOLD), Component.translatable("caac.storage.nothing_in").withStyle(ChatFormatting.GRAY));
     }

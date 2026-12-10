@@ -88,6 +88,14 @@ public final class LiquidStorageMenu extends AppMenu implements StorageClick.Tar
     @Override public void storageClick(ServerPlayer player, int button, boolean shift, ItemStack item, FluidStack liquid) {
         if (!getCarried().isEmpty()) click(player, liquid.isEmpty() ? FluidResource.EMPTY : FluidResource.of(liquid));
     }
+    /** The liquid in {@code stack}, if it is a container holding some; empty for an empty container or anything else. */
+    public static FluidResource held(ItemStack stack) {
+        if (stack.isEmpty()) return FluidResource.EMPTY;
+        var container = ItemAccess.forStack(stack.copyWithCount(1)).getCapability(Capabilities.Fluid.ITEM);
+        if (container == null) return FluidResource.EMPTY;
+        for (int i = 0; i < container.size(); i++) if (container.getAmountAsLong(i) > 0) return container.getResource(i);
+        return FluidResource.EMPTY;
+    }
     /**
      * Pours from, or draws into, the container {@code player} holds in the cursor: a container with liquid pours
      * into that liquid's kind, an empty one draws {@code clicked}.

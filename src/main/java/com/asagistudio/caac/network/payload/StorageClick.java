@@ -13,21 +13,21 @@ import net.neoforged.neoforge.fluids.FluidStack;
  * A click on the grid of a Simple Storage or a Simple Liquid Storage screen. The grid's slots are not the menu's: the
  * screen sorts and filters what it shows, so the click names the kind it was on ({@code item} or {@code liquid}, empty
  * off a kind), and the server decides what it does. {@code button} is 0 for a left click, 1 for a right click.
- * {@code put} is whether the screen had something in the cursor, so the click meant to put it in: when the server's
- * cursor does not agree (a second click sent before the first one's cursor came back), the click is dropped rather
- * than doing the opposite (taking a stack out when the player meant to put one in).
+ * {@code cursor} is what the screen had in the cursor when it was clicked: when the server's cursor is not the same (a
+ * second click sent before the first one's cursor came back), the click is dropped rather than doing the opposite
+ * (taking a stack out when the player meant to put one in, or pouring back the water an empty bucket just drew).
  */
-public record StorageClick(int menu, int button, boolean shift, boolean put, ItemStack item, FluidStack liquid) implements CustomPacketPayload {
+public record StorageClick(int menu, int button, boolean shift, ItemStack cursor, ItemStack item, FluidStack liquid) implements CustomPacketPayload {
     static final Type<StorageClick> TYPE = new Type<>(Identifier.fromNamespaceAndPath("caac", "storage_click"));
     static final StreamCodec<RegistryFriendlyByteBuf, StorageClick> CODEC = StreamCodec.of((buf, value) -> {
         buf.writeVarInt(value.menu);
         buf.writeVarInt(value.button);
         buf.writeBoolean(value.shift);
-        buf.writeBoolean(value.put);
+        ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, value.cursor);
         ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, value.item);
         FluidStack.OPTIONAL_STREAM_CODEC.encode(buf, value.liquid);
-    }, buf -> new StorageClick(buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readBoolean(),
-            ItemStack.OPTIONAL_STREAM_CODEC.decode(buf), FluidStack.OPTIONAL_STREAM_CODEC.decode(buf)));
+    }, buf -> new StorageClick(buf.readVarInt(), buf.readVarInt(), buf.readBoolean(),
+            ItemStack.OPTIONAL_STREAM_CODEC.decode(buf), ItemStack.OPTIONAL_STREAM_CODEC.decode(buf), FluidStack.OPTIONAL_STREAM_CODEC.decode(buf)));
     @Override public Type<StorageClick> type() { return TYPE; }
 
     /** A menu whose screen sends these clicks. */
@@ -39,7 +39,7 @@ public record StorageClick(int menu, int button, boolean shift, boolean put, Ite
     public void apply(ServerPlayer player) {
         if (!player.isSpectator() && player.containerMenu instanceof Target target && player.containerMenu.containerId == menu
                 && player.containerMenu.stillValid(player) && (button == 0 || button == 1)
-                && put != player.containerMenu.getCarried().isEmpty()) {
+                && ItemStack.matches(cursor, player.containerMenu.getCarried())) {
             target.storageClick(player, button, shift, item, liquid);
             ((AbstractContainerMenu) target).broadcastChanges();
         }
