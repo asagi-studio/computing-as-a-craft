@@ -30,6 +30,10 @@ abstract class KindGridScreen<M extends AppMenu> extends AppScreen<M> {
     private static boolean byName;
     private EditBox search;
     private String typed = "";
+    /** What each grid slot showed when it was last drawn, as a click names it: a click goes to the kind the player saw
+     *  there, even if the kinds came again from the server between the drawing and the click. */
+    private final List<ItemStack> drawnItems = new ArrayList<>();
+    private final List<FluidStack> drawnLiquids = new ArrayList<>();
 
     KindGridScreen(M menu, Inventory inventory, Component title) {
         super(menu, inventory, title, StorageLayout.HEIGHT);
@@ -86,11 +90,6 @@ abstract class KindGridScreen<M extends AppMenu> extends AppScreen<M> {
         }
         return KindOrder.shown(names, amounts, typed, byName);
     }
-    /** The kind under grid slot {@code slot}, or -1. */
-    private int kindAt(int slot) {
-        var shown = shown();
-        return slot >= 0 && slot < shown.size() ? shown.get(slot) : -1;
-    }
 
     @Override void decorate(GuiGraphicsExtractor g) {
         for (int slot = 0; slot < StorageLayout.COLUMNS * StorageLayout.ROWS; slot++)
@@ -109,8 +108,12 @@ abstract class KindGridScreen<M extends AppMenu> extends AppScreen<M> {
         g.text(font, capacity, StorageLayout.GRID_RIGHT - font.width(capacity), StorageLayout.CAPACITY_Y,
                 full() ? CaacGui.LAMP_OFF_TEXT : CaacGui.MUTED, false);
         var shown = shown();
+        drawnItems.clear();
+        drawnLiquids.clear();
         for (int slot = 0; slot < shown.size() && slot < StorageLayout.COLUMNS * StorageLayout.ROWS; slot++) {
             int kind = shown.get(slot);
+            drawnItems.add(clickItem(kind));
+            drawnLiquids.add(clickLiquid(kind));
             int sx = StorageLayout.GRID_X + slot % StorageLayout.COLUMNS * 18, sy = StorageLayout.GRID_Y + slot / StorageLayout.COLUMNS * 18;
             drawKind(g, kind, sx, sy);
             var count = countText(kind);
@@ -153,10 +156,11 @@ abstract class KindGridScreen<M extends AppMenu> extends AppScreen<M> {
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         int slot = StorageLayout.slotAt(event.x() - leftPos, event.y() - topPos);
         if (slot >= 0 && (event.button() == 0 || event.button() == 1)) {
-            int kind = kindAt(slot);
-            if (kind >= 0 || !menu.getCarried().isEmpty()) {
-                ClientPacketDistributor.sendToServer(new StorageClick(menu.containerId, event.button(), event.hasShiftDown(),
-                        kind >= 0 ? clickItem(kind) : ItemStack.EMPTY, kind >= 0 ? clickLiquid(kind) : FluidStack.EMPTY));
+            boolean onKind = slot < drawnItems.size();
+            boolean put = !menu.getCarried().isEmpty();
+            if (onKind || put) {
+                ClientPacketDistributor.sendToServer(new StorageClick(menu.containerId, event.button(), event.hasShiftDown(), put,
+                        onKind ? drawnItems.get(slot) : ItemStack.EMPTY, onKind ? drawnLiquids.get(slot) : FluidStack.EMPTY));
             }
             return true;
         }

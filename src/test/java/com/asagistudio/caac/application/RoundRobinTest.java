@@ -17,9 +17,9 @@ public final class RoundRobinTest {
     public void theKindAfterTheLastServedGoesFirst() {
         var turn = new RoundRobin<String>();
         var kinds = List.of("charcoal", "oak_log");
-        turn.served("charcoal", 0);
+        turn.served(kinds, 0);
         assertArrayEquals(new int[] {1, 0}, turn.order(kinds));
-        turn.served("oak_log", 1);
+        turn.served(kinds, 1);
         assertArrayEquals(new int[] {0, 1}, turn.order(kinds));
     }
 
@@ -28,19 +28,34 @@ public final class RoundRobinTest {
         // Three kinds; the destination refuses oak_log. After charcoal, oak_log is tried, refused, and coal is served.
         var turn = new RoundRobin<String>();
         var kinds = List.of("charcoal", "oak_log", "coal");
-        turn.served("charcoal", 0);
-        var order = turn.order(kinds);
-        assertArrayEquals(new int[] {1, 2, 0}, order);
-        turn.served("coal", 2);
+        turn.served(kinds, 0);
+        assertArrayEquals(new int[] {1, 2, 0}, turn.order(kinds));
+        turn.served(kinds, 2);
         assertArrayEquals(new int[] {0, 1, 2}, turn.order(kinds));
     }
 
     @Test
-    public void whenTheLastServedKindLeavesTheTurnStaysWhereItWas() {
+    public void aServedKindRestockedAtTheEndStillHandsTheTurnOn() {
+        // A, B, C: B is served and runs out; an importer brings B back, now last: A, C, B. C goes next, not A.
         var turn = new RoundRobin<String>();
-        turn.served("oak_log", 1);
-        // oak_log ran out and left: coal now stands where it stood, and goes next.
-        assertArrayEquals(new int[] {1, 0}, turn.order(List.of("charcoal", "coal")));
+        turn.served(List.of("A", "B", "C"), 1);
+        assertArrayEquals(new int[] {1, 2, 0}, turn.order(List.of("A", "C", "B")));
+    }
+
+    @Test
+    public void whenTheNextKindLeavesTheTurnGoesOnAfterTheLastServed() {
+        var turn = new RoundRobin<String>();
+        turn.served(List.of("A", "B", "C"), 0);
+        // B, which was next, ran out: C comes after A.
+        assertArrayEquals(new int[] {1, 0}, turn.order(List.of("A", "C")));
+    }
+
+    @Test
+    public void whenBothLeaveTheTurnStaysWhereItWas() {
+        var turn = new RoundRobin<String>();
+        turn.served(List.of("charcoal", "oak_log", "coal"), 1);
+        // oak_log and coal both left; only charcoal and dirt remain: it starts where oak_log stood.
+        assertArrayEquals(new int[] {1, 0}, turn.order(List.of("charcoal", "dirt")));
         // Fewer kinds than where it stood: it wraps round.
         assertArrayEquals(new int[] {0}, turn.order(List.of("charcoal")));
     }

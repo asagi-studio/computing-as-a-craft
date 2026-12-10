@@ -121,7 +121,7 @@ public final class DataTransporter {
             var item = storage.kind(index);
             if (receiver.offer(item.toStack(1))) {
                 storage.extract(item, 1);
-                turn.served(kind, index);
+                turn.served(held, index);
                 return Answer.DONE;
             }
             if (waiting == null) waiting = receiver.refusal(kind);
@@ -145,7 +145,7 @@ public final class DataTransporter {
             if (room > 0) {
                 int sent = receiver.offer(kind, room);
                 liquids.drain(liquid, sent);
-                turn.served(kind, index);
+                turn.served(held, index);
                 return Answer.DONE;
             }
             if (waiting == null) waiting = receiver.refusal(kind);
