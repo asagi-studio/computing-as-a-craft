@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:liquid_tank_off_hand_and_other_containers",
+  "max_ticks": 400,
+  "structure": "minecraft:empty"
+}

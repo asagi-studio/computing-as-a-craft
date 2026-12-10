@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "caac:block/simple_liquid_tank" }
+  }
+}

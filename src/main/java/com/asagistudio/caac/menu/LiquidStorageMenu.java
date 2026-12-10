@@ -23,7 +23,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 /**
  * A Simple Liquid Storage seen through a terminal: its {@link LiquidStorage#SLOTS} slots like a large chest, and the
- * player's inventory. Clicking a slot with a container of liquid (a bucket, another mod's tank, a Simple Liquid Tank)
+ * player's inventory. Clicking a slot with a container of liquid (a bucket, another mod's tank)
  * pours in as much as fits, into that slot first; clicking with an empty container draws out of that slot as much as
  * the container holds. The slots' liquid reaches the screen through {@link LiquidStorageSync}, while it is open.
  */

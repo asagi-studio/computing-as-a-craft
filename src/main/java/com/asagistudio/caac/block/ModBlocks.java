@@ -74,6 +74,12 @@ public final class ModBlocks {
     public static final DeferredBlock<LiquidExporterBlock> LIQUID_EXPORTER = BLOCKS.registerBlock("simple_liquid_exporter", LiquidExporterBlock::new, p -> device(p).noOcclusion());
     public static final Supplier<BlockEntityType<LiquidExporterBlockEntity>> LIQUID_EXPORTER_ENTITY = ENTITIES.register("simple_liquid_exporter",
             () -> new BlockEntityType<>(LiquidExporterBlockEntity::new, LIQUID_EXPORTER.get()));
+    /** The Simple Liquid Tank: a glass-sided case of one liquid, filled and emptied by buckets, pipes and liquid plates. */
+    public static final DeferredBlock<com.asagistudio.caac.block.tank.LiquidTankBlock> LIQUID_TANK = BLOCKS.registerBlock("simple_liquid_tank",
+            com.asagistudio.caac.block.tank.LiquidTankBlock::new, p -> p.strength(2.5F).noOcclusion().sound(net.minecraft.world.level.block.SoundType.METAL)
+                    .isRedstoneConductor((s, l, q) -> false).isSuffocating((s, l, q) -> false).isViewBlocking((s, l, q) -> false));
+    public static final Supplier<BlockEntityType<com.asagistudio.caac.block.tank.LiquidTankBlockEntity>> LIQUID_TANK_ENTITY = ENTITIES.register("simple_liquid_tank",
+            () -> new BlockEntityType<>(com.asagistudio.caac.block.tank.LiquidTankBlockEntity::new, LIQUID_TANK.get()));
 
     /** Simple FA machines: they work items themselves, and send the results on over the network. */
     public static final DeferredBlock<com.asagistudio.caac.block.machine.MachineBlock> PRESS = BLOCKS.registerBlock("simple_press",

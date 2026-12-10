@@ -129,7 +129,7 @@ public final class RecipeGameTest {
         test.assertTrue(shown.getFirst().is(com.asagistudio.caac.block.ModBlocks.PC.get().asItem()), "the PC comes first: " + shown.getFirst());
         test.assertTrue(shown.get(shown.size() - 2).is(ModItems.FORGE_HAMMER.get()) && shown.getLast().is(ModItems.WIRE_CUTTER.get()),
                 "the Forge Hammer and the Wire Cutter come last");
-        // In between: the devices, the cards, the tank, wrench and tester, then the materials.
+        // In between: the devices (the tank among them), the cards, the wrench and tester, then the materials.
         java.util.function.Function<net.minecraft.world.item.Item, Integer> at = item -> {
             for (int i = 0; i < shown.size(); i++) if (shown.get(i).is(item)) return i;
             return -1;
@@ -140,13 +140,13 @@ public final class RecipeGameTest {
             var path = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
             int group = stack.getItem() instanceof net.minecraft.world.item.BlockItem ? 0
                     : path.endsWith("_card") && !path.equals("blank_card") ? 1
-                    : List.of("simple_liquid_tank", "wiring_wrench", "network_tester").contains(path) ? 2
+                    : List.of("wiring_wrench", "network_tester").contains(path) ? 2
                     : List.of("forge_hammer", "wire_cutter").contains(path) ? 4 : 3;
             test.assertTrue(group >= last, path + " is out of its group's place");
             last = group;
         }
         test.assertTrue(at.apply(com.asagistudio.caac.block.ModBlocks.HAND_WIRE_DRAWER.get().asItem()) < at.apply(ModItems.CARD.get())
-                && at.apply(ModItems.LIQUID_STORAGE_CARD.get()) < at.apply(ModItems.LIQUID_TANK.get())
+                && at.apply(ModItems.LIQUID_TANK.get()) < at.apply(ModItems.CARD.get()) && at.apply(ModItems.LIQUID_STORAGE_CARD.get()) < at.apply(ModItems.WRENCH.get())
                 && at.apply(ModItems.TESTER.get()) < at.apply(ModItems.IRON_PLATE.get())
                 && at.apply(ModItems.BASIC_CIRCUIT_BOARD.get()) < at.apply(ModItems.FORGE_HAMMER.get()), "devices, cards, tools, materials, in that order");
         test.succeed();

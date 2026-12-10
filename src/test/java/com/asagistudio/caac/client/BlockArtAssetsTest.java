@@ -207,6 +207,43 @@ public class BlockArtAssetsTest {
         return found;
     }
 
+    /**
+     * The Simple Liquid Tank is a block with glass sides: the middle of a side is see-through (the renderer draws the
+     * liquid behind it), the frame round it is solid, the top and bottom are the case's. In the hand it is the block.
+     */
+    @Test
+    public void theLiquidTankHasGlassSides() throws IOException {
+        var variants = read(ASSETS.resolve("blockstates/simple_liquid_tank.json")).getAsJsonObject("variants");
+        assertEquals("caac:block/simple_liquid_tank", variants.getAsJsonObject("").get("model").getAsString());
+        var model = read(ASSETS.resolve("models/block/simple_liquid_tank.json"));
+        var textures = model.getAsJsonObject("textures");
+        assertEquals("caac:block/simple_liquid_tank_side", textures.get("side").getAsString());
+        assertEquals("caac:block/case_top", textures.get("end").getAsString());
+        // Seen through the glass, the far walls show from inside too: four inner sides, a ceiling and a floor.
+        assertEquals(7, model.getAsJsonArray("elements").size());
+        var side = javax.imageio.ImageIO.read(ASSETS.resolve("textures/block/simple_liquid_tank_side.png").toFile());
+        assertEquals(16, side.getWidth());
+        int clear = 0;
+        for (int y = 0; y < 16; y++)
+            for (int x = 0; x < 16; x++) {
+                int alpha = side.getRGB(x, y) >>> 24;
+                assertTrue("only clear or solid pixels (a cutout): " + x + "," + y, alpha == 0 || alpha == 255);
+                boolean frame = x < 4 || y < 4 || x > 11 || y > 11;
+                if (frame) assertEquals("the frame is solid at " + x + "," + y, 255, alpha);
+                else if (alpha == 0) clear++;
+            }
+        assertTrue("most of the glass is clear: " + clear, clear >= 48);
+        var item = read(ASSETS.resolve("items/simple_liquid_tank.json"));
+        assertEquals("caac:block/simple_liquid_tank", item.getAsJsonObject("model").get("model").getAsString());
+        assertFalse("no flat item model is left over", Files.exists(ASSETS.resolve("models/item/simple_liquid_tank.json")));
+        // Broken, it keeps its liquid in the item.
+        var loot = read(ASSETS.getParent().getParent().resolve("data/caac/loot_table/blocks/simple_liquid_tank.json"));
+        var function = loot.getAsJsonArray("pools").get(0).getAsJsonObject().getAsJsonArray("entries").get(0).getAsJsonObject()
+                .getAsJsonArray("functions").get(0).getAsJsonObject();
+        assertEquals("minecraft:copy_components", function.get("function").getAsString());
+        assertEquals("caac:liquid", function.getAsJsonArray("include").get(0).getAsString());
+    }
+
     @Test
     public void thinBlocksAreFlatInTheHand() {
         for (String thin : THIN) {
