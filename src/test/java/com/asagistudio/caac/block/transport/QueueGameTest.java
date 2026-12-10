@@ -59,7 +59,7 @@ public final class QueueGameTest {
         var a = bench.pc(1, true, "192.168.1.10", new ItemStack(ModItems.CRAFTMQ_CARD.get()), new ItemStack(ModItems.CONSUMER_CARD.get()),
                 new ItemStack(ModItems.CARD.get()));
         var storage = a.storage(2);
-        for (int i = 0; i < storage.getContainerSize(); i++) storage.setItem(i, new ItemStack(Items.STONE, 64));
+        storage.setItem(0, new ItemStack(Items.STONE, com.asagistudio.caac.network.transfer.TransferSettings.STORAGE_CAPACITY));
         var exporter = bench.exporter(3, "192.168.1.21", Blocks.CHEST);
         var chest = test.getBlockEntity(bench.behind(3), ChestBlockEntity.class);
         var queue = a.queue(0);

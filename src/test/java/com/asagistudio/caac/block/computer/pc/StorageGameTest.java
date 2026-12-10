@@ -13,7 +13,7 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.world.inventory.ChestMenu;
+import com.asagistudio.caac.menu.StorageMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -43,22 +43,23 @@ public final class StorageGameTest {
         terminal.assign(player, Direction.WEST, Ipv4Address.parse("10.0.0.2"));
         test.assertTrue(terminal.address(Direction.WEST).equals(Ipv4Address.parse("10.0.0.2")), "Second manual address");
         terminal.connect(player, Direction.WEST, pcIp.orElseThrow(), 0);
-        test.assertFalse(player.containerMenu instanceof ChestMenu, "Missing application card");
+        test.assertFalse(player.containerMenu instanceof StorageMenu, "Missing application card");
 
         pc.card().setItem(0, new ItemStack(ModItems.CARD.get()));
         terminal.connect(player, Direction.WEST, pcIp.orElseThrow(), 0);
-        ChestMenu remote = (ChestMenu) player.containerMenu;
-        test.assertTrue(remote.getRowCount() == 6 && remote.stillValid(player), "Remote 54-slot storage");
+        StorageMenu remote = (StorageMenu) player.containerMenu;
+        test.assertTrue(remote.slots.size() == 36 && remote.stillValid(player), "Remote storage: only the inventory is slots");
         terminal.connect(player, Direction.WEST, Ipv4Address.parse("10.0.0.99").orElseThrow(), 0);
         player.closeContainer();
         terminal.open(player, Direction.NORTH);
         test.assertTrue(player.containerMenu.getType() == DeviceMenu.STORAGE.get(), "Reopen last successful connection on its saved face");
-        remote = (ChestMenu) player.containerMenu;
+        remote = (StorageMenu) player.containerMenu;
         test.assertTrue(remote.clickMenuButton(player, 0) && player.containerMenu instanceof DeviceMenu, "Back opens terminal settings");
         terminal.open(player, Direction.NORTH);
-        remote = (ChestMenu) player.containerMenu;
-        remote.getSlot(53).set(new ItemStack(Items.DIAMOND));
-        test.assertTrue(pc.storage(0).getItem(53).is(Items.DIAMOND), "Shared last slot");
+        remote = (StorageMenu) player.containerMenu;
+        player.getInventory().setItem(9, new ItemStack(Items.DIAMOND));
+        remote.quickMoveStack(player, 0);
+        test.assertTrue(pc.storage(0).getItem(0).is(Items.DIAMOND) && player.getInventory().getItem(9).isEmpty(), "Shift-click puts it in the PC");
 
         var registries = test.getLevel().registryAccess();
         var legacyTarget = terminal.saveWithFullMetadata(registries);
@@ -67,7 +68,7 @@ public final class StorageGameTest {
         test.assertTrue(legacyTerminal != null && legacyTerminal.saveWithFullMetadata(registries).getIntOr("target_port", -1) == 0,
                 "Existing terminals default to application port 0");
         var restored = (PcBlockEntity) BlockEntity.loadStatic(pc.getBlockPos(), pc.getBlockState(), pc.saveWithFullMetadata(registries), registries);
-        test.assertTrue(restored != null && restored.service(0).orElse(null) == Service.STORAGE && restored.storage(0).getItem(53).is(Items.DIAMOND)
+        test.assertTrue(restored != null && restored.service(0).orElse(null) == Service.STORAGE && restored.storage(0).getItem(0).is(Items.DIAMOND)
                 && restored.address(Direction.EAST).equals(pcIp), "Restored inventory, card and port");
 
         test.setBlock(start.above(), ModBlocks.CABLE.get());
@@ -90,7 +91,7 @@ public final class StorageGameTest {
         pc.card().setItem(0, new ItemStack(ModItems.CARD.get()));
         test.setBlock(start.east(), Blocks.AIR);
         test.assertFalse(remote.stillValid(player), "Revoked access on cable disconnect");
-        test.assertTrue(pc.storage(0).getItem(53).is(Items.DIAMOND), "Retained inventory on disconnect");
+        test.assertTrue(pc.storage(0).getItem(0).is(Items.DIAMOND), "Retained inventory on disconnect");
         terminal.open(player, Direction.WEST);
         test.assertTrue(player.containerMenu instanceof DeviceMenu, "Unreachable saved destination opens settings");
         test.setBlock(start.east(), ModBlocks.CABLE.get());
@@ -106,20 +107,21 @@ public final class StorageGameTest {
         for (int port = 0; port < 3; port++) {
             config.getSlot(port).set(new ItemStack(ModItems.CARD.get()));
             terminal.connect(player, Direction.WEST, pcIp.orElseThrow(), port);
-            ChestMenu selected = (ChestMenu) player.containerMenu;
-            test.assertTrue(selected.getSlot(53).getItem().isEmpty(), "Independent inventory");
-            selected.getSlot(53).set(new ItemStack(Items.EMERALD, port + 1));
+            StorageMenu selected = (StorageMenu) player.containerMenu;
+            test.assertTrue(high.storage(port).isEmpty() && selected.stillValid(player), "Independent inventory");
+            high.storage(port).insert(new ItemStack(Items.EMERALD, port + 1));
         }
         var saved = (PcBlockEntity) BlockEntity.loadStatic(high.getBlockPos(), high.getBlockState(),
                 high.saveWithFullMetadata(registries), registries);
         for (int port = 0; port < 3; port++) {
-            test.assertTrue(saved.service(port).orElse(null) == Service.STORAGE && saved.storage(port).getItem(53).getCount() == port + 1, "Saved volume " + port);
+            test.assertTrue(saved.service(port).orElse(null) == Service.STORAGE && saved.storage(port).getItem(0).getCount() == port + 1, "Saved volume " + port);
         }
         player.closeContainer();
         terminal.connect(player, Direction.WEST, pcIp.orElseThrow(), 3);
         terminal.open(player, Direction.WEST);
-        ChestMenu second = (ChestMenu) player.containerMenu;
-        test.assertTrue(second.getSlot(53).getItem().getCount() == 3, "Failed connect retains port 2");
+        StorageMenu second = (StorageMenu) player.containerMenu;
+        second.broadcastChanges();
+        test.assertTrue(second.shown().size() == 1 && second.shown().get(0).count() == 3, "Failed connect retains port 2");
         high.card().removeItem(0, 1);
         test.assertTrue(second.stillValid(player), "Other ports remain available");
         high.card().removeItem(2, 1);

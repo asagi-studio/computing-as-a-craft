@@ -13,7 +13,7 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** What every slot of a Simple Liquid Storage holds, sent to the terminal screen open on it whenever it changes. */
+/** What a Simple Liquid Storage holds, liquid by liquid, sent to the terminal screen open on it whenever it changes. */
 public record LiquidStorageSync(int menu, List<FluidStack> slots) implements CustomPacketPayload {
     static final Type<LiquidStorageSync> TYPE = new Type<>(Identifier.fromNamespaceAndPath("caac", "liquid_storage"));
     static final StreamCodec<RegistryFriendlyByteBuf, LiquidStorageSync> CODEC = StreamCodec.of((buf, value) -> {
@@ -23,7 +23,7 @@ public record LiquidStorageSync(int menu, List<FluidStack> slots) implements Cus
     }, buf -> {
         int menu = buf.readVarInt();
         int count = buf.readVarInt();
-        if (count < 0 || count > LiquidStorage.SLOTS) throw new io.netty.handler.codec.DecoderException("Too many slots: " + count);
+        if (count < 0 || count > LiquidStorage.KINDS) throw new io.netty.handler.codec.DecoderException("Too many kinds: " + count);
         var slots = new ArrayList<FluidStack>();
         for (int i = 0; i < count; i++) slots.add(FluidStack.OPTIONAL_STREAM_CODEC.decode(buf));
         return new LiquidStorageSync(menu, slots);
@@ -34,7 +34,7 @@ public record LiquidStorageSync(int menu, List<FluidStack> slots) implements Cus
         if (player.connection != null) PacketDistributor.sendToPlayer(player, new LiquidStorageSync(menu, slots));
     }
 
-    /** On the client: hands the slots to the liquid storage screen still open as {@link #menu}. */
+    /** On the client: hands the liquids to the liquid storage screen still open as {@link #menu}. */
     public void apply(Player player) {
         if (player.containerMenu instanceof LiquidStorageMenu open && open.containerId == menu) open.synced(slots);
     }

@@ -20,7 +20,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.inventory.ChestMenu;
+import com.asagistudio.caac.menu.StorageMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -113,10 +113,10 @@ public final class BatteryAcceptance {
                     terminal.open(player, Direction.SOUTH);
                     test.assertTrue(terminal.ping(player, Direction.SOUTH, storageIp).error() == null, "Ping reaches the storage PC");
                     act(player, Direction.SOUTH, "connect", storageIp.toString(), 0);
-                    test.assertTrue(player.containerMenu instanceof ChestMenu, "The terminal opens the storage on the battery's power");
-                    var storage = (ChestMenu) player.containerMenu;
+                    test.assertTrue(player.containerMenu instanceof StorageMenu, "The terminal opens the storage on the battery's power");
+                    var storage = (StorageMenu) player.containerMenu;
                     player.getInventory().setItem(9, new ItemStack(Items.DIAMOND, 3));
-                    storage.quickMoveStack(player, 54);
+                    storage.quickMoveStack(player, 0);
                     test.assertTrue(pc.storage(0).getItem(0).is(Items.DIAMOND), "The diamonds are stored");
                     player.closeContainer();
                     battery.open(player, Direction.NORTH);

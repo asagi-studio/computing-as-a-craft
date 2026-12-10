@@ -1,93 +1,68 @@
 package com.asagistudio.caac.application;
 
 import com.asagistudio.caac.network.transfer.DataReceiver;
+import com.asagistudio.caac.network.transfer.TransferSettings;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.function.Predicate;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 /**
- * A Simple Liquid Storage on one PC port: {@link #SLOTS} slots like a large chest, each holding one kind of liquid up
- * to {@link #SLOT_MB} mB. Liquid goes first into slots that hold the same liquid, then into empty ones. It is kept in
- * the PC when the card is taken out. A liquid cannot be dropped as an item, so it is lost when the PC breaks.
+ * A Simple Liquid Storage on one PC port, counted by kind like the Simple Storage: {@link #KINDS} kinds of liquid and
+ * {@link #CAPACITY_MB} mB in all. One liquid is one kind however much of it there is; one kind has no limit of its own.
+ * It is kept in the PC when the card is taken out. A liquid cannot be dropped as an item, so it is lost when the PC
+ * breaks.
  */
 public final class LiquidStorage {
-    /** As many slots as a large chest: 9 by 6. */
-    public static final int SLOTS = 54;
-    /** One slot holds 64 buckets, as a slot of a chest holds 64 items. */
-    public static final int SLOT_MB = 64_000;
-    /** All the slots together: 3,456 buckets. */
-    public static final long CAPACITY_MB = (long) SLOTS * SLOT_MB;
+    /** How many kinds of liquid: as many as a large chest has slots. */
+    public static final int KINDS = TransferSettings.LIQUID_STORAGE_KINDS;
+    /** All of it together: 3,456 buckets. */
+    public static final long CAPACITY_MB = TransferSettings.LIQUID_STORAGE_CAPACITY_MB;
 
-    private final Runnable changed;
-    private final FluidStacksResourceHandler slots = new FluidStacksResourceHandler(SLOTS, SLOT_MB) {
-        @Override protected void onContentsChanged(int index, FluidStack previous) { changed.run(); }
-    };
+    private final KindCounts<FluidResource> counts;
 
-    public LiquidStorage(Runnable changed) { this.changed = changed; }
+    public LiquidStorage(Runnable changed) { counts = new KindCounts<>(KINDS, CAPACITY_MB, changed); }
 
-    public FluidResource liquid(int slot) { return slots.getResource(slot); }
-    public int amount(int slot) { return (int) slots.getAmountAsLong(slot); }
+    public KindCounts<FluidResource> counts() { return counts; }
+    /** How many kinds it holds. */
+    public int kinds() { return counts.size(); }
+    public FluidResource liquid(int index) { return index >= 0 && index < kinds() ? counts.kind(index) : FluidResource.EMPTY; }
+    public int amount(int index) { return index >= 0 && index < kinds() ? (int) counts.amount(index) : 0; }
+    public int amountOf(FluidResource liquid) { return (int) counts.amountOf(liquid); }
     /** Everything held, in mB. */
-    public long total() {
-        long total = 0;
-        for (int slot = 0; slot < SLOTS; slot++) total += amount(slot);
-        return total;
+    public long total() { return counts.total(); }
+    public boolean isEmpty() { return counts.isEmpty(); }
+    /** Makes {@code liquid} {@code amount} mB, beyond the limits: for tests. */
+    public void set(FluidResource liquid, long amount) {
+        int index = counts.indexOf(liquid);
+        counts.set(index < 0 ? counts.size() : index, liquid, amount);
     }
-    public boolean isEmpty() { return total() == 0; }
-    /** Puts {@code amount} mB of {@code liquid} in {@code slot} outright: for tests and loading. */
-    public void set(int slot, FluidResource liquid, int amount) { slots.set(slot, liquid, amount); }
+    /** Makes kind {@code index} {@code amount} mB of {@code liquid}, beyond the limits: for tests. */
+    public void set(int index, FluidResource liquid, long amount) { counts.set(index, liquid, amount); }
 
-    /** How many mB of {@code liquid}, up to {@code most}, fit: room in its own slots and in empty ones. */
+    /** How many mB of {@code liquid}, up to {@code most}, fit: none of a new liquid once the kinds are full. */
     public int room(FluidResource liquid, int most) {
-        if (liquid.isEmpty()) return 0;
-        long room = 0;
-        for (int slot = 0; slot < SLOTS && room < most; slot++) {
-            var held = liquid(slot);
-            if (held.isEmpty() || held.equals(liquid)) room += SLOT_MB - amount(slot);
-        }
-        return (int) Math.min(most, room);
-    }
-    /** Fills up to {@code most} mB of {@code liquid}: its own slots first, then empty ones. Answers how much went in. */
-    public int fill(FluidResource liquid, int most) { return fill(-1, liquid, most); }
-    /**
-     * Fills up to {@code most} mB of {@code liquid}, into {@code first} first when it is empty or holds that liquid,
-     * then its own slots, then empty ones. Answers how much went in.
-     */
-    public int fill(int first, FluidResource liquid, int most) {
         if (liquid.isEmpty() || most <= 0) return 0;
-        int filled = 0;
-        try (var tx = Transaction.openRoot()) {
-            if (first >= 0 && first < SLOTS) filled += slots.insert(first, liquid, most, tx);
-            for (int slot = 0; slot < SLOTS && filled < most; slot++)
-                if (liquid(slot).equals(liquid)) filled += slots.insert(slot, liquid, most - filled, tx);
-            for (int slot = 0; slot < SLOTS && filled < most; slot++)
-                if (liquid(slot).isEmpty()) filled += slots.insert(slot, liquid, most - filled, tx);
-            tx.commit();
-        }
-        return filled;
+        return (int) Math.min(most, counts.room(liquid));
     }
-    /** Takes up to {@code most} mB out of {@code slot}; answers how much came out. */
-    public int drain(int slot, int most) {
-        var liquid = liquid(slot);
-        if (liquid.isEmpty() || most <= 0) return 0;
-        try (var tx = Transaction.openRoot()) {
-            int drained = slots.extract(slot, liquid, most, tx);
-            tx.commit();
-            return drained;
-        }
+    /** Fills up to {@code most} mB of {@code liquid}, into its own kind; answers how much went in. */
+    public int fill(FluidResource liquid, int most) {
+        return liquid.isEmpty() ? 0 : (int) counts.add(liquid, most);
     }
-    /** The first slot whose liquid {@code wanted} accepts, or -1. */
+    /** Takes up to {@code most} mB of {@code liquid} out; answers how much came out. */
+    public int drain(FluidResource liquid, int most) {
+        return liquid.isEmpty() ? 0 : (int) counts.remove(liquid, most);
+    }
+    /** The first liquid {@code wanted} accepts, as its index, or -1. */
     public int first(Predicate<FluidResource> wanted) {
-        for (int slot = 0; slot < SLOTS; slot++) if (!liquid(slot).isEmpty() && wanted.test(liquid(slot))) return slot;
+        for (int index = 0; index < kinds(); index++) if (wanted.test(liquid(index))) return index;
         return -1;
     }
 
-    /** Takes liquid sent over the network into the slots, never more than fits. It takes no items. */
+    /** Takes liquid sent over the network, never more than fits. It takes no items. */
     public final DataReceiver receiver = new DataReceiver() {
         @Override public boolean hasRoom(ItemStack item) { return false; }
         @Override public void receive(ItemStack item) {}
@@ -97,9 +72,22 @@ public final class LiquidStorage {
         @Override public int receiveLiquid(FluidResource liquid, int most) { return LiquidStorage.this.fill(liquid, Math.min(most, LiquidStorage.this.room(liquid, most))); }
     };
 
-    public void save(ValueOutput out) { slots.serialize(out); }
+    /** One saved liquid and how many mB of it. */
+    private record Saved(FluidResource liquid, long amount) {}
+    private static final Codec<Saved> SAVED = RecordCodecBuilder.create(saved -> saved.group(
+            FluidResource.CODEC.fieldOf("liquid").forGetter(Saved::liquid),
+            Codec.LONG.fieldOf("amount").forGetter(Saved::amount)).apply(saved, Saved::new));
+
+    public void save(ValueOutput out) {
+        var list = out.list("liquids", SAVED);
+        for (int index = 0; index < kinds(); index++) list.add(new Saved(liquid(index), amount(index)));
+    }
+    /** Loads what {@link #save} wrote; kinds past the limit, and empty ones, are left out. */
     public void load(ValueInput in) {
-        for (int slot = 0; slot < SLOTS; slot++) slots.set(slot, FluidResource.EMPTY, 0);
-        slots.deserialize(in);
+        counts.clear();
+        for (var saved : in.listOrEmpty("liquids", SAVED).stream().toList()) {
+            if (counts.size() >= KINDS) break;
+            if (!saved.liquid().isEmpty() && saved.amount() > 0) counts.set(counts.size(), saved.liquid(), saved.amount());
+        }
     }
 }

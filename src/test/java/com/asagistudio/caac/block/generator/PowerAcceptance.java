@@ -17,7 +17,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.inventory.ChestMenu;
+import com.asagistudio.caac.menu.StorageMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -72,7 +72,7 @@ public final class PowerAcceptance {
         test.assertTrue("router_stopped".equals(unpowered.error()) && unpowered.details().contains("192.168.1.1"),
                 "Ping names the stopped router: " + unpowered.error() + " " + unpowered.details());
         act(player, Direction.SOUTH, "connect", storageIp.toString(), 0);
-        test.assertFalse(player.containerMenu instanceof ChestMenu, "The storage is out of reach without power");
+        test.assertFalse(player.containerMenu instanceof StorageMenu, "The storage is out of reach without power");
 
         // The player opens the generator and shift-clicks coal into its fuel slot.
         generator.open(player, Direction.EAST);
@@ -100,10 +100,10 @@ public final class PowerAcceptance {
                 .thenExecute(() -> {
                     terminal.open(player, Direction.SOUTH);
                     act(player, Direction.SOUTH, "connect", storageIp.toString(), 0);
-                    test.assertTrue(player.containerMenu instanceof ChestMenu, "With power the terminal opens the storage");
-                    var storage = (ChestMenu) player.containerMenu;
+                    test.assertTrue(player.containerMenu instanceof StorageMenu, "With power the terminal opens the storage");
+                    var storage = (StorageMenu) player.containerMenu;
                     player.getInventory().setItem(9, new ItemStack(Items.DIAMOND, 3));
-                    storage.quickMoveStack(player, 54);
+                    storage.quickMoveStack(player, 0);
                     test.assertTrue(pc.storage(0).getItem(0).is(Items.DIAMOND), "The diamonds are stored in the PC");
                     player.closeContainer();
                     // The fuel runs out: what is left burns away, and the battery is nearly spent.
@@ -118,7 +118,7 @@ public final class PowerAcceptance {
                     test.assertTrue("router_stopped".equals(reply.error()) && reply.details().contains("192.168.1.1"),
                             "Ping names the router that stopped for lack of power");
                     terminal.open(player, Direction.SOUTH);
-                    test.assertFalse(player.containerMenu instanceof ChestMenu, "The terminal can no longer open the storage");
+                    test.assertFalse(player.containerMenu instanceof StorageMenu, "The terminal can no longer open the storage");
                     test.assertTrue(pc.storage(0).getItem(0).getCount() == 3, "The stored diamonds wait in the PC");
                 })
                 .thenWaitUntil(() -> test.assertFalse(lit(test, routerPos) || lit(test, pcPos) || lit(test, terminalPos)

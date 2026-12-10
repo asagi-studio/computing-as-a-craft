@@ -3,6 +3,7 @@ package com.asagistudio.caac.client.screen;
 import com.asagistudio.caac.menu.HandMachineMenu;
 import com.asagistudio.caac.menu.ConsumerMenu;
 import com.asagistudio.caac.menu.SlotLayout;
+import com.asagistudio.caac.menu.StorageLayout;
 import com.asagistudio.caac.menu.TransporterMenu;
 import com.asagistudio.caac.network.transfer.TransferSettings;
 import com.google.gson.JsonParser;
@@ -290,18 +291,42 @@ public final class ScreenTextTest {
     }
 
     @Test
-    public void liquidScreensFit() {
-        int gridX = com.asagistudio.caac.menu.LiquidStorageMenu.GRID_X, gridY = com.asagistudio.caac.menu.LiquidStorageMenu.GRID_Y;
-        int inventoryY = com.asagistudio.caac.menu.LiquidStorageMenu.INVENTORY_Y;
-        // The 9 x 6 grid inside the panel, below the heading row and above the inventory's label.
-        assertTrue("liquid grid", gridX + 9 * 18 <= CaacGui.RIGHT && gridY - 11 >= 16 && gridY + 6 * 18 <= inventoryY - 11 - 1);
-        // A slot's amount in B, at most "64", inside the 16-pixel slot.
-        fits("-", "slot amount", com.asagistudio.caac.network.transfer.LiquidUnits.buckets(64_000), 16);
+    public void storageScreensFit() {
+        // Top to bottom: the title row, search / Sort / figures, the bar, the grid, the inventory's label, the inventory.
+        assertTrue(StorageLayout.SEARCH_Y >= 16 && StorageLayout.SORT_Y >= 16);
+        assertTrue(StorageLayout.CAPACITY_Y + 8 < StorageLayout.BAR_Y0 && StorageLayout.SEARCH_Y + StorageLayout.SEARCH_H < StorageLayout.BAR_Y0);
+        assertTrue(StorageLayout.BAR_Y1 < StorageLayout.GRID_Y - 1);
+        assertTrue(StorageLayout.GRID_Y + StorageLayout.ROWS * 18 < StorageLayout.INVENTORY_LABEL_Y);
+        assertTrue(StorageLayout.INVENTORY_LABEL_Y + 9 < StorageLayout.INVENTORY_Y);
+        assertTrue(StorageLayout.INVENTORY_Y + 76 <= StorageLayout.HEIGHT - 3 && StorageLayout.HEIGHT <= 256);
+        // The bar ends where the grid ends, not at the panel's edge; the grid is the inventory's width, centred.
+        assertEquals(StorageLayout.GRID_RIGHT, StorageLayout.BAR_X1);
+        assertEquals(StorageLayout.GRID_X - 1, StorageLayout.BAR_X0);
+        assertEquals(SlotLayout.INVENTORY_X, StorageLayout.GRID_X);
+        // Search, then Sort, then the figures right-aligned at the grid's edge, with room between.
+        assertTrue(StorageLayout.SEARCH_X + StorageLayout.SEARCH_W < StorageLayout.SORT_X);
+        int sortRight = StorageLayout.SORT_X + StorageLayout.SORT_W;
+        for (var figures : List.of("6,912 / 6,912", com.asagistudio.caac.network.transfer.LiquidUnits.storageTotal(999_950, 3_456_000),
+                com.asagistudio.caac.network.transfer.LiquidUnits.storageTotal(3_456_000, 3_456_000)))
+            assertTrue(figures, StorageLayout.GRID_RIGHT - width(figures) >= sortRight + 2);
+        // A slot's half-size figure fits in the slot.
+        for (var count : List.of(com.asagistudio.caac.network.transfer.StorageCount.items(9_999), com.asagistudio.caac.network.transfer.StorageCount.items(999_999),
+                com.asagistudio.caac.network.transfer.StorageCount.buckets(500)))
+            assertTrue(count, width(count) / 2 <= 16);
         for (var name : LANGS) {
             var words = lang(name);
-            // "Liquids" on the left and "3,455.9 / 3,456 B" on the right of the row above the grid.
-            var total = words.get("caac.liquid_storage.total").formatted("3,455.9", "3,456");
-            fits(name, "caac.liquid_storage.contents + total", words.get("caac.liquid_storage.contents") + "    " + total, CaacGui.RIGHT - 8);
+            fits(name, "caac.storage.search", words.get("caac.storage.search"), StorageLayout.SEARCH_W - 8);
+            fits(name, "caac.storage.sort", words.get("caac.storage.sort"), StorageLayout.SORT_W - 6);
+            // The Sort button says what it does; the order is told only on hover.
+            for (var order : List.of("caac.storage.sort.most", "caac.storage.sort.by_name"))
+                assertTrue(name + " " + order, !words.get("caac.storage.sort").contains(words.get(order)));
+        }
+    }
+
+    @Test
+    public void liquidScreensFit() {
+        for (var name : LANGS) {
+            var words = lang(name);
             // A liquid plate's buffer line, with a long liquid name.
             var buffer = words.get("caac.transfer.liquid_buffer").formatted("Liquid Name Long", "4,000", "4,000");
             fits(name, "caac.transfer.liquid_buffer", buffer, CaacGui.RIGHT - 11);

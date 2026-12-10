@@ -52,7 +52,7 @@ public final class TransportGameTest {
     public static void staysWithSender(GameTestHelper test) {
         var bench = new TransportBench(test, 4);
         var pc = bench.pc(1, true, "192.168.1.10", new ItemStack(ModItems.CARD.get()), new ItemStack(ModItems.CONSUMER_CARD.get()));
-        for (int i = 0; i < 54; i++) pc.storage(0).setItem(i, new ItemStack(Items.STONE, 64));
+        pc.storage(0).setItem(0, new ItemStack(Items.STONE, com.asagistudio.caac.network.transfer.TransferSettings.STORAGE_CAPACITY));
         var importer = bench.importer(2, "192.168.1.20", Blocks.CHEST);
         var chest = test.getBlockEntity(bench.behind(2), ChestBlockEntity.class);
         chest.setItem(0, new ItemStack(Items.COBBLESTONE, 2));

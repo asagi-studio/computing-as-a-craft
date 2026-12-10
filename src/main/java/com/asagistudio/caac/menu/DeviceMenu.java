@@ -41,8 +41,7 @@ import net.minecraft.world.item.ItemStack;
 public final class DeviceMenu extends AbstractContainerMenu implements SavedField.Holder {
     private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, CaaC.MOD_ID);
     public static final Supplier<MenuType<DeviceMenu>> TYPE = MENUS.register("device", () -> IMenuTypeExtension.create(DeviceMenu::new));
-    public static final Supplier<MenuType<ChestMenu>> STORAGE = MENUS.register("terminal_storage", () ->
-        new MenuType<>(DeviceMenu::clientStorage, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
+    public static final Supplier<MenuType<StorageMenu>> STORAGE = MENUS.register("terminal_storage", () -> IMenuTypeExtension.create(StorageMenu::new));
     public static final Supplier<MenuType<DhcpMenu>> DHCP = MENUS.register("terminal_dhcp", () -> IMenuTypeExtension.create(DhcpMenu::new));
     public static final Supplier<MenuType<RoutesMenu>> ROUTES = MENUS.register("router_routes", () -> IMenuTypeExtension.create(RoutesMenu::new));
     public static final Supplier<MenuType<DiagnosticsMenu>> DIAGNOSTICS = MENUS.register("network_tester", () -> IMenuTypeExtension.create(DiagnosticsMenu::new));
@@ -54,9 +53,6 @@ public final class DeviceMenu extends AbstractContainerMenu implements SavedFiel
     public static final Supplier<MenuType<LiquidStorageMenu>> LIQUID_STORAGE = MENUS.register("terminal_liquid_storage", () -> IMenuTypeExtension.create(LiquidStorageMenu::new));
     public static final Supplier<MenuType<MachineMenu>> MACHINE = MENUS.register("machine", () -> IMenuTypeExtension.create(MachineMenu::new));
     public static final Supplier<MenuType<HandMachineMenu>> HAND_MACHINE = MENUS.register("hand_machine", () -> IMenuTypeExtension.create(HandMachineMenu::new));
-    private static ChestMenu clientStorage(int id, Inventory inventory) {
-        return new ChestMenu(STORAGE.get(), id, inventory, new SimpleContainer(54), 6);
-    }
     public static void register(IEventBus bus) { MENUS.register(bus); }
 
     private final NetworkDeviceEntity device;

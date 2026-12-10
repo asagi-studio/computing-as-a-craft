@@ -16,7 +16,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.inventory.ChestMenu;
+import com.asagistudio.caac.menu.StorageMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.phys.BlockHitResult;
@@ -93,7 +93,7 @@ public final class TroubleshootingAcceptance {
         test.assertTrue(reply.error() == null && reply.host() == storage, "Ping reaches the storage PC");
         terminal.open(player, Direction.WEST);
         act(player, Direction.WEST, "connect", "10.0.0.1");
-        test.assertTrue(player.containerMenu instanceof ChestMenu, "The terminal opens storage again");
+        test.assertTrue(player.containerMenu instanceof StorageMenu, "The terminal opens storage again");
         test.succeed();
     }
 }

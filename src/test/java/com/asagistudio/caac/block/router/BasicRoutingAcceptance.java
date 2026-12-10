@@ -18,7 +18,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.inventory.ChestMenu;
+import com.asagistudio.caac.menu.StorageMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.phys.BlockHitResult;
@@ -103,7 +103,7 @@ public final class BasicRoutingAcceptance {
         test.assertTrue(reply.error() == null && reply.hops().size() == 2, "Ping crosses both routers");
         terminal.open(player, Direction.EAST);
         act(player, Direction.EAST, "connect", "192.168.1.10");
-        test.assertTrue(player.containerMenu instanceof ChestMenu, "The terminal opens storage behind the other router");
+        test.assertTrue(player.containerMenu instanceof StorageMenu, "The terminal opens storage behind the other router");
 
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.TESTER.get()));
         var link = test.absolutePos(r1Pos.east());

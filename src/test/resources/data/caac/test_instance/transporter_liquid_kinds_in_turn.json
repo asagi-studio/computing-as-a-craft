@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:transporter_liquid_kinds_in_turn",
+  "max_ticks": 400,
+  "structure": "minecraft:empty"
+}
