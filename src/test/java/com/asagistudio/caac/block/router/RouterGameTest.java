@@ -17,7 +17,7 @@ import java.util.Optional;
 import net.minecraft.core.*;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.inventory.ChestMenu;
+import com.asagistudio.caac.menu.StorageMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -75,7 +75,7 @@ public final class RouterGameTest {
                 "Router, PC and terminal are one node each, though the router has two cables");
         pc.card().setItem(0, new ItemStack(ModItems.CARD.get()));
         terminal.connect(player, east, ip("192.168.0.10"), 0);
-        test.assertTrue(player.containerMenu instanceof ChestMenu && player.containerMenu.stillValid(player), "Application access");
+        test.assertTrue(player.containerMenu instanceof StorageMenu && player.containerMenu.stillValid(player), "Application access");
 
         var routerLan = LanSummary.of(router, Direction.UP);
         test.assertTrue(routerLan.cabled() && routerLan.subnet().equals(lan) && routerLan.devices() == 2,

@@ -30,6 +30,12 @@ public final class TestFunctions {
     public static void register(RegisterEvent event) {
         event.register(Registries.TEST_FUNCTION, registry -> {
             registry.register(Identifier.fromNamespaceAndPath("caac", "terminal_storage"), StorageGameTest::run);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "storage_kinds_by_components"), com.asagistudio.caac.block.transport.StorageKindsGameTest::kindsByComponents);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "storage_full_stays_with_sender"), com.asagistudio.caac.block.transport.StorageKindsGameTest::fullAndKindsFullStayWithSender);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "transporter_kinds_in_turn"), com.asagistudio.caac.block.transport.StorageKindsGameTest::transporterTakesKindsInTurn);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "transporter_passes_refused_kind"), com.asagistudio.caac.block.transport.StorageKindsGameTest::transporterPassesARefusedKind);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "transporter_liquid_kinds_in_turn"), com.asagistudio.caac.block.transport.StorageKindsGameTest::liquidTakesKindsInTurn);
+            registry.register(Identifier.fromNamespaceAndPath("caac", "terminal_storage_search_and_take"), com.asagistudio.caac.block.transport.StorageKindsGameTest::terminalSearchAndTake);
             registry.register(Identifier.fromNamespaceAndPath("caac", "device_front_faces_player"), com.asagistudio.caac.block.FacingGameTest::frontFacesThePlayer);
             registry.register(Identifier.fromNamespaceAndPath("caac", "recipes_share_no_layout"), com.asagistudio.caac.item.material.RecipeGameTest::noRecipeSharesALayout);
             registry.register(Identifier.fromNamespaceAndPath("caac", "recipes_tools_wear_and_stay"), com.asagistudio.caac.item.material.RecipeGameTest::toolsWearAndStay);

@@ -32,7 +32,8 @@ import net.minecraft.world.level.storage.*;
 
 public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceHost, DhcpHost {
     private final SimpleContainer card;
-    private final SimpleContainer[] volumes;
+    /** Each port's Simple Storage, counted by kind: kept when the card is out, dropped when the PC breaks. */
+    private final com.asagistudio.caac.application.ItemStorage[] volumes;
     private final DhcpScope[] dhcpScopes;
     /** Each port's DHCP names, kept like the scope when the card is out. */
     private final NameTable[] dhcpNames;
@@ -49,8 +50,8 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
         super(ModBlocks.PC_ENTITY.get(), pos, state);
         int slots = state.is(ModBlocks.HIGH_SPEC_PC.get()) ? 3 : 1;
         card = inventory(slots);
-        volumes = new SimpleContainer[slots];
-        for (int port = 0; port < slots; port++) volumes[port] = inventory(54);
+        volumes = new com.asagistudio.caac.application.ItemStorage[slots];
+        for (int port = 0; port < slots; port++) volumes[port] = new com.asagistudio.caac.application.ItemStorage(this::setChanged);
         dhcpScopes = new DhcpScope[slots];
         Arrays.fill(dhcpScopes, DhcpScope.ALL);
         dhcpNames = new NameTable[slots];
@@ -71,7 +72,7 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
 
     private static String dhcpKey(int port) { return "dhcp_scope_" + port; }
     private static String volumeKey(int port) {
-        return port == 0 ? "storage" : "storage_" + port;
+        return "storage_kinds_" + port;
     }
     private SimpleContainer inventory(int size) {
         return new SimpleContainer(size) {
@@ -83,7 +84,7 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
         return getBlockState().is(ModBlocks.HIGH_SPEC_PC.get()) ? PowerSettings.HIGH_SPEC_PC_USE : PowerSettings.PC_USE;
     }
     public Container card() { return card; }
-    public Container storage(int port) { return volumes[port]; }
+    public com.asagistudio.caac.application.ItemStorage storage(int port) { return volumes[port]; }
     @Override public int servicePorts() { return card.getContainerSize(); }
     /** The application card in a slot decides what that port runs. */
     @Override public Optional<Service> service(int port) {
@@ -103,11 +104,7 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
     /** A Simple Storage takes items while a slot has room, a Simple Liquid Storage liquid; a Simple CraftMQ both while its topic has. */
     @Override public Optional<DataReceiver> receiver(int port) {
         return switch (service(port).orElse(null)) {
-            case STORAGE -> Optional.of(new DataReceiver() {
-                @Override public boolean hasRoom(ItemStack item) { return volumes[port].canAddItem(item); }
-                // Items only: liquid sent here stays with the sender ("takes no liquid").
-                @Override public void receive(ItemStack item) { volumes[port].addItem(item); }
-            });
+            case STORAGE -> Optional.of(volumes[port].receiver);
             case CRAFTMQ -> Optional.of(queues[port].receiver);
             case LIQUID_STORAGE -> Optional.of(liquids[port].receiver);
             // A Simple Load Balancer holds nothing: what it takes goes straight on to one of its destinations.
@@ -154,7 +151,7 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
         super.saveAdditional(out);
         ContainerHelper.saveAllItems(out.child("card"), card.getItems());
         for (int port = 0; port < volumes.length; port++) {
-            ContainerHelper.saveAllItems(out.child(volumeKey(port)), volumes[port].getItems());
+            if (!volumes[port].isEmpty()) volumes[port].save(out, volumeKey(port));
             if (!dhcpScopes[port].equals(DhcpScope.ALL)) {
                 var scope = out.child(dhcpKey(port));
                 scope.putBoolean("offer_by_default", dhcpScopes[port].offerByDefault());
@@ -176,8 +173,8 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
         card.getItems().clear();
         ContainerHelper.loadAllItems(in.childOrEmpty("card"), card.getItems());
         for (int port = 0; port < volumes.length; port++) {
-            volumes[port].getItems().clear();
-            ContainerHelper.loadAllItems(in.childOrEmpty(volumeKey(port)), volumes[port].getItems());
+
+            volumes[port].load(in, volumeKey(port));
             dhcpScopes[port] = in.child(dhcpKey(port)).map(PcBlockEntity::loadScope).orElse(DhcpScope.ALL);
             dhcpNames[port] = loadNames(in, namesKey(port));
             transporters[port].load(in.childOrEmpty("transporter_" + port));
@@ -208,7 +205,7 @@ public final class PcBlockEntity extends NetworkDeviceEntity implements ServiceH
     @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);
         Containers.dropContents(level, pos, card);
-        for (var volume : volumes) Containers.dropContents(level, pos, volume);
+        for (var volume : volumes) volume.drop(level, pos);
         for (var queue : queues) queue.drop(level, pos);
     }
 }

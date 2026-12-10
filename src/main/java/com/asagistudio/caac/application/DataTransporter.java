@@ -19,8 +19,9 @@ import com.asagistudio.caac.network.transfer.TransferSpeed;
 import com.asagistudio.caac.network.transfer.TransferStatus;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.Optional;
-import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.level.storage.ValueInput;
@@ -31,7 +32,8 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
  * A Simple Data Transporter on one PC port: takes data out of a Simple Storage or a Simple Liquid Storage at "From"
  * and sends it to "To" (a storage, a Simple CraftMQ, an exporter or a Simple Load Balancer), one send at a time at its
  * speed: one item, or up to {@link LiquidUnits#SEND_MB} mB of liquid. "From" may be a load balancer too: it then takes
- * from the storages behind it in turn. The filter's slots name items and liquids alike. It takes out only what the
+ * from the storages behind it in turn. Inside each storage it takes the kinds the filter lets through in turn, one
+ * at a time (charcoal, oak log, charcoal...), so a kind held by the thousand keeps no other waiting. The filter's slots name items and liquids alike. It takes out only what the
  * destination has room for (an Item Exporter is sent items without asking, and drops what it cannot hold); a
  * destination that takes no such data (liquid to a Simple Storage) leaves it where it is. Its settings stay in the
  * PC when the card is taken out.
@@ -100,19 +102,26 @@ public final class DataTransporter {
     private Answer takeFrom(PcBlockEntity pc, int port, Service service, List<Datum> kinds, DataReceiver receiver) {
         return service == Service.LIQUID_STORAGE ? takeLiquid(pc.liquids(port), kinds, receiver) : takeOne(pc.storage(port), kinds, receiver);
     }
+    /** Where this card stands in each storage it takes from: its own turn, kept while the storage is loaded. */
+    private final Map<Object, RoundRobin<Datum>> turns = new WeakHashMap<>();
+    private RoundRobin<Datum> turn(Object storage) { return turns.computeIfAbsent(storage, s -> new RoundRobin<>()); }
     /**
-     * Sends one item of {@code volume} that the filter lets through to {@code receiver}. Answers done, idle when the
-     * storage has nothing to send, or full (or "takes no items") when the receiver has no room for what it has.
+     * Sends one item of {@code storage} that the filter lets through to {@code receiver}, taking the kinds in turn:
+     * the kind after the one sent last goes first, and a kind the receiver refuses is passed over. Answers done, idle
+     * when the storage has nothing to send, or full (or "takes no items") when the receiver has no room for what it has.
      */
-    private Answer takeOne(Container volume, List<Datum> kinds, DataReceiver receiver) {
+    private Answer takeOne(ItemStorage storage, List<Datum> kinds, DataReceiver receiver) {
+        var turn = turn(storage);
+        var held = new ArrayList<Datum>(storage.kinds());
+        for (int index = 0; index < storage.kinds(); index++) held.add(Datum.of(storage.kind(index)));
         TransferStatus waiting = null;
-        for (int slot = 0; slot < volume.getContainerSize(); slot++) {
-            var stack = volume.getItem(slot);
-            if (stack.isEmpty()) continue;
-            var kind = Datum.of(ItemResource.of(stack));
+        for (int index : turn.order(held)) {
+            var kind = held.get(index);
             if (!TransferRule.passes(filterMode, kinds, kind)) continue;
-            if (receiver.offer(stack.copyWithCount(1))) {
-                volume.removeItem(slot, 1);
+            var item = storage.kind(index);
+            if (receiver.offer(item.toStack(1))) {
+                storage.extract(item, 1);
+                turn.served(kind, index);
                 return Answer.DONE;
             }
             if (waiting == null) waiting = receiver.refusal(kind);
@@ -120,20 +129,23 @@ public final class DataTransporter {
         return waiting != null ? Answer.past(waiting) : Answer.refuse(TransferStatus.IDLE);
     }
     /**
-     * Sends up to one send of the first liquid in {@code liquids} that the filter lets through, as much as
-     * {@code receiver} has room for; the rest stays in the storage.
+     * Sends up to one send of a liquid in {@code liquids} that the filter lets through, as much as {@code receiver}
+     * has room for, taking the liquids in turn like the items; the rest stays in the storage.
      */
     private Answer takeLiquid(LiquidStorage liquids, List<Datum> kinds, DataReceiver receiver) {
+        var turn = turn(liquids);
+        var held = new ArrayList<Datum>(liquids.kinds());
+        for (int index = 0; index < liquids.kinds(); index++) held.add(Datum.of(liquids.liquid(index)));
         TransferStatus waiting = null;
-        for (int slot = 0; slot < LiquidStorage.SLOTS; slot++) {
-            var liquid = liquids.liquid(slot);
-            if (liquid.isEmpty()) continue;
-            var kind = Datum.of(liquid);
+        for (int index : turn.order(held)) {
+            var kind = held.get(index);
             if (!TransferRule.passes(filterMode, kinds, kind)) continue;
-            int room = receiver.room(kind, Math.min(LiquidUnits.SEND_MB, liquids.amount(slot)));
+            var liquid = liquids.liquid(index);
+            int room = receiver.room(kind, Math.min(LiquidUnits.SEND_MB, liquids.amount(index)));
             if (room > 0) {
                 int sent = receiver.offer(kind, room);
-                liquids.drain(slot, sent);
+                liquids.drain(liquid, sent);
+                turn.served(kind, index);
                 return Answer.DONE;
             }
             if (waiting == null) waiting = receiver.refusal(kind);

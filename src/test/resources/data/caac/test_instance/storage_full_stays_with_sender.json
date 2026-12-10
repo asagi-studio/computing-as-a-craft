@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:storage_full_stays_with_sender",
+  "max_ticks": 400,
+  "structure": "minecraft:empty"
+}

@@ -145,7 +145,7 @@ public final class TerminalBlockEntity extends NetworkDeviceEntity {
                                 Consumer<ServerPlayer> back, List<OpenBalancer> way) {
         var where = Integer.toString(port);
         return switch (result.service()) {
-            case STORAGE -> openStorage(player, result, port, reachable, back);
+            case STORAGE -> openStorage(player, result, text, port, reachable, back);
             case DHCP -> openDhcp(player, result, text, port, reachable, back);
             case TRANSPORTER -> TransporterMenu.open(player, Component.translatable("caac.transporter.title", text, where), result.pc(), port, reachable, back);
             case CRAFTMQ -> CraftMqMenu.open(player, Component.translatable("caac.craftmq.title", text, where), result.pc(), port, reachable, back);
@@ -206,16 +206,9 @@ public final class TerminalBlockEntity extends NetworkDeviceEntity {
         return false;
     }
 
-    private OptionalInt openStorage(ServerPlayer player, Resolution result, int port, Predicate<Player> reachable, Consumer<ServerPlayer> back) {
-        return player.openMenu(new SimpleMenuProvider((id, inv, p) ->
-            new ChestMenu(DeviceMenu.STORAGE.get(), id, inv, result.pc().storage(port), 6) {
-                @Override public boolean clickMenuButton(Player viewer, int button) {
-                    if (button != 0 || !(viewer instanceof ServerPlayer server) || !stillValid(viewer)) return false;
-                    back.accept(server);
-                    return true;
-                }
-                @Override public boolean stillValid(Player viewer) { return reachable.test(viewer); }
-            }, Component.translatable("item.caac.simple_storage_card")));
+    private OptionalInt openStorage(ServerPlayer player, Resolution result, String text, int port, Predicate<Player> reachable, Consumer<ServerPlayer> back) {
+        return com.asagistudio.caac.menu.StorageMenu.open(player, Component.translatable("caac.storage.title", text, Integer.toString(port)),
+                result.pc(), port, reachable, back);
     }
 
     private OptionalInt openDhcp(ServerPlayer player, Resolution result, String text, int port, Predicate<Player> reachable,

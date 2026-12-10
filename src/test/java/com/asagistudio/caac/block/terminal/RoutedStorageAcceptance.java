@@ -15,7 +15,7 @@ import com.asagistudio.caac.client.screen.RouterSubnetFields;
 import net.minecraft.core.*;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.inventory.ChestMenu;
+import com.asagistudio.caac.menu.StorageMenu;
 import net.minecraft.world.item.*;
 
 /**
@@ -88,13 +88,14 @@ public final class RoutedStorageAcceptance {
         test.assertTrue(player.containerMenu instanceof DhcpMenu, "The terminal remembers the DHCP admin screen");
         player.containerMenu.clickMenuButton(player, 0);
         act(player, Direction.EAST, "connect", "192.168.1.10", 0);
-        ChestMenu storage = (ChestMenu) player.containerMenu;
+        StorageMenu storage = (StorageMenu) player.containerMenu;
         player.getInventory().setItem(9, new ItemStack(Items.DIAMOND, 3));
-        storage.quickMoveStack(player, 54);
+        storage.quickMoveStack(player, 0);
         player.closeContainer();
         terminal.open(player, Direction.NORTH);
-        storage = (ChestMenu) player.containerMenu;
-        test.assertTrue(storage.getSlot(0).getItem().is(Items.DIAMOND) && storage.getSlot(0).getItem().getCount() == 3,
+        storage = (StorageMenu) player.containerMenu;
+        storage.broadcastChanges();
+        test.assertTrue(storage.shown().size() == 1 && storage.shown().get(0).kind().is(Items.DIAMOND) && storage.shown().get(0).count() == 3,
                 "Reopening the terminal returns to the same routed storage");
         test.assertTrue(storage.clickMenuButton(player, 0) && player.containerMenu instanceof DeviceMenu,
                 "Back returns to terminal settings");

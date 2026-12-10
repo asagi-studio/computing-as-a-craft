@@ -29,6 +29,13 @@ public final class LiquidUnits {
         return tenths % 10 == 0 ? String.format(Locale.US, "%,d", tenths / 10)
                 : String.format(Locale.US, "%,d.%d", tenths / 10, tenths % 10);
     }
+    /**
+     * How full a Simple Liquid Storage is, as its screen shows it beside Sort: "349.9 / 3,456", buckets to a tenth
+     * below 1,000 B and whole from there ("3,455 / 3,456"), without the unit so it stays clear of Sort.
+     */
+    public static String storageTotal(long mB, long capacityMB) {
+        return (mB < 1_000L * BUCKET ? bucketsTenths(mB) : buckets(mB)) + " / " + buckets(capacityMB);
+    }
     /** mB with thousands marked: "21,500". */
     public static String milli(long mB) { return String.format(Locale.US, "%,d", mB); }
 

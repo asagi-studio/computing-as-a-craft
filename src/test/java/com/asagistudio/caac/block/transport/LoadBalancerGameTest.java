@@ -28,7 +28,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.inventory.ChestMenu;
+import com.asagistudio.caac.menu.StorageMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -50,6 +50,10 @@ public final class LoadBalancerGameTest {
     private static ItemStack card(Item card) { return new ItemStack(card); }
     private static void fill(Container container, Item item) {
         for (int i = 0; i < container.getContainerSize(); i++) container.setItem(i, new ItemStack(item, item.getDefaultMaxStackSize()));
+    }
+    /** Fills a Simple Storage to its 6,912 items. */
+    private static void fill(com.asagistudio.caac.application.ItemStorage storage, Item item) {
+        storage.setItem(0, new ItemStack(item, com.asagistudio.caac.network.transfer.TransferSettings.STORAGE_CAPACITY));
     }
 
     /**
@@ -567,7 +571,7 @@ public final class LoadBalancerGameTest {
                     menu.edit(player, "cfg1", "", 0);
                     test.assertTrue(player.containerMenu == menu, "An unreachable row opens nothing");
                     menu.edit(player, "cfg0", "", 0);
-                    test.assertTrue(player.containerMenu instanceof ChestMenu, "Configure opens the storage behind row 1");
+                    test.assertTrue(player.containerMenu instanceof StorageMenu, "Configure opens the storage behind row 1");
                     player.containerMenu.clickMenuButton(player, 0);
                     test.assertTrue(player.containerMenu instanceof LoadBalancerMenu, "Back returns to the balancer");
                     ((AppMenu) player.containerMenu).clickMenuButton(player, 0);

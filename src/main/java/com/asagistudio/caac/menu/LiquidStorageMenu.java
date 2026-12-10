@@ -3,7 +3,8 @@ package com.asagistudio.caac.menu;
 import com.asagistudio.caac.application.LiquidStorage;
 import com.asagistudio.caac.block.computer.pc.PcBlockEntity;
 import com.asagistudio.caac.network.payload.LiquidStorageSync;
-import java.util.Arrays;
+import com.asagistudio.caac.network.payload.StorageClick;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
@@ -17,23 +18,23 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.access.ItemAccess;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 /**
- * A Simple Liquid Storage seen through a terminal: its {@link LiquidStorage#SLOTS} slots like a large chest, and the
- * player's inventory. Clicking a slot with a container of liquid (a bucket, another mod's tank)
- * pours in as much as fits, into that slot first; clicking with an empty container draws out of that slot as much as
- * the container holds. The slots' liquid reaches the screen through {@link LiquidStorageSync}, while it is open.
+ * A Simple Liquid Storage seen through a terminal, laid out like the Simple Storage: every liquid it holds with how
+ * much, and the player's inventory. Clicking the grid with a container of liquid (a bucket, another mod's tank) pours
+ * in as much as fits, into that liquid's own kind wherever it was clicked; clicking a liquid with an empty container
+ * draws out of it as much as the container holds. The liquids reach the screen through {@link LiquidStorageSync},
+ * while it is open.
  */
-public final class LiquidStorageMenu extends AppMenu {
-    /** The grid's top left corner, the same as the player's inventory below it. */
-    public static final int GRID_X = DeviceMenu.INVENTORY_X, GRID_Y = 30, INVENTORY_Y = GRID_Y + 6 * 18 + 14;
+public final class LiquidStorageMenu extends AppMenu implements StorageClick.Target {
     private final LiquidStorage storage;
     private final ServerPlayer viewer;
-    /** What each slot holds, as the screen shows it; on the server, what the screen was last sent. */
-    private final FluidStack[] shown = new FluidStack[LiquidStorage.SLOTS];
+    /** The liquids as the screen shows them; on the server, what the screen was last sent. */
+    private List<FluidStack> shown = List.of();
 
     LiquidStorageMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buf) { this(id, inventory, null, null, null, player -> true, player -> {}); }
 
@@ -42,8 +43,7 @@ public final class LiquidStorageMenu extends AppMenu {
         super(DeviceMenu.LIQUID_STORAGE.get(), id, pc, reachable, back);
         this.storage = storage;
         this.viewer = viewer;
-        Arrays.fill(shown, FluidStack.EMPTY);
-        playerInventory(inventory, INVENTORY_Y);
+        playerInventory(inventory, StorageLayout.INVENTORY_Y);
     }
 
     public static OptionalInt open(ServerPlayer player, Component title, PcBlockEntity pc, int port,
@@ -53,49 +53,56 @@ public final class LiquidStorageMenu extends AppMenu {
                 new LiquidStorageMenu(id, inventory, pc, storage, (ServerPlayer) p, reachable, back), title), buf -> {});
     }
 
-    /** What slot {@code slot} holds, as this side knows it. */
-    public FluidStack slot(int slot) { return shown[slot]; }
+    /** The liquids held, in the order they came in, as this side knows them. */
+    public List<FluidStack> shown() { return shown; }
     /** Everything held, in mB, as this side knows it. */
     public long total() {
         long total = 0;
         for (var stack : shown) total += stack.getAmount();
         return total;
     }
-    /** On the client: the slots as the server sent them. */
-    public void synced(List<FluidStack> slots) {
-        for (int i = 0; i < Math.min(slots.size(), shown.length); i++) shown[i] = slots.get(i);
+    /** On the client: the liquids as the server sent them. */
+    public void synced(List<FluidStack> liquids) { shown = List.copyOf(liquids); }
+
+    private List<FluidStack> now() {
+        var now = new ArrayList<FluidStack>(storage.kinds());
+        for (int index = 0; index < storage.kinds(); index++) now.add(storage.liquid(index).toStack(storage.amount(index)));
+        return now;
+    }
+    private static boolean same(List<FluidStack> a, List<FluidStack> b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) if (!FluidStack.matches(a.get(i), b.get(i))) return false;
+        return true;
     }
 
     @Override public void broadcastChanges() {
         super.broadcastChanges();
         if (storage == null || viewer == null) return;
-        boolean changed = false;
-        for (int slot = 0; slot < LiquidStorage.SLOTS; slot++) {
-            var now = storage.liquid(slot).toStack(storage.amount(slot));
-            if (!FluidStack.matches(now, shown[slot])) {
-                shown[slot] = now;
-                changed = true;
-            }
+        var now = now();
+        if (!same(now, shown)) {
+            shown = now;
+            LiquidStorageSync.send(viewer, containerId, now);
         }
-        if (changed) LiquidStorageSync.send(viewer, containerId, List.of(shown));
     }
 
-    /** A click on slot {@code port}: pours in from the container in the cursor, or draws out into it. */
-    @Override public void edit(ServerPlayer player, String action, String ip, int port) {
-        if (!action.equals("slot") || port < 0 || port >= LiquidStorage.SLOTS || getCarried().isEmpty()) return;
-        click(player, port);
+    @Override public void storageClick(ServerPlayer player, int button, boolean shift, ItemStack item, FluidStack liquid) {
+        if (!getCarried().isEmpty()) click(player, liquid.isEmpty() ? FluidResource.EMPTY : FluidResource.of(liquid));
     }
-    /** Pours from, or draws into, the container {@code player} holds in the cursor, at slot {@code slot}. */
-    public void click(Player player, int slot) {
+    /**
+     * Pours from, or draws into, the container {@code player} holds in the cursor: a container with liquid pours
+     * into that liquid's kind, an empty one draws {@code clicked}.
+     */
+    public void click(Player player, FluidResource clicked) {
+        if (storage == null) return;
         // One container at a time: a stack of empty buckets would otherwise share one bucket's worth and take none.
         var container = ItemAccess.forPlayerCursor(player, this).oneByOne().getCapability(Capabilities.Fluid.ITEM);
         if (container == null) return;
         var held = FluidResource.EMPTY;
         for (int i = 0; i < container.size() && held.isEmpty(); i++) if (container.getAmountAsLong(i) > 0) held = container.getResource(i);
-        if (!held.isEmpty()) pour(container, held, slot);
-        else draw(container, slot);
+        if (!held.isEmpty()) pour(container, held);
+        else draw(container, clicked);
     }
-    private void pour(net.neoforged.neoforge.transfer.ResourceHandler<FluidResource> container, FluidResource liquid, int slot) {
+    private void pour(ResourceHandler<FluidResource> container, FluidResource liquid) {
         int room = storage.room(liquid, Integer.MAX_VALUE);
         if (room <= 0) return;
         int poured;
@@ -104,20 +111,22 @@ public final class LiquidStorageMenu extends AppMenu {
             if (poured <= 0) return;
             tx.commit();
         }
-        storage.fill(slot, liquid, poured);
+        storage.fill(liquid, poured);
     }
-    private void draw(net.neoforged.neoforge.transfer.ResourceHandler<FluidResource> container, int slot) {
-        var liquid = storage.liquid(slot);
-        if (liquid.isEmpty()) return;
+    private void draw(ResourceHandler<FluidResource> container, FluidResource liquid) {
+        int held = liquid.isEmpty() ? 0 : storage.amountOf(liquid);
+        if (held <= 0) return;
         int drawn;
         try (var tx = Transaction.openRoot()) {
-            drawn = container.insert(liquid, storage.amount(slot), tx);
+            drawn = container.insert(liquid, held, tx);
             if (drawn <= 0) return;
             tx.commit();
         }
-        storage.drain(slot, drawn);
+        storage.drain(liquid, drawn);
     }
 
-    /** Shift-clicking the inventory moves nothing: liquid goes in by clicking a slot. */
+    /** Shift-clicking the inventory moves nothing: liquid goes in by clicking the grid. */
     @Override public ItemStack quickMoveStack(Player player, int index) { return ItemStack.EMPTY; }
+    /** The liquid storage screen has no fields. */
+    @Override public void edit(ServerPlayer player, String action, String ip, int port) {}
 }

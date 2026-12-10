@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "caac:transporter_passes_refused_kind",
+  "max_ticks": 400,
+  "structure": "minecraft:empty"
+}

@@ -21,7 +21,7 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.world.inventory.ChestMenu;
+import com.asagistudio.caac.menu.StorageMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -75,7 +75,7 @@ public final class RoutingGameTest {
                 && oneWay.details().equals(strings("192.168.1.10", "192.168.2.5", "192.168.1.1")), "R1 has no way back: " + oneWay);
         test.assertTrue(r1.addRoute(player, "192.168.2.0/24", "10.0.0.2"), "R1 learns the way back");
         terminal.connect(player, Direction.EAST, storage, 0);
-        test.assertTrue(player.containerMenu instanceof ChestMenu, "Storage opens across two routers");
+        test.assertTrue(player.containerMenu instanceof StorageMenu, "Storage opens across two routers");
         var opened = player.containerMenu;
         var reply = Ping.probe(terminal, Direction.EAST, storage);
         test.assertTrue(reply.host() == pc && reply.hops().equals(List.of(ip("192.168.2.1"), ip("10.0.0.1"))), "Ping lists both routers");

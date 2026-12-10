@@ -78,7 +78,7 @@ public final class LiquidGameTest {
                 .thenExecute(() -> {
                     test.assertTrue(liquid.bufferAmount() == 2_000 && pc.storage(0).isEmpty(), "The water stays in the importer");
                     test.assertTrue(chest.getItem(0).getCount() == 2 && pc.liquids(1).isEmpty(), "The cobblestone stays in the chest");
-                    for (int slot = 0; slot < LiquidStorage.SLOTS; slot++) pc.liquids(1).set(slot, LAVA, LiquidStorage.SLOT_MB);
+                    pc.liquids(1).set(LAVA, LiquidStorage.CAPACITY_MB);
                     liquid.setTarget(bench.player, ip("192.168.1.10"), 1);
                 })
                 .thenWaitUntil(() -> test.assertTrue(liquid.status() == TransferStatus.FULL, "A storage full of lava takes no water: " + liquid.status()))
@@ -94,31 +94,32 @@ public final class LiquidGameTest {
         var bench = new TransportBench(test, 4);
         var pc = bench.pc(1, true, "192.168.1.10", new ItemStack(ModItems.LIQUID_STORAGE_CARD.get()));
         var storage = pc.liquids(0);
-        for (int slot = 0; slot < LiquidStorage.SLOTS - 1; slot++) storage.set(slot, LAVA, LiquidStorage.SLOT_MB);
-        storage.set(LiquidStorage.SLOTS - 1, WATER, LiquidStorage.SLOT_MB - 500);
+        storage.set(LAVA, LiquidStorage.CAPACITY_MB - 64_000);
+        storage.set(WATER, 64_000 - 500);
         var importer = bench.liquidImporter(2, "192.168.1.20", TransportBench.air());
         waterCauldron(test, bench.behind(2));
         importer.setTarget(bench.player, ip("192.168.1.10"), 0);
         test.startSequence()
                 .thenWaitUntil(() -> test.assertTrue(test.getBlockState(bench.behind(2)).is(Blocks.CAULDRON),
                         "The importer takes the cauldron's bucket"))
-                .thenWaitUntil(() -> test.assertTrue(storage.amount(LiquidStorage.SLOTS - 1) == LiquidStorage.SLOT_MB
+                .thenWaitUntil(() -> test.assertTrue(storage.amountOf(WATER) == 64_000
                         && importer.bufferAmount() == 500 && importer.bufferLiquid().equals(WATER),
-                        "500 mB arrive and 500 wait in the buffer: storage " + storage.amount(LiquidStorage.SLOTS - 1) + ", buffer " + importer.bufferAmount()))
+                        "500 mB arrive and 500 wait in the buffer: storage " + storage.amountOf(WATER) + ", buffer " + importer.bufferAmount()))
                 .thenWaitUntil(() -> test.assertTrue(importer.status() == TransferStatus.FULL, "Then the storage is full: " + importer.status()))
                 .thenSucceed();
     }
 
     /**
-     * Water waits in the importer's buffer and the storage has no room for water, but room for lava: the lava of the
-     * attached cauldron still goes, and the water stays.
+     * Water waits in the importer's buffer and the storage has no room for water, but room for lava: it holds its 54
+     * kinds (lava and 53 kinds of named water) and water is none of them. The lava of the attached cauldron still goes,
+     * and the water stays.
      */
     public static void stuckBufferLetsOtherLiquidGo(GameTestHelper test) {
         var bench = new TransportBench(test, 4);
         var pc = bench.pc(1, true, "192.168.1.10", new ItemStack(ModItems.LIQUID_STORAGE_CARD.get()));
         var storage = pc.liquids(0);
-        for (int slot = 0; slot < LiquidStorage.SLOTS - 1; slot++) storage.set(slot, WATER, LiquidStorage.SLOT_MB);
-        storage.set(LiquidStorage.SLOTS - 1, LAVA, LiquidStorage.SLOT_MB - 1_000);
+        storage.set(LAVA, 63_000);
+        for (int kind = 1; kind < LiquidStorage.KINDS; kind++) storage.set(namedWater(kind), 1_000);
         var importer = bench.liquidImporter(2, "192.168.1.20", TransportBench.air());
         test.setBlock(bench.behind(2), Blocks.LAVA_CAULDRON);
         importer.setBuffer(WATER, 500);
@@ -126,11 +127,15 @@ public final class LiquidGameTest {
         test.startSequence()
                 .thenWaitUntil(() -> test.assertTrue(test.getBlockState(bench.behind(2)).is(Blocks.CAULDRON),
                         "The lava leaves the cauldron past the stuck water"))
-                .thenWaitUntil(() -> test.assertTrue(storage.amount(LiquidStorage.SLOTS - 1) == LiquidStorage.SLOT_MB,
-                        "The lava arrives: " + storage.amount(LiquidStorage.SLOTS - 1)))
-                .thenExecute(() -> test.assertTrue(importer.bufferAmount() == 500 && importer.bufferLiquid().equals(WATER), "The water stays"))
+                .thenWaitUntil(() -> test.assertTrue(storage.amountOf(LAVA) == 64_000, "The lava arrives: " + storage.amountOf(LAVA)))
+                .thenExecute(() -> test.assertTrue(importer.bufferAmount() == 500 && importer.bufferLiquid().equals(WATER)
+                        && storage.amountOf(WATER) == 0, "The water stays: no 55th kind goes in"))
                 .thenWaitUntil(() -> test.assertTrue(importer.status() == TransferStatus.FULL, "Then nothing fits: " + importer.status()))
                 .thenSucceed();
+    }
+    /** Water with a name: a kind of its own. */
+    static net.neoforged.neoforge.transfer.fluid.FluidResource namedWater(int n) {
+        return WATER.with(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("water " + n));
     }
 
     /**

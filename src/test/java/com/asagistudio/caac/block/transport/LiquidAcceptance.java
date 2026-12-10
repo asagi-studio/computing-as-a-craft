@@ -23,6 +23,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 
 /**
  * A player keeps liquids in a Simple Liquid Storage: through a terminal they pour in a water bucket and draw it out
@@ -39,10 +40,10 @@ public final class LiquidAcceptance {
         player.setPos(device.getBlockPos().getCenter());
         device.open(player, face);
     }
-    /** Clicks liquid storage slot {@code slot} holding {@code held}; answers what the cursor holds after. */
-    private static ItemStack click(ServerPlayer player, LiquidStorageMenu menu, int slot, ItemStack held) {
+    /** Clicks the liquid storage grid on {@code clicked} (empty off a liquid) holding {@code held}; answers what the cursor holds after. */
+    private static ItemStack click(ServerPlayer player, LiquidStorageMenu menu, FluidResource clicked, ItemStack held) {
         menu.setCarried(held);
-        menu.edit(player, "slot", "", slot);
+        menu.storageClick(player, 0, false, ItemStack.EMPTY, clicked.isEmpty() ? net.neoforged.neoforge.fluids.FluidStack.EMPTY : clicked.toStack(1));
         return menu.getCarried();
     }
     /** The player clicks the block at {@code pos} on its {@code face} with what is in their main hand. */
@@ -74,25 +75,28 @@ public final class LiquidAcceptance {
                     test.assertTrue(player.containerMenu instanceof LiquidStorageMenu, "The terminal opens the liquid storage");
                     var menu = (LiquidStorageMenu) player.containerMenu;
 
-                    // A water bucket into slot 4, then the empty bucket draws it back.
-                    var after = click(player, menu, 4, new ItemStack(Items.WATER_BUCKET));
-                    test.assertTrue(after.is(Items.BUCKET) && storage.amount(4) == 1_000 && storage.liquid(4).equals(WATER),
-                            "The bucket pours 1,000 mB of water into the clicked slot");
-                    after = click(player, menu, 4, after);
+                    // A water bucket onto an empty slot, then the empty bucket on the water draws it back.
+                    var after = click(player, menu, FluidResource.EMPTY, new ItemStack(Items.WATER_BUCKET));
+                    test.assertTrue(after.is(Items.BUCKET) && storage.amountOf(WATER) == 1_000 && storage.liquid(0).equals(WATER),
+                            "The bucket pours 1,000 mB of water in");
+                    after = click(player, menu, WATER, after);
                     test.assertTrue(after.is(Items.WATER_BUCKET) && storage.isEmpty(), "The empty bucket draws it back");
 
-                    // A slot full of lava (64 B): an empty bucket on it takes one bucket.
-                    storage.set(0, LAVA, 64_000);
-                    test.assertTrue(click(player, menu, 0, new ItemStack(Items.BUCKET)).is(Items.LAVA_BUCKET) && storage.amount(0) == 63_000,
+                    // 64 B of lava: an empty bucket on it takes one bucket.
+                    storage.set(LAVA, 64_000);
+                    test.assertTrue(click(player, menu, LAVA, new ItemStack(Items.BUCKET)).is(Items.LAVA_BUCKET) && storage.amountOf(LAVA) == 63_000,
                             "A bucket takes one bucket of lava");
 
-                    // Water poured onto the lava's slot goes into the next empty slot.
-                    click(player, menu, 0, new ItemStack(Items.WATER_BUCKET));
-                    test.assertTrue(storage.liquid(0).equals(LAVA) && storage.liquid(1).equals(WATER), "One liquid per slot");
+                    // Water poured onto the lava goes into its own kind.
+                    click(player, menu, LAVA, new ItemStack(Items.WATER_BUCKET));
+                    test.assertTrue(storage.liquid(0).equals(LAVA) && storage.liquid(1).equals(WATER) && storage.amountOf(LAVA) == 63_000, "One liquid per kind");
+                    click(player, menu, FluidResource.EMPTY, new ItemStack(Items.WATER_BUCKET));
+                    test.assertTrue(storage.kinds() == 2 && storage.amountOf(WATER) == 2_000, "More water joins the water, wherever it is poured");
+                    click(player, menu, WATER, new ItemStack(Items.BUCKET));
 
                     // A stack of two empty buckets draws one bucket: one fills, one stays in the cursor.
-                    after = click(player, menu, 1, new ItemStack(Items.BUCKET, 2));
-                    test.assertTrue(storage.amount(1) == 0, "Two stacked buckets draw the water: " + storage.amount(1));
+                    after = click(player, menu, WATER, new ItemStack(Items.BUCKET, 2));
+                    test.assertTrue(storage.amountOf(WATER) == 0, "Two stacked buckets draw the water: " + storage.amountOf(WATER));
                     test.assertTrue(after.is(Items.BUCKET) && after.getCount() == 1 && player.getInventory().contains(new ItemStack(Items.WATER_BUCKET)),
                             "One bucket stays in the cursor and the water bucket goes to the inventory: " + after);
                     menu.setCarried(ItemStack.EMPTY);
